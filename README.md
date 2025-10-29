@@ -10,19 +10,19 @@ This SDK provides a modern, scalable approach to semantic entity management with
 
 ### Three Package System
 
-1. **@relica/sdk-protocol** - Shared types and interfaces
+1. **@corpus-relica/sdk-protocol** - Shared types and interfaces
    - EntityData, EntitySpec, EntityQuery types
    - Command/Event enums and interfaces
    - EntityProducer and EntityConsumer interfaces
    - Quintessential type constants
 
-2. **@relica/sdk-backend** - Backend SDK (Producer)
+2. **@corpus-relica/sdk-backend** - Backend SDK (Producer)
    - Data layer with Portal API integration
    - Entity caching with TTL
    - Command execution and translation
    - WebSocket pub/sub for real-time updates
 
-3. **@relica/sdk-frontend** - Frontend SDK (Consumer)
+3. **@corpus-relica/sdk-frontend** - Frontend SDK (Consumer)
    - Rich semantic entity model with Proxy-based method resolution
    - Optimistic updates
    - Real-time WebSocket subscriptions
@@ -40,7 +40,7 @@ Quick steps:
 3. Install packages:
 
 ```bash
-npm install @relica/sdk-protocol @relica/sdk-backend @relica/sdk-frontend
+npm install @corpus-relica/sdk-protocol @corpus-relica/sdk-backend @corpus-relica/sdk-frontend
 ```
 
 ### Local Development
@@ -57,8 +57,8 @@ yarn build:all
 ### Backend (NestJS Example)
 
 ```typescript
-import { RelicaBackendSDK } from '@relica/sdk-backend';
-import { QuintessentialTypes } from '@relica/sdk-protocol';
+import { RelicaBackendSDK } from '@corpus-relica/sdk-backend';
+import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 
 // Initialize SDK
 const sdk = new RelicaBackendSDK({
@@ -82,8 +82,8 @@ const events = await sdk.getByKind({
 ### Frontend (React Example)
 
 ```typescript
-import { RelicaFrontendSDK } from '@relica/sdk-frontend';
-import { QuintessentialTypes } from '@relica/sdk-protocol';
+import { RelicaFrontendSDK } from '@corpus-relica/sdk-frontend';
+import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 
 // Initialize SDK
 const sdk = new RelicaFrontendSDK({

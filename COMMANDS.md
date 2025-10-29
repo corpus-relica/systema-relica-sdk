@@ -6,7 +6,7 @@
 # 1. Get token from https://github.com/settings/tokens
 # 2. Add to ~/.npmrc:
 echo "//npm.pkg.github.com/:_authToken=YOUR_TOKEN" >> ~/.npmrc
-echo "@relica:registry=https://npm.pkg.github.com" >> ~/.npmrc
+echo "@corpus-relica:registry=https://npm.pkg.github.com" >> ~/.npmrc
 
 # 3. Update package.json files with your GitHub username
 cd /home/marc/Relica/labs/systema-relica-sdk
@@ -115,27 +115,27 @@ cd /path/to/your/project
 
 # Create .npmrc in project root
 cat > .npmrc << 'EOF'
-@relica:registry=https://npm.pkg.github.com
+@corpus-relica:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=YOUR_TOKEN
 EOF
 
 # Update package.json
 # Add dependencies manually or:
-npm install @relica/sdk-protocol@^1.0.0
-npm install @relica/sdk-backend@^1.0.0
-npm install @relica/sdk-frontend@^1.0.0
+npm install @corpus-relica/sdk-protocol@^1.0.0
+npm install @corpus-relica/sdk-backend@^1.0.0
+npm install @corpus-relica/sdk-frontend@^1.0.0
 ```
 
 ### Update SDK Version in Project
 
 ```bash
 # Update to latest version
-npm update @relica/sdk-protocol
-npm update @relica/sdk-backend
-npm update @relica/sdk-frontend
+npm update @corpus-relica/sdk-protocol
+npm update @corpus-relica/sdk-backend
+npm update @corpus-relica/sdk-frontend
 
 # Or install specific version
-npm install @relica/sdk-protocol@1.2.0
+npm install @corpus-relica/sdk-protocol@1.2.0
 ```
 
 ## Troubleshooting
@@ -147,9 +147,9 @@ npm install @relica/sdk-protocol@1.2.0
 # Visit: https://github.com/corpus-relica/systema-relica-sdk/packages
 
 # List versions via npm
-npm view @relica/sdk-protocol versions
-npm view @relica/sdk-backend versions
-npm view @relica/sdk-frontend versions
+npm view @corpus-relica/sdk-protocol versions
+npm view @corpus-relica/sdk-backend versions
+npm view @corpus-relica/sdk-frontend versions
 ```
 
 ### Clear Caches
@@ -182,10 +182,10 @@ npm install /home/marc/Relica/labs/systema-relica-sdk/packages/protocol/relica-s
 
 ```bash
 # Unpublish specific version (within 72 hours)
-npm unpublish @relica/sdk-protocol@1.0.0
+npm unpublish @corpus-relica/sdk-protocol@1.0.0
 
 # Deprecate instead (better practice)
-npm deprecate @relica/sdk-protocol@1.0.0 "Use version 1.0.1 instead"
+npm deprecate @corpus-relica/sdk-protocol@1.0.0 "Use version 1.0.1 instead"
 ```
 
 ## Git Workflow
@@ -226,9 +226,9 @@ git push -u origin feature/new-functionality
 | Build all | `yarn build:all` |
 | Publish all | `cd packages/protocol && npm publish && cd ../backend && npm publish && cd ../frontend && npm publish` |
 | Bump version | `npm version patch/minor/major` |
-| Install in project | `npm install @relica/sdk-backend` |
-| Update project SDK | `npm update @relica/sdk-*` |
-| View versions | `npm view @relica/sdk-protocol versions` |
+| Install in project | `npm install @corpus-relica/sdk-backend` |
+| Update project SDK | `npm update @corpus-relica/sdk-*` |
+| View versions | `npm view @corpus-relica/sdk-protocol versions` |
 | Clear cache | `npm cache clean --force` |
 
 ## Common Workflows

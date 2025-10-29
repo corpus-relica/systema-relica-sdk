@@ -21,7 +21,7 @@ Create or edit `~/.npmrc` (in your home directory):
 
 ```
 //npm.pkg.github.com/:_authToken=YOUR_GITHUB_TOKEN
-@relica:registry=https://npm.pkg.github.com
+@corpus-relica:registry=https://npm.pkg.github.com
 ```
 
 Replace `YOUR_GITHUB_TOKEN` with your GitHub Personal Access Token.
@@ -35,7 +35,7 @@ The packages are already configured with `publishConfig` pointing to GitHub Pack
 Each package has:
 ```json
 {
-  "name": "@relica/sdk-protocol",
+  "name": "@corpus-relica/sdk-protocol",
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
   }
@@ -101,7 +101,7 @@ cd ../frontend && npm publish
 In any project that wants to use the SDK, create/update `.npmrc` in the project root:
 
 ```
-@relica:registry=https://npm.pkg.github.com
+@corpus-relica:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=YOUR_GITHUB_TOKEN
 ```
 
@@ -112,9 +112,9 @@ In `package.json`:
 ```json
 {
   "dependencies": {
-    "@relica/sdk-protocol": "^1.0.0",
-    "@relica/sdk-backend": "^1.0.0",
-    "@relica/sdk-frontend": "^1.0.0"
+    "@corpus-relica/sdk-protocol": "^1.0.0",
+    "@corpus-relica/sdk-backend": "^1.0.0",
+    "@corpus-relica/sdk-frontend": "^1.0.0"
   }
 }
 ```

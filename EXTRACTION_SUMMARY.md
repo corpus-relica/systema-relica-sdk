@@ -5,9 +5,9 @@
 ### 1. Created Standalone SDK Repository ✅
 
 Created `/home/marc/Relica/labs/systema-relica-sdk/` with:
-- `packages/protocol/` - @relica/sdk-protocol
-- `packages/backend/` - @relica/sdk-backend
-- `packages/frontend/` - @relica/sdk-frontend
+- `packages/protocol/` - @corpus-relica/sdk-protocol
+- `packages/backend/` - @corpus-relica/sdk-backend
+- `packages/frontend/` - @corpus-relica/sdk-frontend
 - `docs/` - Architecture and migration documentation
 - `dist/` - Built .tgz files (for local testing)
 
@@ -53,7 +53,7 @@ All packages now have:
    ```bash
    # Add to ~/.npmrc
    //npm.pkg.github.com/:_authToken=YOUR_TOKEN
-   @relica:registry=https://npm.pkg.github.com
+   @corpus-relica:registry=https://npm.pkg.github.com
    ```
 
 3. **Create GitHub Repository**
@@ -89,7 +89,7 @@ All packages now have:
 1. **Configure Project**
    Create `.npmrc` in project root:
    ```
-   @relica:registry=https://npm.pkg.github.com
+   @corpus-relica:registry=https://npm.pkg.github.com
    //npm.pkg.github.com/:_authToken=YOUR_TOKEN
    ```
 
@@ -97,9 +97,9 @@ All packages now have:
    ```json
    {
      "dependencies": {
-       "@relica/sdk-protocol": "^1.0.0",
-       "@relica/sdk-backend": "^1.0.0",
-       "@relica/sdk-frontend": "^1.0.0"
+       "@corpus-relica/sdk-protocol": "^1.0.0",
+       "@corpus-relica/sdk-backend": "^1.0.0",
+       "@corpus-relica/sdk-frontend": "^1.0.0"
      }
    }
    ```

@@ -1,5 +1,5 @@
 {
-  "name": "@relica/sdk-protocol",
+  "name": "@corpus-relica/sdk-protocol",
   "version": "1.0.0",
   "description": "Shared protocol and types for Relica dual-SDK architecture",
   "main": "dist/index.js",

@@ -17,7 +17,7 @@ Create `~/.npmrc` in your home directory:
 
 ```bash
 echo "//npm.pkg.github.com/:_authToken=YOUR_TOKEN_HERE" >> ~/.npmrc
-echo "@relica:registry=https://npm.pkg.github.com" >> ~/.npmrc
+echo "@corpus-relica:registry=https://npm.pkg.github.com" >> ~/.npmrc
 ```
 
 Replace `YOUR_TOKEN_HERE` with your actual token.
@@ -67,7 +67,7 @@ cd ../..
 In your project (like rlc_lightcone), create `.npmrc`:
 
 ```
-@relica:registry=https://npm.pkg.github.com
+@corpus-relica:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=YOUR_TOKEN_HERE
 ```
 
@@ -76,9 +76,9 @@ Update `package.json`:
 ```json
 {
   "dependencies": {
-    "@relica/sdk-protocol": "^1.0.0",
-    "@relica/sdk-backend": "^1.0.0",
-    "@relica/sdk-frontend": "^1.0.0"
+    "@corpus-relica/sdk-protocol": "^1.0.0",
+    "@corpus-relica/sdk-backend": "^1.0.0",
+    "@corpus-relica/sdk-frontend": "^1.0.0"
   }
 }
 ```
@@ -119,9 +119,9 @@ cd ../frontend && npm publish
 
 **"404 Package not found"**
 - Ensure packages are published: https://github.com/corpus-relica/systema-relica-sdk/packages
-- Check `.npmrc` has `@relica:registry=https://npm.pkg.github.com`
+- Check `.npmrc` has `@corpus-relica:registry=https://npm.pkg.github.com`
 
-**"Cannot resolve @relica/sdk-protocol"**
+**"Cannot resolve @corpus-relica/sdk-protocol"**
 - Publish protocol package first
 - Make sure consuming project has `.npmrc` configured
 
