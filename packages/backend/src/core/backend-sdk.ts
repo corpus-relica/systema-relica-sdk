@@ -1,0 +1,701 @@
+/**
+ * Backend SDK - Producer Implementation
+ *
+ * Handles data layer: Portal API, caching, pub/sub, command execution.
+ */
+
+import {
+  EntityProducer,
+  EntityData,
+  EntitySpec,
+  EntityQuery,
+  EntityCommand,
+  CommandResult,
+  EntityEvent,
+  EntityEventType,
+  UnsubscribeFn,
+  ExecutionContext,
+  CacheAdapter,
+  PubSubAdapter,
+} from '@relica/sdk-protocol';
+import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
+
+export interface PortalAPIClient {
+  modelPull(userToken: string, rootUid: number, spec?: any): Promise<any>;
+  classified(userToken: string, kindUid: number): Promise<any>;
+  modelScaffold(userToken: string, spec: any, data: any): Promise<any>;
+  modelPersist(userToken: string, facts: any[]): Promise<any>;
+  deleteEntities(userToken: string, uids: number[]): Promise<any>;
+  relate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
+  unrelate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
+}
+
+export interface BackendSDKConfig {
+  cacheTTL?: number;
+  debug?: boolean;
+  userToken?: string;
+}
+
+export class RelicaBackendSDK implements EntityProducer {
+  private userToken: string | null = null;
+
+  constructor(
+    private portalClient: PortalAPIClient,
+    private cache: CacheAdapter,
+    private pubsub: PubSubAdapter,
+    private config: BackendSDKConfig = {}
+  ) {
+    this.userToken = config.userToken || null;
+  }
+
+  setUserToken(token: string) {
+    this.userToken = token;
+  }
+
+  private ensureToken(): string {
+    if (!this.userToken) {
+      throw new Error('User token not set');
+    }
+    return this.userToken;
+  }
+
+  private resolveSpec(spec?: EntitySpec | string): any {
+    if (!spec) return undefined;
+
+    // If it's a string, resolve it to the actual spec
+    if (typeof spec === 'string') {
+      // Strip quotes if present (from URL encoding)
+      const specName = spec.replace(/^["']|["']$/g, '');
+
+      switch (specName) {
+        case 'EVENT_SPEC':
+          return EVENT_SPEC;
+        default:
+          throw new Error(`Unknown spec name: ${specName}`);
+      }
+    }
+
+    // Otherwise return as-is
+    return spec;
+  }
+
+  /**
+   * Get entity data (with caching)
+   */
+  async get(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
+    const token = this.ensureToken();
+    const resolvedSpec = this.resolveSpec(spec);
+
+    // Check cache first
+    const cacheKey = this.getCacheKey(uid, resolvedSpec);
+    const cached = await this.cache.get(cacheKey);
+    if (cached) {
+      this.debug('Cache hit:', uid);
+      return cached;
+    }
+
+    // Fetch from Portal
+    this.debug('Fetching from Portal:', uid);
+    const response = await this.portalClient.modelPull(token, uid, resolvedSpec);
+    const entityData = response.data?.result;
+
+    if (!entityData) {
+      throw new Error(`Entity ${uid} not found`);
+    }
+
+    // Cache it
+    await this.cache.set(cacheKey, entityData, this.config.cacheTTL);
+
+    return entityData;
+  }
+
+  /**
+   * Query entities by kind
+   */
+  async getByKind(query: EntityQuery): Promise<EntityData[]> {
+    const token = this.ensureToken();
+    const resolvedSpec = this.resolveSpec(query.spec);
+
+    this.debug('Querying by kind:', query.kindUid);
+
+    // Get classified entities
+    const classifiedResponse = await this.portalClient.classified(token, query.kindUid);
+    const uids = classifiedResponse.data?.facts?.map((f: any) => f.lh_object_uid) || [];
+
+    this.debug(`Found ${uids.length} entities of kind ${query.kindUid}`);
+
+    // Apply filters
+    let filteredUids = uids;
+    if (query.limit) {
+      filteredUids = filteredUids.slice(query.offset || 0, (query.offset || 0) + query.limit);
+    }
+
+    // Batch pull (with caching)
+    const entities = await Promise.all(
+      filteredUids.map((uid: number) => this.get(uid, resolvedSpec))
+    );
+
+    return entities;
+  }
+
+  /**
+   * Create new entity
+   */
+/**
+   * Create a complete event with all aspects (period, participants, information)
+   */
+  async createEvent(token: string, data: {
+    name: string;
+    startMs: number;
+    endMs?: number;
+    participants?: number[];
+    note?: string;
+  }): Promise<EntityData> {
+    this.debug('Creating event:', data);
+
+    // Build payload with nested structure
+    const payload: any = {
+      _uid: 1, // Temporary UID for new event
+      name: data.name,
+    };
+
+    // Add period (required for events)
+    const timeValue = data.startMs.toString();
+    const endTimeValue = (data.endMs || data.startMs).toString();
+
+    payload.period = {
+      _uid: 2,
+      start_point: {
+        _uid: 3,
+        value: timeValue, // String value, not object
+      },
+      end_point: {
+        _uid: 5,
+        value: endTimeValue, // String value, not object
+      },
+    };
+
+    // Add participants if provided
+    if (data.participants && data.participants.length > 0) {
+      payload.participants = data.participants.map((uid) => ({ _uid: uid }));
+    }
+
+    // Add information/note if provided
+    if (data.note) {
+      payload.information = [{
+        _uid: 7,
+        content: '',
+        definition: {
+          _uid: 8,
+          value: data.note,
+        },
+      }];
+    }
+
+    this.debug('Event creation payload:', JSON.stringify(payload, null, 2));
+
+    // Scaffold - cast EVENT_SPEC to any to avoid type issues
+    const scaffoldResponse = await this.portalClient.modelScaffold(token, EVENT_SPEC as any, payload);
+
+    if (!scaffoldResponse.success) {
+      throw new Error(`Event scaffold failed: ${scaffoldResponse.error}`);
+    }
+
+    this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
+    this.debug('Scaffold facts:', JSON.stringify(scaffoldResponse.data.facts, null, 2));
+
+    // Persist
+    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+
+    if (!persistResponse.success) {
+      throw new Error(`Event persist failed: ${persistResponse.error}`);
+    }
+
+    this.debug('Persist response:', JSON.stringify(persistResponse.data, null, 2));
+
+    // Get the created event UID from the first created fact
+    const eventUid = persistResponse.data.created?.[0]?.lh_object_uid;
+    if (!eventUid) {
+      throw new Error('Failed to get event UID after creation');
+    }
+
+    this.debug('Created event UID:', eventUid);
+
+    // Pull back the complete event - use spec name string
+    const event = await this.get(eventUid, 'EVENT_SPEC');
+
+    // Broadcast creation event
+    await this.publishEvent({
+      type: EntityEventType.CREATED,
+      entityUid: eventUid,
+      metadata: {
+        timestamp: Date.now(),
+      }
+    });
+
+    return event;
+  }
+
+  async create(kindUid: number, data: any, spec?: EntitySpec | string): Promise<EntityData> {
+    const token = this.ensureToken();
+
+    this.debug('Creating entity of kind:', kindUid);
+
+    // Special handling for events/occurrences (kind 193671)
+    if (kindUid === 193671) {
+      return this.createEvent(token, {
+        name: data.name || data.title || 'Untitled Event',
+        startMs: data.startDate ? new Date(data.startDate).getTime() : Date.now(),
+        endMs: data.endDate ? new Date(data.endDate).getTime() : undefined,
+        participants: data.participants,
+        note: data.note,
+      });
+    }
+
+    // Generic entity creation for other kinds
+    const resolvedSpec = this.resolveSpec(spec);
+
+    // Build scaffold spec - defines structure
+    const scaffoldSpec = resolvedSpec || {
+      _type: [1225, kindUid], // Classification relation + kind
+      name: { _field: 'lh_object_name' },
+    };
+
+    // Build payload - provides values
+    const payload = {
+      _uid: 1, // Temporary UID for draft entity (1-99)
+      ...data,
+    };
+
+    const scaffoldResponse = await this.portalClient.modelScaffold(token, scaffoldSpec, payload);
+
+    if (!scaffoldResponse.success) {
+      throw new Error(`Scaffold failed: ${scaffoldResponse.error}`);
+    }
+
+    // Persist
+    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+
+    if (!persistResponse.success) {
+      throw new Error(`Persist failed: ${persistResponse.error}`);
+    }
+
+    // Pull back to get full entity
+    const uid = scaffoldResponse.data.facts[0]?.lh_object_uid;
+    if (!uid) {
+      throw new Error('Failed to get entity UID after creation');
+    }
+
+    // Fetch with original spec, or empty spec if none provided
+    // Empty spec triggers Pull V2 to return default fields including taxonomy
+    const entity = await this.get(uid, spec || {});
+
+    // Broadcast creation event
+    await this.publishEvent({
+      type: EntityEventType.CREATED,
+      entityUid: uid,
+      metadata: {
+        timestamp: Date.now(),
+      }
+    });
+
+    return entity;
+  }
+
+  /**
+   * Delete entity
+   */
+  async delete(uid: number | number[]): Promise<void> {
+    const token = this.ensureToken();
+    const uids = Array.isArray(uid) ? uid : [uid];
+
+    this.debug('Deleting entities:', uids);
+
+    await this.portalClient.deleteEntities(token, uids);
+
+    // Invalidate cache
+    await Promise.all(uids.map(u => this.cache.invalidate(u)));
+
+    // Broadcast deletion events
+    await Promise.all(
+      uids.map(u => this.publishEvent({
+        type: EntityEventType.DELETED,
+        entityUid: u,
+        metadata: { timestamp: Date.now() }
+      }))
+    );
+  }
+
+  /**
+   * Execute domain command
+   */
+  async execute(command: EntityCommand, context?: ExecutionContext): Promise<CommandResult> {
+    const token = this.ensureToken();
+
+    this.debug('Executing command:', command.type, 'on entity:', command.entityUid);
+
+    try {
+      // Translate command to Portal operations
+      const portalOps = this.translateCommand(command, token);
+
+      // Execute operations
+      for (const op of portalOps) {
+        await this.executePortalOperation(op);
+      }
+
+      // Invalidate cache
+      await this.cache.invalidate(command.entityUid);
+
+      // Broadcast update event
+      await this.publishEvent({
+        type: EntityEventType.UPDATED,
+        entityUid: command.entityUid,
+        metadata: {
+          userId: context?.user?.id,
+          timestamp: Date.now(),
+          correlationId: command.metadata?.correlationId,
+        }
+      });
+
+      return {
+        success: true,
+        correlationId: command.metadata?.correlationId,
+      };
+    } catch (error: any) {
+      this.debug('Command execution failed:', error.message);
+      return {
+        success: false,
+        error: error.message,
+        correlationId: command.metadata?.correlationId,
+      };
+    }
+  }
+
+  /**
+   * Execute batch of commands
+   */
+  async executeBatch(commands: EntityCommand[], context?: ExecutionContext): Promise<CommandResult[]> {
+    return Promise.all(commands.map(cmd => this.execute(cmd, context)));
+  }
+
+  /**
+   * Subscribe to entity updates
+   */
+  subscribe(entityUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn {
+    const channel = `entity:${entityUid}`;
+    return this.pubsub.subscribe(channel, callback);
+  }
+
+  /**
+   * Subscribe to all entities of a kind
+   */
+  subscribeToKind(kindUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn {
+    // Subscribe to all entity changes, filter by kind
+    return this.pubsub.subscribe('entity:all', async (event) => {
+      try {
+        // Check if entity is of the requested kind
+        const entity = await this.get(event.entityUid);
+        if (entity._taxonomy?.includes(kindUid)) {
+          callback(event);
+        }
+      } catch (error) {
+        // Entity might have been deleted, ignore
+      }
+    });
+  }
+
+  /**
+   * Translate command to Portal operations
+   */
+  private translateCommand(command: EntityCommand, token: string): PortalOperation[] {
+    // This is a simplified version - real implementation would be more comprehensive
+    switch (command.type) {
+      case 'occurrence.addParticipant':
+        return [{
+          type: 'relate',
+          token,
+          lhUid: command.entityUid,
+          relTypeUid: 5644, // INVOLVEMENT_AS_PARTICIPANT
+          rhUid: command.args.participantUid
+        }];
+
+      case 'occurrence.removeParticipant':
+        return [{
+          type: 'unrelate',
+          token,
+          lhUid: command.entityUid,
+          relTypeUid: 5644, // INVOLVEMENT_AS_PARTICIPANT
+          rhUid: command.args.participantUid
+        }];
+
+      case 'occurrence.setPeriod':
+        return [{
+          type: 'setPeriod',
+          token,
+          entityUid: command.entityUid,
+          startMs: command.args.startMs,
+          endMs: command.args.endMs
+        }];
+
+      case 'occurrence.setPointInTime':
+        return [{
+          type: 'setPointInTime',
+          token,
+          entityUid: command.entityUid,
+          timeMs: command.args.timeMs
+        }];
+
+      case 'occurrence.updateInformation':
+        return [{
+          type: 'updateInformation',
+          token,
+          entityUid: command.entityUid,
+          note: command.args.note
+        }];
+
+      case 'entity.setName':
+        return [{
+          type: 'setName',
+          token,
+          entityUid: command.entityUid,
+          name: command.args.name
+        }];
+
+      default:
+        throw new Error(`Command type '${command.type}' not implemented`);
+    }
+  }
+
+  /**
+   * Execute Portal operation
+   */
+  private async executePortalOperation(op: PortalOperation): Promise<void> {
+    switch (op.type) {
+      case 'relate':
+        await this.portalClient.relate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
+        break;
+
+      case 'unrelate':
+        await this.portalClient.unrelate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
+        break;
+
+      case 'setName':
+        await this.updateEntityField(op.token, op.entityUid, 'lh_object_name', op.name);
+        break;
+
+      case 'setPeriod':
+        await this.updatePeriod(op.token, op.entityUid, op.startMs, op.endMs);
+        break;
+
+      case 'setPointInTime':
+        await this.updatePointInTime(op.token, op.entityUid, op.timeMs);
+        break;
+
+      case 'updateInformation':
+        await this.updateInformationAspect(op.token, op.entityUid, op.note);
+        break;
+
+      default:
+        throw new Error(`Operation type '${op.type}' not implemented`);
+    }
+  }
+
+  /**
+   * Publish event to pub/sub
+   */
+  private async publishEvent(event: EntityEvent): Promise<void> {
+    // Publish to entity-specific channel
+    await this.pubsub.publish(`entity:${event.entityUid}`, event);
+
+    // Publish to global channel
+    await this.pubsub.publish('entity:all', event);
+  }
+
+  /**
+   * Get cache key for entity
+   */
+
+  /**
+   * Update a simple entity field (like name)
+   */
+
+  /**
+   * Generic pull-update-persist flow
+   * 
+   * @param token - User token
+   * @param entityUid - Entity to update
+   * @param pullSpec - Spec to pull current structure
+   * @param scaffoldSpec - Spec to scaffold changes
+   * @param buildPayload - Function that builds payload from current data
+   */
+  private async pullUpdatePersist(
+    token: string,
+    entityUid: number,
+    pullSpec: any,
+    scaffoldSpec: any,
+    buildPayload: (currentData: any) => any
+  ): Promise<void> {
+    // Pull current structure
+    const pullResponse = await this.portalClient.modelPull(token, entityUid, pullSpec);
+
+    if (!pullResponse.success) {
+      throw new Error(`Pull failed: ${pullResponse.error}`);
+    }
+
+    const currentData = pullResponse.data?.result;
+
+    // Build payload with existing UIDs + new values
+    const payload = buildPayload(currentData);
+
+    // Scaffold changes
+    const scaffoldResponse = await this.portalClient.modelScaffold(token, scaffoldSpec, payload);
+
+    if (!scaffoldResponse.success) {
+      throw new Error(`Scaffold failed: ${scaffoldResponse.error}`);
+    }
+
+    this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
+    this.debug('Scaffold facts:', JSON.stringify(scaffoldResponse.data.facts, null, 2));
+
+    // Persist
+    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+
+    if (!persistResponse.success) {
+      throw new Error(`Persist failed: ${persistResponse.error}`);
+    }
+
+    this.debug('Persist response:', JSON.stringify(persistResponse.data, null, 2));
+  }
+
+  private async updateEntityField(token: string, entityUid: number, fieldName: string, value: any): Promise<void> {
+    const spec = { name: { _field: fieldName } };
+
+    await this.pullUpdatePersist(
+      token,
+      entityUid,
+      spec,
+      spec,
+      (currentData) => ({
+        _uid: entityUid,
+        name: value,
+      })
+    );
+  }
+
+  /**
+   * Update period (temporal location with start and end)
+   */
+  private async updatePeriod(token: string, entityUid: number, startMs: number, endMs: number): Promise<void> {
+    const spec = { period: EVENT_SPEC.period };
+
+    await this.pullUpdatePersist(
+      token,
+      entityUid,
+      spec,
+      spec,
+      (currentData) => ({
+        _uid: entityUid,
+        period: {
+          _uid: currentData?.period?._uid || 1,
+          start_point: {
+            _uid: currentData?.period?.start_point?._uid || 2,
+            value: startMs.toString(),
+          },
+          end_point: {
+            _uid: currentData?.period?.end_point?._uid || 3,
+            value: endMs.toString(),
+          },
+        },
+      })
+    );
+  }
+
+  /**
+   * Update point in time (single temporal point)
+   */
+  private async updatePointInTime(token: string, entityUid: number, timeMs: number): Promise<void> {
+    const spec = { period: EVENT_SPEC.period };
+
+    await this.pullUpdatePersist(
+      token,
+      entityUid,
+      spec,
+      spec,
+      (currentData) => ({
+        _uid: entityUid,
+        period: {
+          _uid: currentData?.period?._uid || 1,
+          start_point: {
+            _uid: currentData?.period?.start_point?._uid || 2,
+            value: timeMs.toString(),
+          },
+          end_point: {
+            _uid: currentData?.period?.end_point?._uid || 3,
+            value: timeMs.toString(),
+          },
+        },
+      })
+    );
+  }
+
+  /**
+   * Update information aspect (note/description)
+   */
+  private async updateInformationAspect(token: string, entityUid: number, note: string): Promise<void> {
+    this.debug('updateInformationAspect called:', { entityUid, note });
+    const spec = { information: EVENT_SPEC.information };
+
+    await this.pullUpdatePersist(
+      token,
+      entityUid,
+      spec,
+      spec,
+      (currentData) => {
+        const currentInfo = currentData?.information || [];
+        this.debug('Current info data:', JSON.stringify(currentInfo, null, 2));
+
+        // Use the last information aspect (most recent) instead of first
+        // Portal returns all temporal versions, we want the latest
+        const latestInfo = currentInfo[currentInfo.length - 1] || currentInfo[0];
+
+        const payload = {
+          _uid: entityUid,
+          information: [{
+            _uid: latestInfo?._uid || 1,
+            content: latestInfo?.content?.value || '',
+            definition: {
+              _uid: latestInfo?.definition?._uid || 2,
+              value: note,
+            },
+          }],
+        };
+        this.debug('Built payload:', JSON.stringify(payload, null, 2));
+        return payload;
+      }
+    );
+    this.debug('updateInformationAspect completed');
+  }
+
+  private getCacheKey(uid: number, spec?: EntitySpec): string {
+    const specHash = spec ? JSON.stringify(spec) : 'default';
+    return `entity:${uid}:${specHash}`;
+  }
+
+  /**
+   * Debug logging
+   */
+  private debug(...args: any[]) {
+    if (this.config.debug) {
+      console.log('[RelicaBackendSDK]', ...args);
+    }
+  }
+}
+
+/**
+ * Portal operation types
+ */
+interface PortalOperation {
+  type: string;
+  token: string;
+  [key: string]: any;
+}

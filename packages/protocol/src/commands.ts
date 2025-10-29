@@ -1,0 +1,73 @@
+/**
+ * Entity Commands
+ *
+ * Commands represent requests to modify entities.
+ * Frontend sends commands, backend executes them.
+ */
+
+/**
+ * Entity command types
+ */
+export enum EntityCommandType {
+  // Universal (ANYTHING)
+  SET_NAME = 'entity.setName',
+  CLASSIFY = 'entity.classify',
+  GET_CLASSIFICATIONS = 'entity.getClassifications',
+
+  // Physical Object
+  SET_LOCATION = 'physicalObject.setLocation',
+  GET_LOCATION = 'physicalObject.getLocation',
+  ADD_PART = 'physicalObject.addPart',
+  REMOVE_PART = 'physicalObject.removePart',
+  GET_PARTS = 'physicalObject.getParts',
+  ADD_ASPECT = 'physicalObject.addAspect',
+  SET_MATERIAL = 'physicalObject.setMaterial',
+
+  // Occurrence
+  ADD_PARTICIPANT = 'occurrence.addParticipant',
+  REMOVE_PARTICIPANT = 'occurrence.removeParticipant',
+  GET_PARTICIPANTS = 'occurrence.getParticipants',
+  SET_PERIOD = 'occurrence.setPeriod',
+  SET_POINT_IN_TIME = 'occurrence.setPointInTime',
+  GET_TEMPORAL = 'occurrence.getTemporal',
+  UPDATE_INFORMATION = 'occurrence.updateInformation',
+
+  // Aspect
+  QUALIFY = 'aspect.qualify',
+  GET_QUALIFICATIONS = 'aspect.getQualifications',
+
+  // Generic relation
+  RELATE = 'entity.relate',
+  UNRELATE = 'entity.unrelate',
+  QUERY_RELATED = 'entity.queryRelated',
+}
+
+/**
+ * Entity command
+ */
+export interface EntityCommand {
+  type: EntityCommandType;
+  entityUid: number;
+  args: Record<string, any>;
+  metadata?: CommandMetadata;
+}
+
+/**
+ * Command metadata
+ */
+export interface CommandMetadata {
+  userId?: number;
+  timestamp?: number;
+  correlationId?: string;
+  optimistic?: boolean;
+}
+
+/**
+ * Command result
+ */
+export interface CommandResult {
+  success: boolean;
+  data?: any;
+  error?: string;
+  correlationId?: string;
+}

@@ -1,0 +1,128 @@
+# Quick Start: Publishing to GitHub Packages
+
+## 1. Get Your GitHub Token
+
+Visit: https://github.com/settings/tokens
+
+Click **"Generate new token (classic)"** and select:
+- ✅ `write:packages`
+- ✅ `read:packages`
+- ✅ `repo`
+
+Copy the token!
+
+## 2. Configure npm Authentication
+
+Create `~/.npmrc` in your home directory:
+
+```bash
+echo "//npm.pkg.github.com/:_authToken=YOUR_TOKEN_HERE" >> ~/.npmrc
+echo "@relica:registry=https://npm.pkg.github.com" >> ~/.npmrc
+```
+
+Replace `YOUR_TOKEN_HERE` with your actual token.
+
+## 3. Create GitHub Repository
+
+1. Go to https://github.com/new
+2. Name: `systema-relica-sdk`
+3. Privacy: Your choice (private recommended)
+4. Click **Create repository**
+
+## 4. Initialize Git & Push
+
+```bash
+cd /home/marc/Relica/labs/systema-relica-sdk
+
+# Update package.json files with your GitHub username
+# Replace YOUR_USERNAME in all three package.json files:
+sed -i 's/YOUR_USERNAME/your-actual-username/g' packages/*/package.json
+
+# Initialize git
+git init
+git add .
+git commit -m "Initial commit: Systema Relica SDK"
+
+# Connect to GitHub (replace your-username)
+git remote add origin https://github.com/your-username/systema-relica-sdk.git
+git branch -M main
+git push -u origin main
+```
+
+## 5. Publish Packages
+
+```bash
+# Build all packages
+yarn build:all
+
+# Publish in order (protocol first, then others)
+cd packages/protocol && npm publish
+cd ../backend && npm publish
+cd ../frontend && npm publish
+cd ../..
+```
+
+## 6. Use in Other Projects
+
+In your project (like rlc_lightcone), create `.npmrc`:
+
+```
+@relica:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=YOUR_TOKEN_HERE
+```
+
+Update `package.json`:
+
+```json
+{
+  "dependencies": {
+    "@relica/sdk-protocol": "^1.0.0",
+    "@relica/sdk-backend": "^1.0.0",
+    "@relica/sdk-frontend": "^1.0.0"
+  }
+}
+```
+
+Then:
+```bash
+npm install
+# or
+yarn install
+```
+
+## Updating SDK
+
+When you make changes:
+
+```bash
+# 1. Make your code changes
+
+# 2. Bump version (choose one)
+cd packages/protocol
+npm version patch  # 1.0.0 -> 1.0.1
+# or npm version minor  # 1.0.0 -> 1.1.0
+# or npm version major  # 1.0.0 -> 2.0.0
+
+# 3. Rebuild and republish
+cd ../..
+yarn build:all
+cd packages/protocol && npm publish
+cd ../backend && npm publish
+cd ../frontend && npm publish
+```
+
+## Troubleshooting
+
+**"401 Unauthorized"**
+- Check your token in `~/.npmrc`
+- Verify token has `write:packages` permission
+
+**"404 Package not found"**
+- Ensure packages are published: https://github.com/YOUR_USERNAME/systema-relica-sdk/packages
+- Check `.npmrc` has `@relica:registry=https://npm.pkg.github.com`
+
+**"Cannot resolve @relica/sdk-protocol"**
+- Publish protocol package first
+- Make sure consuming project has `.npmrc` configured
+
+That's it! You can now use different versions of the SDK across multiple projects.

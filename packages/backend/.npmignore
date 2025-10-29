@@ -1,0 +1,22 @@
+# Source files
+src/
+*.ts
+!*.d.ts
+
+# Tests
+*.spec.ts
+*.test.ts
+__tests__/
+coverage/
+
+# Build files
+tsconfig.json
+tsconfig.*.json
+
+# Development
+.vscode/
+.idea/
+*.log
+node_modules/
+yarn.lock
+package-lock.json

@@ -1,0 +1,448 @@
+/**
+ * SemanticEntity - Rich Domain Object
+ *
+ * Provides entity methods that execute commands via backend SDK.
+ * Methods are resolved dynamically based on taxonomy.
+ */
+
+import {
+  EntityData,
+  EntityCommand,
+  EntityCommandType,
+  QuintessentialTypes,
+} from '@relica/sdk-protocol';
+import type { RelicaFrontendSDK } from './frontend-sdk.js';
+
+/**
+ * Behavior registry for frontend
+ *
+ * Unlike old SDK, these methods send commands to backend instead of
+ * calling Portal directly.
+ */
+/**
+ * Helper to extract value from Pull V2 structure {_factUid, value}
+ */
+function extractPullValue(data: any): any {
+  if (data && typeof data === 'object' && 'value' in data && '_factUid' in data) {
+    return data.value;
+  }
+  return data;
+}
+
+const BehaviorRegistry: Record<number, Record<string, Function>> = {
+  /**
+   * ANYTHING - Universal methods
+   */
+  [QuintessentialTypes.ANYTHING]: {
+    async setName(this: SemanticEntity, name: string) {
+      const command: EntityCommand = {
+        type: EntityCommandType.SET_NAME,
+        entityUid: this.getUid(),
+        args: { name }
+      };
+
+      await this._sdk.executeCommand(command);
+    },
+
+    async classify(this: SemanticEntity, kindUid: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.CLASSIFY,
+        entityUid: this.getUid(),
+        args: { kindUid }
+      };
+
+      await this._sdk.executeCommand(command);
+    }
+  },
+
+  /**
+   * OCCURRENCE - Event methods
+   */
+  [QuintessentialTypes.OCCURRENCE]: {
+    async addParticipant(this: SemanticEntity, participantUid: number, roleUid?: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.ADD_PARTICIPANT,
+        entityUid: this.getUid(),
+        args: { participantUid, roleUid }
+      };
+
+      await this._sdk.executeCommand(command);
+    },
+
+    async removeParticipant(this: SemanticEntity, participantUid: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.REMOVE_PARTICIPANT,
+        entityUid: this.getUid(),
+        args: { participantUid }
+      };
+
+      await this._sdk.executeCommand(command);
+    },
+
+    async setPeriod(this: SemanticEntity, startMs: number, endMs: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.SET_PERIOD,
+        entityUid: this.getUid(),
+        args: { startMs, endMs }
+      };
+
+      await this._sdk.executeCommand(command);
+    },
+
+    async setPointInTime(this: SemanticEntity, timeMs: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.SET_POINT_IN_TIME,
+        entityUid: this.getUid(),
+        args: { timeMs }
+      };
+
+      await this._sdk.executeCommand(command);
+    },
+
+    /**
+     * Get participants involved in this occurrence
+     * Returns array of participant objects with uid and name
+     */
+    getParticipants(this: SemanticEntity) {
+      const data = this.getPullData() as any;
+      return data.participants || [];
+    },
+
+    /**
+     * Get temporal location data
+     * Returns location_in_time or period structure with period or point-in-time
+     */
+    getLocationInTime(this: SemanticEntity) {
+      const data = this.getPullData() as any;
+      return data.period || data.location_in_time || null;
+    },
+
+    /**
+     * Get start time value
+     * Works for both periods and point-in-time
+     */
+    getStartTime(this: SemanticEntity): string | null {
+      const data = this.getPullData() as any;
+
+      // Try both field names: period and location_in_time
+      const locInTime = data.period || data.location_in_time;
+
+      if (!locInTime) return data.time || null;
+
+      // Period with start_point
+      if (locInTime.start_point) {
+        // Extract value - it's nested as {_factUid, value: {_factUid, value: "timestamp"}}
+        const startPoint = locInTime.start_point;
+        if (startPoint.value) {
+          const extracted = extractPullValue(startPoint.value);
+          return extracted || startPoint.formatted_value || null;
+        }
+        if (startPoint.formatted_value) {
+          return extractPullValue(startPoint.formatted_value) || null;
+        }
+      }
+
+      // Point-in-time
+      if (locInTime.type === 'point-in-time' && locInTime.formatted_value) {
+        return extractPullValue(locInTime.formatted_value);
+      }
+
+      // Legacy time field
+      return data.time || null;
+    },
+
+    /**
+     * Get end time value (for periods)
+     */
+    getEndTime(this: SemanticEntity): string | null {
+      const data = this.getPullData() as any;
+
+      // Try both field names: period and location_in_time
+      const locInTime = data.period || data.location_in_time;
+
+      if (!locInTime?.end_point) return null;
+
+      // Extract value - it's nested as {_factUid, value: {_factUid, value: "timestamp"}}
+      const endPoint = locInTime.end_point;
+      if (endPoint.value) {
+        const extracted = extractPullValue(endPoint.value);
+        return extracted || endPoint.formatted_value || null;
+      }
+      if (endPoint.formatted_value) {
+        return extractPullValue(endPoint.formatted_value) || null;
+      }
+
+      return null;
+    },
+
+    /**
+     * Check if this is a period (has start and end) vs point-in-time
+     */
+    isPeriod(this: SemanticEntity): boolean {
+      const data = this.getPullData() as any;
+      const locInTime = data.period || data.location_in_time;
+      return !!(locInTime?.start_point && locInTime?.end_point);
+    },
+
+    /**
+     * Get information aspects (notes, descriptions)
+     */
+    getInformation(this: SemanticEntity) {
+      const data = this.getPullData() as any;
+      return data.information || data.information_aspects || [];
+    },
+
+    /**
+     * Get first note/description text
+     */
+    getNote(this: SemanticEntity): string | null {
+      const data = this.getPullData() as any;
+      const info = data.information || data.information_aspects || [];
+
+      if (!info || info.length === 0) return null;
+
+      const first = info[0];
+
+      // Try definition.value first
+      if (first.definition?.value) {
+        return extractPullValue(first.definition.value);
+      }
+
+      // Try content - it may be nested as {_factUid, value}
+      if (first.content) {
+        return extractPullValue(first.content);
+      }
+
+      return null;
+    },
+
+    /**
+     * Update information/note
+     * Updates the first information aspect's definition
+     */
+    async updateInformation(this: SemanticEntity, note: string) {
+      const command: EntityCommand = {
+        type: EntityCommandType.UPDATE_INFORMATION,
+        entityUid: this.getUid(),
+        args: { note }
+      };
+
+      await this._sdk.executeCommand(command);
+    }
+  },
+
+  /**
+   * PHYSICAL_OBJECT - Physical entity methods
+   */
+  [QuintessentialTypes.PHYSICAL_OBJECT]: {
+    async setLocation(this: SemanticEntity, locationUid: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.SET_LOCATION,
+        entityUid: this.getUid(),
+        args: { locationUid }
+      };
+
+      await this._sdk.executeCommand(command);
+    },
+
+    async addPart(this: SemanticEntity, partUid: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.ADD_PART,
+        entityUid: this.getUid(),
+        args: { partUid }
+      };
+
+      await this._sdk.executeCommand(command);
+    },
+
+    async addAspect(this: SemanticEntity, aspectKind: number, value: any, uom?: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.ADD_ASPECT,
+        entityUid: this.getUid(),
+        args: { aspectKind, value, uom }
+      };
+
+      await this._sdk.executeCommand(command);
+    }
+  }
+};
+
+/**
+ * SemanticEntity - Rich domain object with taxonomy-based methods
+ */
+export class SemanticEntity {
+  public _data: EntityData;
+  public _sdk: RelicaFrontendSDK;
+  private _methodCache: Map<string, Function> = new Map();
+  public _lastFetched: number = Date.now();
+  private _optimistic: boolean = false;
+
+  constructor(data: EntityData, sdk: RelicaFrontendSDK) {
+    this._data = data;
+    this._sdk = sdk;
+
+    // Return Proxy for dynamic method resolution
+    return new Proxy(this, {
+      get(target, prop: string | symbol): any {
+        // Internal properties
+        if (typeof prop === 'symbol' || (typeof prop === 'string' && prop.startsWith('_'))) {
+          return (target as any)[prop];
+        }
+
+        // Promise compatibility
+        if (prop === 'then' || prop === 'catch' || prop === 'finally') {
+          return undefined;
+        }
+
+        // Built-in methods
+        if (prop in target) {
+          const value = (target as any)[prop];
+          if (typeof value === 'function') {
+            return value.bind(target);
+          }
+          return value;
+        }
+
+        // Check cache
+        if (target._methodCache.has(prop)) {
+          return target._methodCache.get(prop);
+        }
+
+        // Resolve from taxonomy
+        const method = target._resolveMethod(prop);
+        if (method) {
+          const bound = method.bind(target);
+          target._methodCache.set(prop, bound);
+          return bound;
+        }
+
+        // Fall through to underlying data properties for backward compatibility
+        // This allows direct property access like entity.location_in_time
+        if (prop in target._data) {
+          return (target._data as any)[prop];
+        }
+
+        // Property/method not found - return undefined instead of throwing
+        // This allows optional chaining and safer property access
+        return undefined;
+      },
+      has(target, prop: string | symbol): boolean {
+        // Check internal properties
+        if (typeof prop === 'symbol' || (typeof prop === 'string' && prop.startsWith('_'))) {
+          return prop in target;
+        }
+
+        // Promise compatibility
+        if (prop === 'then' || prop === 'catch' || prop === 'finally') {
+          return false;
+        }
+
+        // Check built-in methods
+        if (prop in target) {
+          return true;
+        }
+
+        // Check if method can be resolved from taxonomy
+        if (typeof prop === 'string') {
+          const method = target._resolveMethod(prop);
+          if (method) {
+            return true;
+          }
+        }
+
+        // Check underlying data
+        if (prop in target._data) {
+          return true;
+        }
+
+        return false;
+      }
+    });
+  }
+
+  // ============ Built-in Methods ============
+
+  getUid(): number {
+    return this._data._uid;
+  }
+
+  getName(): string | null {
+    const name = this._data.name;
+    if (!name) return null;
+    if (typeof name === 'string') return name;
+    if (typeof name === 'object' && 'value' in name) {
+      return typeof name.value === 'string' ? name.value : null;
+    }
+    return null;
+  }
+
+  // Legacy property aliases for backward compatibility
+  get id(): number {
+    return this._data._uid;
+  }
+
+  get uid(): number {
+    return this._data._uid;
+  }
+
+  get title(): string | null {
+    return this.getName();
+  }
+
+  get name(): any {
+    return this._data.name;
+  }
+
+  getTaxonomy(): number[] {
+    return this._data._taxonomy || [];
+  }
+
+  getPullData(): EntityData {
+    return this._data;
+  }
+
+  async refresh(): Promise<void> {
+    const fresh = await this._sdk.get(this._data._uid);
+    this._data = fresh._data;
+    this._lastFetched = Date.now();
+    this._optimistic = false;
+    this._methodCache.clear();
+  }
+
+  getAvailableMethods(): string[] {
+    const methods = new Set<string>();
+
+    for (const kindUid of this._data._taxonomy || []) {
+      const behaviors = BehaviorRegistry[kindUid];
+      if (behaviors) {
+        Object.keys(behaviors).forEach(m => methods.add(m));
+      }
+    }
+
+    return Array.from(methods).sort();
+  }
+
+  isKindOf(kindUid: number): boolean {
+    return this._data._taxonomy?.includes(kindUid) || false;
+  }
+
+  _markOptimistic() {
+    this._optimistic = true;
+  }
+
+  isOptimistic(): boolean {
+    return this._optimistic;
+  }
+
+  // ============ Method Resolution ============
+
+  private _resolveMethod(methodName: string): Function | null {
+    for (const kindUid of this._data._taxonomy || []) {
+      const behaviors = BehaviorRegistry[kindUid];
+      if (behaviors && methodName in behaviors) {
+        return behaviors[methodName];
+      }
+    }
+    return null;
+  }
+}

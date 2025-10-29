@@ -1,0 +1,36 @@
+{
+  "name": "@relica/sdk-backend",
+  "version": "1.0.0",
+  "description": "Backend SDK for Relica - data layer and command execution",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "relica",
+    "sdk",
+    "backend"
+  ],
+  "author": "",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/corpus-relica/systema-relica-sdk.git",
+    "directory": "packages/backend"
+  },
+  "dependencies": {
+    "@relica/sdk-protocol": "^1.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.2"
+  }
+}

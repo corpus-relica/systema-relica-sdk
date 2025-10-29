@@ -1,0 +1,20 @@
+/**
+ * @relica/sdk-protocol
+ *
+ * Shared protocol and types for Relica dual-SDK architecture.
+ */
+
+// Core types
+export * from './types';
+
+// Commands
+export * from './commands';
+
+// Events
+export * from './events';
+
+// Interfaces
+export * from './interfaces';
+
+// Quintessential types
+export * from './quintessential';

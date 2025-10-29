@@ -1,0 +1,31 @@
+{
+  "name": "systema-relica-sdk",
+  "version": "1.0.0",
+  "description": "Systema Relica SDK - Semantic knowledge platform SDK with dual architecture for backend and frontend",
+  "private": true,
+  "workspaces": [
+    "packages/protocol",
+    "packages/backend",
+    "packages/frontend"
+  ],
+  "scripts": {
+    "build:protocol": "cd packages/protocol && yarn build",
+    "build:backend": "cd packages/backend && yarn build",
+    "build:frontend": "cd packages/frontend && yarn build",
+    "build:all": "yarn build:protocol && yarn build:backend && yarn build:frontend",
+    "clean": "rm -rf packages/*/dist && rm -rf dist/*.tgz",
+    "pack:all": "yarn pack:protocol && yarn pack:backend && yarn pack:frontend",
+    "pack:protocol": "cd packages/protocol && npm pack && mv *.tgz ../../dist/",
+    "pack:backend": "cd packages/backend && npm pack && mv *.tgz ../../dist/",
+    "pack:frontend": "cd packages/frontend && npm pack && mv *.tgz ../../dist/"
+  },
+  "keywords": [
+    "relica",
+    "systema-relica",
+    "sdk",
+    "semantic",
+    "knowledge-graph"
+  ],
+  "author": "Relica",
+  "license": "UNLICENSED"
+}
