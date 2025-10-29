@@ -35,16 +35,16 @@ Replace `YOUR_TOKEN_HERE` with your actual token.
 cd /home/marc/Relica/labs/systema-relica-sdk
 
 # Update package.json files with your GitHub username
-# Replace YOUR_USERNAME in all three package.json files:
-sed -i 's/YOUR_USERNAME/your-actual-username/g' packages/*/package.json
+# Replace corpus-relica in all three package.json files:
+sed -i 's/corpus-relica/your-actual-username/g' packages/*/package.json
 
 # Initialize git
 git init
 git add .
 git commit -m "Initial commit: Systema Relica SDK"
 
-# Connect to GitHub (replace your-username)
-git remote add origin https://github.com/your-username/systema-relica-sdk.git
+# Connect to GitHub (replace corpus-relica)
+git remote add origin https://github.com/corpus-relica/systema-relica-sdk.git
 git branch -M main
 git push -u origin main
 ```
@@ -118,7 +118,7 @@ cd ../frontend && npm publish
 - Verify token has `write:packages` permission
 
 **"404 Package not found"**
-- Ensure packages are published: https://github.com/YOUR_USERNAME/systema-relica-sdk/packages
+- Ensure packages are published: https://github.com/corpus-relica/systema-relica-sdk/packages
 - Check `.npmrc` has `@relica:registry=https://npm.pkg.github.com`
 
 **"Cannot resolve @relica/sdk-protocol"**

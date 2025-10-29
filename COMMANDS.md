@@ -10,13 +10,13 @@ echo "@relica:registry=https://npm.pkg.github.com" >> ~/.npmrc
 
 # 3. Update package.json files with your GitHub username
 cd /home/marc/Relica/labs/systema-relica-sdk
-sed -i 's/YOUR_USERNAME/your-github-username/g' packages/*/package.json
+sed -i 's/corpus-relica/corpus-relica/g' packages/*/package.json
 
 # 4. Initialize and push to GitHub
 git init
 git add .
 git commit -m "Initial commit"
-git remote add origin https://github.com/your-username/systema-relica-sdk.git
+git remote add origin https://github.com/corpus-relica/systema-relica-sdk.git
 git push -u origin main
 ```
 
@@ -144,7 +144,7 @@ npm install @relica/sdk-protocol@1.2.0
 
 ```bash
 # View on GitHub
-# Visit: https://github.com/YOUR_USERNAME/systema-relica-sdk/packages
+# Visit: https://github.com/corpus-relica/systema-relica-sdk/packages
 
 # List versions via npm
 npm view @relica/sdk-protocol versions

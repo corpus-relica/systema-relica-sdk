@@ -64,8 +64,8 @@ All packages now have:
 4. **Update package.json Files**
    ```bash
    cd /home/marc/Relica/labs/systema-relica-sdk
-   # Replace YOUR_USERNAME with your GitHub username
-   sed -i 's/YOUR_USERNAME/your-github-username/g' packages/*/package.json
+   # Replace corpus-relica with your GitHub username
+   sed -i 's/corpus-relica/corpus-relica/g' packages/*/package.json
    ```
 
 5. **Push to GitHub**
@@ -73,7 +73,7 @@ All packages now have:
    git init
    git add .
    git commit -m "Initial commit"
-   git remote add origin https://github.com/your-username/systema-relica-sdk.git
+   git remote add origin https://github.com/corpus-relica/systema-relica-sdk.git
    git push -u origin main
    ```
 

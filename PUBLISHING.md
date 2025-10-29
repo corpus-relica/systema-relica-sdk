@@ -54,8 +54,8 @@ git commit -m "Initial commit: Systema Relica SDK"
 ## Step 4: Link to GitHub
 
 ```bash
-# Replace YOUR_USERNAME with your GitHub username
-git remote add origin https://github.com/YOUR_USERNAME/systema-relica-sdk.git
+# Replace corpus-relica with your GitHub username
+git remote add origin https://github.com/corpus-relica/systema-relica-sdk.git
 git branch -M main
 git push -u origin main
 ```
@@ -218,7 +218,7 @@ If you get 401/403 errors:
 ### Package Not Found
 
 If installation fails:
-1. Verify package is published: https://github.com/YOUR_USERNAME/systema-relica-sdk/packages
+1. Verify package is published: https://github.com/corpus-relica/systema-relica-sdk/packages
 2. Check `.npmrc` has correct registry
 3. Ensure you have access to the repository
 
