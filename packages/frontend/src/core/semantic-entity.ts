@@ -10,7 +10,7 @@ import {
   EntityCommand,
   EntityCommandType,
   QuintessentialTypes,
-} from '@relica/sdk-protocol';
+} from '@corpus-relica/sdk-protocol';
 import type { RelicaFrontendSDK } from './frontend-sdk.js';
 
 /**

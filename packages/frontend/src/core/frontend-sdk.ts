@@ -12,7 +12,7 @@ import {
   EntityCommand,
   EntityEvent,
   UnsubscribeFn,
-} from '@relica/sdk-protocol';
+} from '@corpus-relica/sdk-protocol';
 import { SemanticEntity } from './semantic-entity.js';
 import { io } from 'socket.io-client';
 

@@ -4,7 +4,7 @@
  * Implementations of CacheAdapter interface for different backends.
  */
 
-import { CacheAdapter, EntityData } from '@relica/sdk-protocol';
+import { CacheAdapter, EntityData } from '@corpus-relica/sdk-protocol';
 
 /**
  * In-memory cache adapter (for development/testing)

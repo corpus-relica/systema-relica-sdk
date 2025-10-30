@@ -17,7 +17,7 @@ import {
   ExecutionContext,
   CacheAdapter,
   PubSubAdapter,
-} from '@relica/sdk-protocol';
+} from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 
 export interface PortalAPIClient {

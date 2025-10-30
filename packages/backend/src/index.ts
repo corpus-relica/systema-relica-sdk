@@ -1,5 +1,5 @@
 /**
- * @relica/sdk-backend
+ * @corpus-relica/sdk-backend
  *
  * Backend SDK for Relica - data layer and command execution.
  */

@@ -4,7 +4,7 @@
  * Implementations of PubSubAdapter interface for different backends.
  */
 
-import { PubSubAdapter, EntityEvent, UnsubscribeFn } from '@relica/sdk-protocol';
+import { PubSubAdapter, EntityEvent, UnsubscribeFn } from '@corpus-relica/sdk-protocol';
 
 /**
  * In-memory pub/sub adapter (for development/testing)

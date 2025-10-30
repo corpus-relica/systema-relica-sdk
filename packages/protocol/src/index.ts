@@ -1,5 +1,5 @@
 /**
- * @relica/sdk-protocol
+ * @corpus-relica/sdk-protocol
  *
  * Shared protocol and types for Relica dual-SDK architecture.
  */
