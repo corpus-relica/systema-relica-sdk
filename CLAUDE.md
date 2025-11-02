@@ -1,0 +1,301 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Repository Overview
+
+Systema Relica SDK is a **dual-architecture monorepo** providing backend and frontend SDKs for building semantic knowledge applications with the Relica platform. The architecture separates data operations (backend) from presentation logic (frontend) while maintaining a unified developer experience through a shared protocol.
+
+**Key Principle**: Backend SDK = Data Layer (Producer), Frontend SDK = Presentation Layer (Consumer), Protocol = Shared Contract
+
+## Monorepo Structure
+
+This is a Yarn workspaces monorepo with three packages:
+
+```
+packages/
+├── protocol/     # @corpus-relica/sdk-protocol - Shared types and interfaces
+├── backend/      # @corpus-relica/sdk-backend  - Data layer, caching, pub/sub
+└── frontend/     # @corpus-relica/sdk-frontend - Rich semantic entity model
+```
+
+### Package Dependencies
+
+- `protocol` has no dependencies (foundation package)
+- `backend` depends on `protocol`
+- `frontend` depends on `protocol` and `socket.io-client`
+
+**Critical**: Always build `protocol` first, as other packages depend on it.
+
+## Development Commands
+
+### Building
+
+```bash
+# Build all packages (in correct dependency order)
+yarn build:all
+
+# Build individual packages (only after protocol is built)
+yarn build:protocol
+yarn build:backend
+yarn build:frontend
+
+# Clean all build artifacts
+yarn clean
+
+# Clean and rebuild everything
+yarn clean && yarn build:all
+```
+
+### Publishing to GitHub Packages
+
+Packages are published to GitHub Packages registry (`@corpus-relica` scope).
+
+```bash
+# Publish protocol first (has no deps)
+cd packages/protocol && npm publish && cd ../..
+
+# Then backend and frontend (order doesn't matter)
+cd packages/backend && npm publish && cd ../..
+cd packages/frontend && npm publish && cd ../..
+```
+
+**Important**: Update version numbers using `npm version patch|minor|major` before publishing.
+
+### Local Development with .tgz Files
+
+```bash
+# Create .tgz files for local testing
+yarn pack:all
+
+# Files created in dist/:
+# - corpus-relica-sdk-protocol-1.0.0.tgz
+# - corpus-relica-sdk-backend-1.0.0.tgz
+# - corpus-relica-sdk-frontend-1.0.0.tgz
+```
+
+## Architecture Patterns
+
+### Command/Event Pattern
+
+The SDK uses a **Producer-Consumer** architecture with command/event messaging:
+
+1. **Commands** (frontend → backend): Requests to modify entities
+   - `EntityCommandType`: SET_NAME, ADD_PARTICIPANT, SET_PERIOD, etc.
+   - Commands are executed by backend, translated to Portal API operations
+
+2. **Events** (backend → frontend): Notifications of state changes
+   - `EntityEventType`: CREATED, UPDATED, DELETED, REFRESHED
+   - Events trigger real-time UI updates via WebSocket
+
+### Data Flow
+
+```
+Frontend SDK                Backend SDK
+    ↓ (command)                ↓
+    → REST/WebSocket     →  Portal API
+    ← (event)                  ↓
+    ← WebSocket         ←  Cache/PubSub
+```
+
+### Protocol Package (`@corpus-relica/sdk-protocol`)
+
+Defines the shared contract between backend and frontend:
+
+- **Core Types**: `EntityData`, `EntitySpec`, `FactValue`
+- **Commands**: `EntityCommand`, `EntityCommandType`
+- **Events**: `EntityEvent`, `EntityEventType`
+- **Interfaces**: `EntityProducer` (backend), `EntityConsumer` (frontend)
+- **Quintessential Types**: Gellish-based type system constants
+
+**Key Files**:
+- `types.ts`: EntityData, EntitySpec, Pull API V2 structures
+- `commands.ts`: Command definitions for entity modifications
+- `events.ts`: Event definitions for real-time updates
+- `quintessential.ts`: Gellish type constants (PHYSICAL_OBJECT, ASPECT, ROLE, RELATION, STATE, OCCURRENCE)
+
+### Backend Package (`@corpus-relica/sdk-backend`)
+
+Handles data persistence, caching, authorization, and real-time pub/sub:
+
+- **RelicaBackendSDK**: Main class implementing `EntityProducer`
+- **Cache Adapters**: `InMemoryCacheAdapter`, interface for Redis
+- **PubSub Adapters**: Interface for real-time event broadcasting
+- **Command Translation**: Converts domain commands to Portal API operations
+
+**Integration**: Designed for NestJS via dependency injection (see ARCHITECTURE.md examples).
+
+### Frontend Package (`@corpus-relica/sdk-frontend`)
+
+Provides rich semantic entity model with domain methods:
+
+- **RelicaFrontendSDK**: Main class implementing `EntityConsumer`
+- **SemanticEntity**: Proxy-based entity wrapper with dynamic method resolution
+- **BehaviorRegistry**: Maps quintessential types to domain methods
+- **React Hooks**: `useEntity`, `useEntities` for component integration
+- **Optimistic Updates**: Immediate UI feedback with rollback on failure
+
+**Key Feature**: Entities have methods like `event.addParticipant(uid)` resolved via Proxy based on entity taxonomy.
+
+## Semantic Concepts
+
+### Gellish Methodology
+
+The SDK is built on **Gellish**, a formal ontology methodology with quintessential types:
+
+1. **PHYSICAL_OBJECT** (730044): Tangible entities that can be located
+2. **ASPECT** (790229): Properties, qualities, and characteristics
+3. **ROLE** (160170): Participation types in relationships
+4. **RELATION** (2850): Connections between entities
+5. **STATE** (790123): States of being
+6. **OCCURRENCE** (193671): Events, processes, and activities
+
+**Note**: ANYTHING (730000) serves as the universal parent category that all entities inherit from.
+
+### Entity Taxonomy
+
+Entities have a `_taxonomy` array containing UIDs of all kinds they're classified as. This enables:
+- Dynamic method resolution (entities inherit behaviors from their kinds)
+- Type-safe classification checking
+- Polymorphic entity handling
+
+### Pull Specification
+
+Entities are fetched using **Pull Specs** that define:
+- Fields to retrieve (`_field` notation)
+- Relations to traverse (`_via` notation with relation type UID)
+- Nested structures with arrays (`_array: true`)
+
+Example:
+```typescript
+{
+  name: { _field: 'name' },
+  participants: { _via: 5644, _array: true }
+}
+```
+
+## TypeScript Configuration
+
+Root `tsconfig.json` is shared across packages:
+- **Target**: ES2020
+- **Module**: CommonJS (for Node.js compatibility)
+- **Strict mode**: Enabled
+- **Declaration files**: Generated for type safety
+
+Each package extends this configuration.
+
+## Testing and Validation
+
+**Current State**: SDK is in active development, testing infrastructure not yet implemented.
+
+When adding tests:
+- Use Jest for unit/integration tests
+- Test command translation logic in backend
+- Test optimistic updates in frontend
+- Test WebSocket reconnection scenarios
+
+## Common Workflows
+
+### Adding a New Command
+
+1. Define command type in `packages/protocol/src/commands.ts`
+2. Add command translator in `packages/backend/src/core/backend-sdk.ts`
+3. Add behavior method in `packages/frontend/src/core/behavior-registry.ts`
+4. Rebuild all: `yarn build:all`
+
+### Creating a New Entity Spec
+
+Entity specs define what data to fetch from Portal. Create them in `packages/backend/src/specs/`:
+
+1. Create new spec file (e.g., `person-spec.ts`):
+   ```typescript
+   import { EntitySpec } from '@corpus-relica/sdk-protocol';
+
+   export const PERSON_SPEC: EntitySpec = {
+     name: { _field: 'name' },
+     email: { _via: 1234, _field: 'value' }, // relation UID for email
+     employer: { _via: 5678 }, // nested entity reference
+     skills: { _via: 9012, _array: true } // array of related entities
+   };
+   ```
+
+2. Export from `packages/backend/src/specs/index.ts`
+3. Rebuild backend: `yarn build:backend`
+4. Use in queries:
+   ```typescript
+   const person = await sdk.get(uid, PERSON_SPEC);
+   const people = await sdk.getByKind(PERSON_KIND_UID, PERSON_SPEC);
+   ```
+
+**Spec Design Tips**:
+- Use `_field` for intrinsic properties (name, description)
+- Use `_via` for relations (lookup relation UID in Portal)
+- Add `_array: true` for one-to-many relations
+- Nest specs for complex object graphs
+- Keep specs focused (create multiple specs for different use cases)
+
+### Updating Versions
+
+```bash
+# Bump version (from package directory)
+cd packages/protocol
+npm version patch  # or minor, or major
+
+# Rebuild and republish
+cd ../..
+yarn build:all
+cd packages/protocol && npm publish
+```
+
+### Local Development Against Consuming Project
+
+```bash
+# In SDK repo
+yarn pack:all
+
+# In consuming project
+npm install /path/to/systema-relica-sdk/dist/corpus-relica-sdk-protocol-1.0.0.tgz
+```
+
+## Documentation Files
+
+- **README.md**: Overview and installation instructions
+- **QUICKSTART.md**: GitHub Packages authentication setup
+- **COMMANDS.md**: Publishing and development command reference
+- **PUBLISHING.md**: Detailed GitHub Packages publishing guide
+- **docs/ARCHITECTURE.md**: Comprehensive dual-SDK architecture specification
+- **docs/MIGRATION_GUIDE.md**: Migration from single to dual SDK
+- **docs/STATUS.md**: Implementation status and known issues
+
+## Key Architectural Decisions
+
+1. **Dual SDK Split**: Backend handles data/auth, frontend handles UX/domain logic
+2. **Shared Protocol**: Type-safe contract ensures compatibility
+3. **Command/Event Pattern**: Clean separation of writes (commands) and reads (queries/events)
+4. **Proxy-Based Methods**: Frontend entities dynamically resolve methods from taxonomy
+5. **Optimistic Updates**: Immediate UI feedback with automatic rollback on failure
+6. **Real-time Sync**: WebSocket pub/sub for collaborative editing
+
+## Integration Points
+
+### Backend Integration (NestJS)
+- Inject `RelicaBackendSDK` as provider
+- Wire up Portal API client adapter
+- Configure cache adapter (Redis recommended for production)
+- Set up WebSocket gateway for pub/sub
+
+### Frontend Integration (React)
+- Wrap app in `RelicaSDKProvider`
+- Use `useEntity(uid)` and `useEntities(kindUid)` hooks
+- Entity methods automatically execute commands
+- Real-time updates handled transparently
+
+## Portal API Context
+
+The backend SDK integrates with **Portal**, Relica's central API gateway:
+- **Pull API V2**: Fetch entities with specifications
+- **Classified Query**: Get all entities of a kind
+- **Scaffold**: Create complex entity structures
+- **Submit Facts**: Persist relationships
+
+Commands are translated to Portal API operations by the backend SDK.
