@@ -74,6 +74,27 @@ yarn pack:all
 # - corpus-relica-sdk-frontend-1.0.0.tgz
 ```
 
+## Commit Conventions
+
+**IMPORTANT**: Do NOT include Claude Code attribution or co-authorship in commit messages.
+
+Write clean, conventional commits without the "Generated with Claude Code" footer or "Co-Authored-By: Claude" trailer.
+
+Good commit format:
+```
+type(scope): brief description
+
+Optional longer explanation of what and why.
+```
+
+Example:
+```
+feat(backend): add TABLE_SPEC for physical object dimensions
+
+Includes position and dimensional aspects (width, depth, height)
+with nested value structures and units of measure.
+```
+
 ## Architecture Patterns
 
 ### Command/Event Pattern
