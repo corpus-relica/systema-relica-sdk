@@ -27,6 +27,8 @@ packages/
 
 **Critical**: Always build `protocol` first, as other packages depend on it.
 
+**Package Manager**: This project uses **Yarn** exclusively. Do NOT use npm install - it will create conflicting package-lock.json files. Always use `yarn` commands.
+
 ## Development Commands
 
 ### Building
