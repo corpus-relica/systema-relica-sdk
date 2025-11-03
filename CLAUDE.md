@@ -259,16 +259,36 @@ Entity specs define what data to fetch from Portal. Create them in `packages/bac
 
 ### Updating Versions
 
-```bash
-# Bump version (from package directory)
-cd packages/protocol
-npm version patch  # or minor, or major
+**IMPORTANT**: All three packages must always be kept at the same version number to avoid dependency mismatches.
 
-# Rebuild and republish
-cd ../..
+```bash
+# Bump all packages to the same version (from root)
+npm version 1.x.x --workspaces --no-git-tag-version
+
+# Update internal dependencies in backend and frontend
+# Edit packages/backend/package.json:
+#   "@corpus-relica/sdk-protocol": "^1.x.x"
+# Edit packages/frontend/package.json:
+#   "@corpus-relica/sdk-protocol": "^1.x.x"
+
+# Update lockfile and rebuild
+yarn install
 yarn build:all
-cd packages/protocol && npm publish
+
+# Publish all packages
+cd packages/protocol && npm publish && cd ../..
+cd packages/backend && npm publish && cd ../..
+cd packages/frontend && npm publish && cd ../..
 ```
+
+**Why keep versions in sync?**
+- Prevents nested node_modules with mismatched versions
+- Simpler to track what's published together
+- Avoids type incompatibilities between packages
+- Follows monorepo best practices
+
+**Example of what goes wrong:**
+If backend@1.1.1 depends on protocol@^1.0.0 instead of @^1.1.1, yarn may install an older protocol version nested in backend's node_modules, causing type errors in consuming projects.
 
 ### Local Development Against Consuming Project
 
