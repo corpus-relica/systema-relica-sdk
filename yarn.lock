@@ -3,7 +3,7 @@
 
 
 "@corpus-relica/sdk-backend@file:/home/marc/Relica/labs/systema-relica-sdk/packages/backend":
-  version "1.1.0"
+  version "1.1.1"
   resolved "file:packages/backend"
   dependencies:
     "@corpus-relica/sdk-protocol" "^1.0.0"
@@ -16,7 +16,7 @@
     socket.io-client "^4.6.0"
 
 "@corpus-relica/sdk-protocol@^1.0.0", "@corpus-relica/sdk-protocol@file:/home/marc/Relica/labs/systema-relica-sdk/packages/protocol":
-  version "1.1.0"
+  version "1.1.1"
   resolved "file:packages/protocol"
 
 "@socket.io/component-emitter@~3.1.0":

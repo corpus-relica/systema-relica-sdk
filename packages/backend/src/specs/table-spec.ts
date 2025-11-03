@@ -41,4 +41,4 @@ export const TABLE_SPEC = {
       _type: [1726, 920245],
     }
   },
-};
+} as const;
