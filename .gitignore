@@ -2,6 +2,7 @@
 node_modules/
 .pnp
 .pnp.js
+package-lock.json  # Use yarn.lock only
 
 # Build outputs
 dist/
