@@ -3,11 +3,18 @@
   "version": "1.0.0",
   "description": "Systema Relica SDK - Semantic knowledge platform SDK with dual architecture for backend and frontend",
   "private": true,
-  "workspaces": [
-    "packages/protocol",
-    "packages/backend",
-    "packages/frontend"
-  ],
+  "workspaces": {
+    "packages": [
+      "packages/protocol",
+      "packages/backend",
+      "packages/frontend"
+    ],
+    "nohoist": [
+      "**/jest",
+      "**/ts-jest",
+      "**/@types/jest"
+    ]
+  },
   "scripts": {
     "build:protocol": "cd packages/protocol && yarn build",
     "build:backend": "cd packages/backend && yarn build",
@@ -22,7 +29,10 @@
     "publish:local": "yarn build:all && npm config set @corpus-relica:registry http://localhost:4873 && npm publish --workspaces && npm config delete @corpus-relica:registry",
     "publish:remote": "yarn build:all && cd packages/protocol && npm publish && cd ../backend && npm publish && cd ../frontend && npm publish && cd ../..",
     "version:alpha": "npm version prerelease --preid=alpha --workspaces --no-git-tag-version",
-    "version:release": "npm version patch --workspaces --no-git-tag-version"
+    "version:release": "npm version patch --workspaces --no-git-tag-version",
+    "test": "yarn workspace @corpus-relica/sdk-protocol test && yarn workspace @corpus-relica/sdk-backend test && yarn workspace @corpus-relica/sdk-frontend test",
+    "test:watch": "yarn workspaces run test:watch",
+    "test:coverage": "yarn workspaces run test:coverage"
   },
   "keywords": [
     "relica",

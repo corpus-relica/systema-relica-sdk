@@ -10,7 +10,10 @@
   "scripts": {
     "build": "tsc",
     "watch": "tsc --watch",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
   },
   "keywords": [
     "relica",
@@ -28,9 +31,12 @@
     "directory": "packages/backend"
   },
   "dependencies": {
-    "@corpus-relica/sdk-protocol": "^1.1.5"
+    "@corpus-relica/sdk-protocol": "1.1.6-alpha.2"
   },
   "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "jest": "^30.2.0",
+    "ts-jest": "^29.4.5",
     "typescript": "^5.6.2"
   }
 }
