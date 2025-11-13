@@ -17,7 +17,12 @@
     "pack:all": "yarn pack:protocol && yarn pack:backend && yarn pack:frontend",
     "pack:protocol": "cd packages/protocol && npm pack && mv *.tgz ../../dist/",
     "pack:backend": "cd packages/backend && npm pack && mv *.tgz ../../dist/",
-    "pack:frontend": "cd packages/frontend && npm pack && mv *.tgz ../../dist/"
+    "pack:frontend": "cd packages/frontend && npm pack && mv *.tgz ../../dist/",
+    "local-registry": "verdaccio --config .verdaccio/config.yaml",
+    "publish:local": "yarn build:all && npm config set @corpus-relica:registry http://localhost:4873 && npm publish --workspaces && npm config delete @corpus-relica:registry",
+    "publish:remote": "yarn build:all && cd packages/protocol && npm publish && cd ../backend && npm publish && cd ../frontend && npm publish && cd ../..",
+    "version:alpha": "npm version prerelease --preid=alpha --workspaces --no-git-tag-version",
+    "version:release": "npm version patch --workspaces --no-git-tag-version"
   },
   "keywords": [
     "relica",

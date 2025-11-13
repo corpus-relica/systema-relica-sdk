@@ -26,15 +26,18 @@ export interface FactValue<T = any> {
  * Pull specification for entity queries
  */
 export interface EntitySpec {
-  [key: string]: SpecField | SpecRelation;
+  _type?: number[]; // Classification filter (e.g., [1225, 1000000143])
+  [key: string]: SpecField | SpecRelation | number[] | undefined;
 }
 
 export interface SpecField {
   _field: string;
+  _type?: number[]; // Classification filter for nested fields
 }
 
 export interface SpecRelation {
   _via: number;
+  _type?: number[]; // Classification filter for relations
   _array?: boolean;
   [key: string]: any;
 }

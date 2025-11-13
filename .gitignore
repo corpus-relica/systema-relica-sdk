@@ -2,6 +2,7 @@
 node_modules/
 .pnp
 .pnp.js
+package-lock.json  # Use yarn.lock only
 
 # Build outputs
 dist/
@@ -35,3 +36,7 @@ yarn-error.log*
 .env
 .env.local
 .env.*.local
+
+# Local registry storage (keep config.yaml tracked)
+.verdaccio/storage/
+.verdaccio/htpasswd

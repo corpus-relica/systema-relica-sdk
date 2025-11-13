@@ -19,7 +19,7 @@ export const EVENT_SPEC = {
       value: {
         _via: 5025,
         _field: "rh_object_name",
-        _type: [1225, 1000000023],
+        _type: [1726, 1000000023],
       },
       precision: { _via: 5025, _field: "uom_name" },
     },
@@ -30,7 +30,7 @@ export const EVENT_SPEC = {
       value: {
         _via: 5025,
         _field: "rh_object_name",
-        _type: [1225, 1000000023],
+        _type: [1726, 1000000023],
       },
       precision: { _via: 5025, _field: "uom_name" },
     },
