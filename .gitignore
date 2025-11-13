@@ -36,3 +36,7 @@ yarn-error.log*
 .env
 .env.local
 .env.*.local
+
+# Local registry storage (keep config.yaml tracked)
+.verdaccio/storage/
+.verdaccio/htpasswd

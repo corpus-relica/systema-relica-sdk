@@ -1,0 +1,30 @@
+storage: ./storage
+plugins: ./plugins
+
+web:
+  title: Relica Local Registry
+
+auth:
+  htpasswd:
+    file: ./htpasswd
+    max_users: 1000  # Allow up to 1000 users
+    algorithm: bcrypt
+    rounds: 10
+
+uplinks:
+  npmjs:
+    url: https://registry.npmjs.org/
+
+packages:
+  '@corpus-relica/*':
+    access: $all
+    publish: $all
+    unpublish: $all
+
+  '**':
+    access: $all
+    publish: $authenticated
+    unpublish: $authenticated
+    proxy: npmjs
+
+logs: { type: stdout, format: pretty, level: http }
