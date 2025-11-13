@@ -2,6 +2,28 @@
 # yarn lockfile v1
 
 
+"@corpus-relica/sdk-backend@file:/home/marc/Relica/labs/systema-relica-sdk/packages/backend":
+  version "1.1.6-alpha.1"
+  resolved "file:packages/backend"
+  dependencies:
+    "@corpus-relica/sdk-protocol" "^1.1.5"
+
+"@corpus-relica/sdk-frontend@file:/home/marc/Relica/labs/systema-relica-sdk/packages/frontend":
+  version "1.1.6-alpha.1"
+  resolved "file:packages/frontend"
+  dependencies:
+    "@corpus-relica/sdk-protocol" "^1.1.5"
+    socket.io-client "^4.6.0"
+
+"@corpus-relica/sdk-protocol@^1.1.5":
+  version "1.1.5"
+  resolved "https://npm.pkg.github.com/download/@corpus-relica/sdk-protocol/1.1.5/a5fd2cf2ceb631f7ba5e4376d1e6993dd55c50c5"
+  integrity sha512-b9KgUvppe2AQjjG9G7/fqBiOPq68NvIgwRznN2NnN8D5ZN8E6f37/5TmpNvw0ViUZnkz6gyg54okWpT6OKgKYw==
+
+"@corpus-relica/sdk-protocol@file:/home/marc/Relica/labs/systema-relica-sdk/packages/protocol":
+  version "1.1.6-alpha.1"
+  resolved "file:packages/protocol"
+
 "@socket.io/component-emitter@~3.1.0":
   version "3.1.2"
   resolved "https://registry.npmjs.org/@socket.io/component-emitter/-/component-emitter-3.1.2.tgz"
