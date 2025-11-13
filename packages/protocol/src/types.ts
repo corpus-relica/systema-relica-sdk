@@ -64,6 +64,84 @@ export interface ProtocolMessage {
 }
 
 /**
+ * Semantic triple (fact) structure with temporal metadata
+ *
+ * Represents a Gellish fact triple (subject-predicate-object) with
+ * bitemporal tracking capabilities.
+ */
+export interface Fact {
+  /** Left-hand object UID (subject) */
+  lh_object_uid: number;
+
+  /** Relation type UID (predicate) */
+  rel_type_uid: number;
+
+  /** Right-hand object UID (object) */
+  rh_object_uid: number;
+
+  // Temporal metadata for bitemporal tracking
+
+  /**
+   * Validity time - when the fact became true in the real world
+   * (e.g., birthday = "1990-01-01")
+   * ISO 8601 format
+   */
+  effective_from?: string;
+
+  /**
+   * Last modification timestamp for the fact
+   * ISO 8601 format
+   */
+  latest_update?: string;
+
+  /**
+   * Transaction time - when the fact was inserted into database
+   * Managed by Postgres, ISO 8601 format
+   */
+  created_at?: string;
+
+  /**
+   * Last update timestamp - auto-managed by Postgres
+   * ISO 8601 format
+   */
+  updated_at?: string;
+
+  // Optional fields for specific fact types
+
+  /** Unit of measure UID (for aspect/measurement facts) */
+  uom_uid?: number;
+
+  /** Unit of measure name (for aspect/measurement facts) */
+  uom_name?: string;
+
+  /** Unique fact identifier */
+  fact_uid?: number;
+
+  /** Text value for definition facts */
+  full_definition?: string;
+}
+
+/**
+ * Result from batch fact submission
+ */
+export interface FactBatchResult {
+  /** Whether the batch operation succeeded */
+  success: boolean;
+
+  /** Array of submitted facts */
+  facts: Fact[];
+
+  /** Summary statistics for the batch */
+  summary: {
+    /** Total number of facts in the batch */
+    totalFacts: number;
+
+    /** Count of facts by relation type UID */
+    byRelationType: Record<number, number>;
+  };
+}
+
+/**
  * Protocol version constant
  */
 export const PROTOCOL_VERSION = '1.0.0';
