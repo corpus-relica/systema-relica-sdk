@@ -36,7 +36,7 @@
     "directory": "packages/frontend"
   },
   "dependencies": {
-    "@corpus-relica/sdk-protocol": "^1.1.5",
+    "@corpus-relica/sdk-protocol": "1.1.6-alpha.2",
     "socket.io-client": "^4.6.0"
   },
   "peerDependencies": {
@@ -48,8 +48,11 @@
     }
   },
   "devDependencies": {
+    "@types/jest": "^30.0.0",
     "@types/react": "^18.3.18",
+    "jest": "^30.2.0",
     "react": "^18.3.1",
+    "ts-jest": "^29.4.5",
     "typescript": "^5.6.2"
   }
 }

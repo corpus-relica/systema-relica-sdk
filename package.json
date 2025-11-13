@@ -3,11 +3,18 @@
   "version": "1.0.0",
   "description": "Systema Relica SDK - Semantic knowledge platform SDK with dual architecture for backend and frontend",
   "private": true,
-  "workspaces": [
-    "packages/protocol",
-    "packages/backend",
-    "packages/frontend"
-  ],
+  "workspaces": {
+    "packages": [
+      "packages/protocol",
+      "packages/backend",
+      "packages/frontend"
+    ],
+    "nohoist": [
+      "**/jest",
+      "**/ts-jest",
+      "**/@types/jest"
+    ]
+  },
   "scripts": {
     "build:protocol": "cd packages/protocol && yarn build",
     "build:backend": "cd packages/backend && yarn build",
