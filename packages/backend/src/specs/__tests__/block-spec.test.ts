@@ -16,7 +16,7 @@ describe('BLOCK_SPEC with temporal states', () => {
     mockCache = {
       get: jest.fn(),
       set: jest.fn(),
-      delete: jest.fn(),
+      invalidate: jest.fn(),
       clear: jest.fn(),
     };
 
@@ -24,10 +24,10 @@ describe('BLOCK_SPEC with temporal states', () => {
     mockPubSub = {
       publish: jest.fn(),
       subscribe: jest.fn(),
-      unsubscribe: jest.fn(),
     };
 
     sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub);
+    sdk.setUserToken('test-token');
   });
 
   it('should fetch block with multiple states as array', async () => {
