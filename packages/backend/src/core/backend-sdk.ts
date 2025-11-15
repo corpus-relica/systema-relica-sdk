@@ -33,17 +33,18 @@ export interface PortalAPIClient {
    * Create relationship fact between two entities
    * Maps to POST /fact/relate
    *
-   * Portal resolves names automatically from UIDs but accepts optional metadata
-   * including name fields if already available.
+   * Portal resolves names automatically from UIDs but accepts optional fields.
+   * All optional fields are flat/sibling to the required UIDs.
    *
-   * @param metadata - Optional fact metadata (effective_from, names, etc.)
+   * @param additionalFields - Optional fields (effective_from, names, definitions, etc.)
+   *                           Merged with required UIDs as flat object
    */
   relate(
     userToken: string,
     lhUid: number,
     relTypeUid: number,
     rhUid: number,
-    metadata?: Partial<Fact>
+    additionalFields?: Record<string, any>
   ): Promise<{ success: boolean; fact?: Fact }>;
 
   unrelate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
