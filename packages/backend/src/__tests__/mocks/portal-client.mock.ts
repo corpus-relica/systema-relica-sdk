@@ -9,5 +9,6 @@ export function createMockPortalClient(): jest.Mocked<PortalAPIClient> {
     deleteEntities: jest.fn(),
     relate: jest.fn(),
     unrelate: jest.fn(),
+    submitBatch: jest.fn(),
   };
 }

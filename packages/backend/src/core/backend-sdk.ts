@@ -17,6 +17,8 @@ import {
   ExecutionContext,
   CacheAdapter,
   PubSubAdapter,
+  Fact,
+  FactBatchResult,
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 
@@ -26,8 +28,22 @@ export interface PortalAPIClient {
   modelScaffold(userToken: string, spec: any, data: any): Promise<any>;
   modelPersist(userToken: string, facts: any[]): Promise<any>;
   deleteEntities(userToken: string, uids: number[]): Promise<any>;
+
+  /**
+   * Create relationship fact between two entities
+   * Maps to POST /fact/relate
+   * @deprecated Use submitBatch for new code - supports metadata
+   */
   relate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
+
   unrelate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
+
+  /**
+   * Submit batch of facts atomically
+   * Maps to POST /fact/submit-batch
+   * Portal recognizes UIDs 1-99 as temp placeholders and auto-assigns valid UIDs
+   */
+  submitBatch(userToken: string, facts: Fact[]): Promise<FactBatchResult>;
 }
 
 export interface BackendSDKConfig {
