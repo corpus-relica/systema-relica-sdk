@@ -120,29 +120,38 @@ describe('State Management Operations', () => {
 
   describe('createAspect - Quantified', () => {
     it('should create quantified aspect with value and unit', async () => {
-      mockPortal.submitBatch.mockResolvedValue({
+      // Mock scaffold response
+      mockPortal.modelScaffold.mockResolvedValue({
         success: true,
-        facts: [
-          {
-            lh_object_uid: 1000086,
-            rel_type_uid: 1225,
-            rh_object_uid: 550464
-          },
-          {
-            lh_object_uid: 1000086,
-            rel_type_uid: 5025,
-            rh_object_uid: 1000087
-          },
-          {
-            lh_object_uid: 1000087,
-            rel_type_uid: 1225,
-            rh_object_uid: 920245,
-            full_definition: '10'
-          }
-        ],
-        summary: {
-          totalFacts: 3,
-          byRelationType: { 1225: 2, 5025: 1 }
+        data: {
+          facts: [
+            {
+              lh_object_uid: 1,
+              rel_type_uid: 1225,
+              rh_object_uid: 550464
+            },
+            {
+              lh_object_uid: 1,
+              rel_type_uid: 5025,
+              rh_object_uid: 2
+            },
+            {
+              lh_object_uid: 2,
+              rel_type_uid: 1726,
+              rh_object_uid: 920245,
+              rh_object_name: '10'
+            }
+          ]
+        }
+      });
+
+      // Mock persist response
+      mockPortal.modelPersist.mockResolvedValue({
+        success: true,
+        data: {
+          created: [
+            { lh_object_uid: 1000086 }
+          ]
         }
       });
 
@@ -151,59 +160,56 @@ describe('State Management Operations', () => {
         unit: 920245
       });
 
-      expect(mockPortal.submitBatch).toHaveBeenCalled();
+      // Verify scaffold was called with spec and payload
+      expect(mockPortal.modelScaffold).toHaveBeenCalled();
 
-      const facts = mockPortal.submitBatch.mock.calls[0][1] as Fact[];
+      const scaffoldCall = mockPortal.modelScaffold.mock.calls[0];
+      const spec = scaffoldCall[1];
+      const payload = scaffoldCall[2];
 
-      // Fact 1: Aspect classified as width
-      expect(facts).toContainEqual(
-        expect.objectContaining({
-          lh_object_uid: 1,  // Temp UID
-          rel_type_uid: 1225,
-          rh_object_uid: 550464
-        })
-      );
+      // Verify spec has runtime-enriched type
+      expect(spec._type).toEqual([1225, 550464]); // IS_CLASSIFIED_AS + width kind
 
-      // Fact 2: Aspect has value
-      expect(facts).toContainEqual(
-        expect.objectContaining({
-          lh_object_uid: 1,  // Temp UID (aspect)
-          rel_type_uid: 5025  // HAS_ON_SCALE_AS_VALUE
-        })
-      );
+      // Verify spec has value with unit
+      expect(spec.value._type).toEqual([1726, 920245]); // IS_DEFINED_AS + cm unit
 
-      // Fact 3: Value has unit and magnitude
-      expect(facts.some((f: Fact) =>
-        f.rel_type_uid === 1225 && f.full_definition === '10'
-      )).toBe(true);
+      // Verify payload structure
+      expect(payload.value).toBe('10'); // Value as string
+      expect(payload._uid).toBe(1); // Temp UID
+
+      // Verify persist was called with facts
+      expect(mockPortal.modelPersist).toHaveBeenCalled();
 
       expect(aspectUid).toBe(1000086);
     });
 
     it('should handle coordinate values (displacement)', async () => {
-      mockPortal.submitBatch.mockResolvedValue({
+      mockPortal.modelScaffold.mockResolvedValue({
         success: true,
-        facts: [
-          {
-            lh_object_uid: 1000086,
-            rel_type_uid: 1225,
-            rh_object_uid: 553729
-          },
-          {
-            lh_object_uid: 1000086,
-            rel_type_uid: 5025,
-            rh_object_uid: 1000087
-          },
-          {
-            lh_object_uid: 1000087,
-            rel_type_uid: 1225,
-            rh_object_uid: 920245,
-            full_definition: '30,0,20'
-          }
-        ],
-        summary: {
-          totalFacts: 3,
-          byRelationType: { 1225: 2, 5025: 1 }
+        data: {
+          facts: [
+            {
+              lh_object_uid: 1,
+              rel_type_uid: 1225,
+              rh_object_uid: 553729
+            },
+            {
+              lh_object_uid: 1,
+              rel_type_uid: 5025,
+              rh_object_uid: 2
+            },
+            {
+              lh_object_uid: 2,
+              rh_object_name: '30,0,20'
+            }
+          ]
+        }
+      });
+
+      mockPortal.modelPersist.mockResolvedValue({
+        success: true,
+        data: {
+          created: [{ lh_object_uid: 1000086 }]
         }
       });
 
@@ -211,38 +217,42 @@ describe('State Management Operations', () => {
         value: '30,0,20'
       });
 
-      const facts = mockPortal.submitBatch.mock.calls[0][1] as Fact[];
-      expect(facts.some((f: Fact) =>
-        f.full_definition === '30,0,20'
-      )).toBe(true);
+      const scaffoldCall = mockPortal.modelScaffold.mock.calls[0];
+      const payload = scaffoldCall[2];
+
+      // Verify coordinate value as string
+      expect(payload.value).toBe('30,0,20');
 
       expect(aspectUid).toBe(1000086);
     });
 
     it('should create unit-less quantified aspect when unit is not provided', async () => {
-      mockPortal.submitBatch.mockResolvedValue({
+      mockPortal.modelScaffold.mockResolvedValue({
         success: true,
-        facts: [
-          {
-            lh_object_uid: 1000086,
-            rel_type_uid: 1225,
-            rh_object_uid: 550464
-          },
-          {
-            lh_object_uid: 1000086,
-            rel_type_uid: 5025,
-            rh_object_uid: 1000087
-          },
-          {
-            lh_object_uid: 1000087,
-            rel_type_uid: 0,  // Placeholder - no classification
-            rh_object_uid: 0,  // Placeholder - no classification
-            full_definition: '42'
-          }
-        ],
-        summary: {
-          totalFacts: 3,
-          byRelationType: { 1225: 1, 5025: 1 }
+        data: {
+          facts: [
+            {
+              lh_object_uid: 1,
+              rel_type_uid: 1225,
+              rh_object_uid: 550464
+            },
+            {
+              lh_object_uid: 1,
+              rel_type_uid: 5025,
+              rh_object_uid: 2
+            },
+            {
+              lh_object_uid: 2,
+              rh_object_name: '42'
+            }
+          ]
+        }
+      });
+
+      mockPortal.modelPersist.mockResolvedValue({
+        success: true,
+        data: {
+          created: [{ lh_object_uid: 1000086 }]
         }
       });
 
@@ -250,18 +260,15 @@ describe('State Management Operations', () => {
         value: 42
       });
 
-      const facts = mockPortal.submitBatch.mock.calls[0][1] as Fact[];
+      const scaffoldCall = mockPortal.modelScaffold.mock.calls[0];
+      const spec = scaffoldCall[1];
 
-      // Should NOT have unit classification fact
-      const unitFacts = facts.filter((f: Fact) =>
-        f.lh_object_uid === 2 && f.rel_type_uid === 1225
-      );
-      expect(unitFacts.length).toBe(0);
+      // Verify spec does NOT have unit classification
+      expect(spec.value._type).toBeUndefined();
 
-      // Should still have value with full_definition
-      expect(facts.some((f: Fact) =>
-        f.full_definition === '42'
-      )).toBe(true);
+      // Should only have _via and _field for unit-less value
+      expect(spec.value._via).toBe(5025); // HAS_ON_SCALE_AS_VALUE
+      expect(spec.value._field).toBe('rh_object_name');
 
       expect(aspectUid).toBe(1000086);
     });
@@ -269,23 +276,28 @@ describe('State Management Operations', () => {
 
   describe('createAspect - Qualified', () => {
     it('should create qualified aspect', async () => {
-      mockPortal.submitBatch.mockResolvedValue({
+      mockPortal.modelScaffold.mockResolvedValue({
         success: true,
-        facts: [
-          {
-            lh_object_uid: 1000088,
-            rel_type_uid: 1225,
-            rh_object_uid: 123456
-          },
-          {
-            lh_object_uid: 1000088,
-            rel_type_uid: 5020,
-            rh_object_uid: 789
-          }
-        ],
-        summary: {
-          totalFacts: 2,
-          byRelationType: { 1225: 1, 5020: 1 }
+        data: {
+          facts: [
+            {
+              lh_object_uid: 1,
+              rel_type_uid: 1225,
+              rh_object_uid: 123456
+            },
+            {
+              lh_object_uid: 1,
+              rel_type_uid: 5020,
+              rh_object_uid: 789
+            }
+          ]
+        }
+      });
+
+      mockPortal.modelPersist.mockResolvedValue({
+        success: true,
+        data: {
+          created: [{ lh_object_uid: 1000088 }]
         }
       });
 
@@ -293,25 +305,18 @@ describe('State Management Operations', () => {
         qualification: 789  // green UID
       });
 
-      const facts = mockPortal.submitBatch.mock.calls[0][1] as Fact[];
+      const scaffoldCall = mockPortal.modelScaffold.mock.calls[0];
+      const spec = scaffoldCall[1];
+      const payload = scaffoldCall[2];
 
-      // Fact 1: Aspect classified as color
-      expect(facts).toContainEqual(
-        expect.objectContaining({
-          lh_object_uid: 1,  // Temp UID
-          rel_type_uid: 1225,
-          rh_object_uid: 123456
-        })
-      );
+      // Verify spec has runtime-enriched type
+      expect(spec._type).toEqual([1225, 123456]); // IS_CLASSIFIED_AS + color kind
 
-      // Fact 2: Aspect qualified by green
-      expect(facts).toContainEqual(
-        expect.objectContaining({
-          lh_object_uid: 1,  // Temp UID
-          rel_type_uid: 5020,  // IS_QUALIFIED_AS (verified UID)
-          rh_object_uid: 789
-        })
-      );
+      // Verify spec has qualification via
+      expect(spec.qualification._via).toBe(5020); // IS_QUALIFIED_AS
+
+      // Verify payload has qualification UID
+      expect(payload.qualification._uid).toBe(789);
 
       expect(aspectUid).toBe(1000088);
     });

@@ -21,6 +21,7 @@ import {
   FactBatchResult,
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
+import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../specs/aspect-spec';
 
 export interface PortalAPIClient {
   modelPull(userToken: string, rootUid: number, spec?: any): Promise<any>;
@@ -604,13 +605,16 @@ export class RelicaBackendSDK implements EntityProducer {
   }
 
   /**
-   * Create aspect entity with proper fact structure
+   * Create aspect entity using scaffold/persist pattern (OSM)
    * Handles both qualified and quantified aspects
+   *
+   * Uses bidirectional semantic transformation via specs rather than manual fact construction.
+   * This aligns with Relica's core OSM (Object Semantic Mapping) architecture.
    *
    * @param aspectKindUid - UID of aspect kind (width, color, displacement, etc.)
    * @param data - Aspect data
-   *   - For quantified: { value: any, unit?: number }
-   *   - For qualified: { qualification: number }
+   *   - For quantified: { value: any, unit?: number, name?: string }
+   *   - For qualified: { qualification: number, name?: string }
    * @returns UID of newly created aspect
    *
    * @example
@@ -631,58 +635,75 @@ export class RelicaBackendSDK implements EntityProducer {
       value?: any;           // For quantified aspects
       unit?: number;         // Optional unit kind UID
       qualification?: number; // For qualified aspects
+      name?: string;         // Optional aspect name
     }
   ): Promise<number> {
-    const facts: Fact[] = [];
+    const token = this.ensureToken();
 
-    // Use sequential temp UIDs: aspect = 1, value entity = 2
-    const aspectUid = 1;
-    const valueUid = 2;
+    // Determine aspect type and select appropriate spec
+    const isQuantified = data.value !== undefined;
+    const baseSpec = isQuantified ? QUANTIFIED_ASPECT_SPEC : QUALIFIED_ASPECT_SPEC;
 
-    // 1. Classify aspect (all aspects)
-    facts.push({
-      lh_object_uid: aspectUid,
-      rel_type_uid: 1225,  // IS_CLASSIFIED_AS
-      rh_object_uid: aspectKindUid
-    });
+    // Enrich spec with runtime UIDs
+    const runtimeSpec: any = {
+      ...baseSpec,
+      _type: [1225, aspectKindUid], // IS_CLASSIFIED_AS + aspect kind
+    };
 
-    // 2. Handle quantified aspect (has measurable value)
-    if (data.value !== undefined) {
-      // Aspect has value
-      facts.push({
-        lh_object_uid: aspectUid,
-        rel_type_uid: 5025,  // HAS_ON_SCALE_AS_VALUE
-        rh_object_uid: valueUid
-      });
-
-      // Value entity with magnitude and optional unit
-      // Note: If unit is not provided, we still need rel_type_uid and rh_object_uid
-      // for Fact interface compliance. We use 0 as placeholder for unit-less values.
-      facts.push({
-        lh_object_uid: valueUid,
-        rel_type_uid: data.unit !== undefined ? 1225 : 0,  // IS_CLASSIFIED_AS if unit provided
-        rh_object_uid: data.unit !== undefined ? data.unit : 0,  // unit UID if provided
-        full_definition: String(data.value)
-      });
+    // For quantified aspects, add unit classification if provided
+    if (isQuantified && data.unit !== undefined) {
+      runtimeSpec.value = {
+        ...baseSpec.value,
+        _type: [1726, data.unit], // IS_DEFINED_AS + unit kind
+      };
+    } else if (isQuantified) {
+      // Unit-less quantified aspect - omit unit classification
+      runtimeSpec.value = {
+        _via: 5025, // HAS_ON_SCALE_AS_VALUE
+        _field: 'rh_object_name',
+      };
     }
 
-    // 3. Handle qualified aspect (has categorical quality)
-    if (data.qualification !== undefined) {
-      facts.push({
-        lh_object_uid: aspectUid,
-        rel_type_uid: 5020,  // IS_QUALIFIED_AS (verified UID)
-        rh_object_uid: data.qualification
-      });
+    // Build payload matching spec structure
+    const payload: any = {
+      _uid: 1, // Temp UID for aspect
+      name: data.name || `aspect-${aspectKindUid}`,
+    };
+
+    if (isQuantified) {
+      payload.value = String(data.value); // Convert value to string
+    } else if (data.qualification !== undefined) {
+      // Portal will resolve qualification name from UID
+      payload.qualification = { _uid: data.qualification };
     }
 
-    const result = await this.submitFactBatch(facts);
+    this.debug('Creating aspect with spec:', JSON.stringify(runtimeSpec, null, 2));
+    this.debug('Payload:', JSON.stringify(payload, null, 2));
 
-    if (!result.success || result.facts.length === 0) {
-      throw new Error('Failed to create aspect - batch submission unsuccessful');
+    // Scaffold - OSM layer transforms spec + payload → facts
+    const scaffoldResponse = await this.portalClient.modelScaffold(token, runtimeSpec, payload);
+
+    if (!scaffoldResponse.success) {
+      throw new Error(`Aspect scaffold failed: ${scaffoldResponse.error}`);
     }
 
-    // Return actual aspect UID assigned by Portal
-    return result.facts[0].lh_object_uid;
+    this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
+
+    // Persist - Portal assigns real UIDs and stores facts
+    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+
+    if (!persistResponse.success) {
+      throw new Error(`Aspect persist failed: ${persistResponse.error}`);
+    }
+
+    // Return aspect UID from created entities
+    const aspectUid = persistResponse.data.created?.[0]?.lh_object_uid;
+    if (!aspectUid) {
+      throw new Error('Failed to get aspect UID after creation');
+    }
+
+    this.debug('Created aspect UID:', aspectUid);
+    return aspectUid;
   }
 
   /**
