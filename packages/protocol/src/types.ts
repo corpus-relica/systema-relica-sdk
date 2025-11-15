@@ -73,11 +73,20 @@ export interface Fact {
   /** Left-hand object UID (subject) */
   lh_object_uid: number;
 
+  /** Left-hand object name (subject name) - required for complete facts */
+  lh_object_name?: string;
+
   /** Relation type UID (predicate) */
   rel_type_uid: number;
 
+  /** Relation type name (predicate name) - required for complete facts */
+  rel_type_name?: string;
+
   /** Right-hand object UID (object) */
   rh_object_uid: number;
+
+  /** Right-hand object name (object name) - required for complete facts */
+  rh_object_name?: string;
 
   // Temporal metadata for bitemporal tracking
 

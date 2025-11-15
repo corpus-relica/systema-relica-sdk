@@ -17,6 +17,8 @@ import {
   ExecutionContext,
   CacheAdapter,
   PubSubAdapter,
+  Fact,
+  FactBatchResult,
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 
@@ -26,8 +28,33 @@ export interface PortalAPIClient {
   modelScaffold(userToken: string, spec: any, data: any): Promise<any>;
   modelPersist(userToken: string, facts: any[]): Promise<any>;
   deleteEntities(userToken: string, uids: number[]): Promise<any>;
-  relate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
+
+  /**
+   * Create relationship fact between two entities
+   * Maps to POST /fact/relate
+   *
+   * Portal resolves names automatically from UIDs but accepts optional fields.
+   * All optional fields are flat/sibling to the required UIDs.
+   *
+   * @param additionalFields - Optional fields (effective_from, names, definitions, etc.)
+   *                           Merged with required UIDs as flat object
+   */
+  relate(
+    userToken: string,
+    lhUid: number,
+    relTypeUid: number,
+    rhUid: number,
+    additionalFields?: Record<string, any>
+  ): Promise<{ success: boolean; fact?: Fact }>;
+
   unrelate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
+
+  /**
+   * Submit batch of facts atomically
+   * Maps to POST /fact/submit-batch
+   * Portal recognizes UIDs 1-99 as temp placeholders and auto-assigns valid UIDs
+   */
+  submitBatch(userToken: string, facts: Fact[]): Promise<FactBatchResult>;
 }
 
 export interface BackendSDKConfig {
@@ -384,6 +411,175 @@ export class RelicaBackendSDK implements EntityProducer {
   subscribe(entityUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn {
     const channel = `entity:${entityUid}`;
     return this.pubsub.subscribe(channel, callback);
+  }
+
+  /**
+   * PRIMITIVE OPERATIONS
+   *
+   * These are the foundational, application-agnostic operations that all
+   * higher-level domain operations compose from.
+   */
+
+  /**
+   * Instantiate an entity as a classification of a kind
+   *
+   * CRITICAL: This is ONE action - the classification fact IS what creates the entity.
+   * The entity doesn't exist separately from its classification.
+   *
+   * @param kindUid - UID of the kind to instantiate
+   * @param name - Name for the new entity (REQUIRED - part of classification fact)
+   * @returns UID of the newly created entity (assigned by Portal)
+   *
+   * @example
+   * // Create a new "state" entity
+   * const stateUid = await sdk.instantiateKind(790123, 'California');
+   */
+  async instantiateKind(kindUid: number, name: string): Promise<number> {
+    if (!name) {
+      throw new Error('Name is required for entity instantiation');
+    }
+
+    const token = this.ensureToken();
+
+    // Fetch kind name from Portal to complete the classification fact
+    this.debug('Fetching kind name for UID:', kindUid);
+    const kindData = await this.portalClient.modelPull(
+      token,
+      kindUid,
+      { name: { _field: 'lh_object_name' } }
+    );
+
+    const kindName = kindData.data?.result?.name?.value;
+    if (!kindName) {
+      throw new Error(`Failed to retrieve name for kind ${kindUid}`);
+    }
+
+    this.debug('Kind name:', kindName);
+
+    // Use temp UID (1-99) - Portal will replace with actual UID
+    const tempUid = 1;
+
+    // Build complete classification fact
+    const classificationFact: Fact = {
+      lh_object_uid: tempUid,
+      lh_object_name: name,
+      rel_type_uid: 1225, // IS_CLASSIFIED_AS
+      rel_type_name: 'is classified as',
+      rh_object_uid: kindUid,
+      rh_object_name: kindName,
+      effective_from: new Date().toISOString(),
+    };
+
+    this.debug('Submitting classification fact:', classificationFact);
+
+    // Submit via batch API
+    const result = await this.submitFactBatch([classificationFact]);
+
+    if (!result.success || result.facts.length === 0) {
+      throw new Error('Failed to instantiate entity - batch submission unsuccessful');
+    }
+
+    // Extract actual UID assigned by Portal
+    const actualUid = result.facts[0].lh_object_uid;
+    this.debug('Entity instantiated with UID:', actualUid);
+
+    return actualUid;
+  }
+
+  /**
+   * Create relation between two entities with optional temporal metadata
+   *
+   * Auto-sets effective_from to current ISO timestamp if not provided.
+   * No UID validation - Portal handles validation and returns errors.
+   * Portal automatically resolves entity names from UIDs.
+   *
+   * @param lhUid - Left-hand object UID (subject)
+   * @param relTypeUid - Relation type UID (predicate)
+   * @param rhUid - Right-hand object UID (object)
+   * @param metadata - Optional temporal metadata (effective_from, etc.)
+   * @returns Fact UID of created relation
+   *
+   * @example
+   * // Relate person to organization
+   * const factUid = await sdk.relateEntities(personUid, 5448, orgUid);
+   *
+   * // With explicit effective date
+   * const factUid = await sdk.relateEntities(
+   *   personUid,
+   *   5448,
+   *   orgUid,
+   *   { effective_from: '2024-01-01T00:00:00Z' }
+   * );
+   */
+  async relateEntities(
+    lhUid: number,
+    relTypeUid: number,
+    rhUid: number,
+    metadata?: Partial<Fact>
+  ): Promise<number> {
+    const token = this.ensureToken();
+
+    // Build metadata with auto-defaulted effective_from
+    const enrichedMetadata: Partial<Fact> = {
+      ...metadata,
+      effective_from: metadata?.effective_from || new Date().toISOString(),
+    };
+
+    this.debug('Creating relation:', { lhUid, relTypeUid, rhUid, metadata: enrichedMetadata });
+
+    // Use Portal's relate endpoint (resolves names automatically)
+    const response = await this.portalClient.relate(
+      token,
+      lhUid,
+      relTypeUid,
+      rhUid,
+      enrichedMetadata
+    );
+
+    if (!response.success || !response.fact?.fact_uid) {
+      throw new Error('Failed to create relation - Portal returned unsuccessful response');
+    }
+
+    this.debug('Relation created with fact UID:', response.fact.fact_uid);
+    return response.fact.fact_uid;
+  }
+
+  /**
+   * Submit batch of facts atomically
+   *
+   * Defensive: Returns success with empty result for empty batches (no Portal call).
+   * Portal recognizes UIDs 1-99 as temp placeholders and auto-assigns valid UIDs.
+   *
+   * @param facts - Array of facts to persist atomically
+   * @returns Batch result with success status, facts, and summary
+   *
+   * @example
+   * const result = await sdk.submitFactBatch([
+   *   { lh_object_uid: 73, rel_type_uid: 1225, rh_object_uid: 790123 },
+   *   { lh_object_uid: 87, rel_type_uid: 1727, rh_object_uid: 553729 }
+   * ]);
+   */
+  async submitFactBatch(facts: Fact[]): Promise<FactBatchResult> {
+    // Defensive: handle empty batch without calling Portal
+    if (facts.length === 0) {
+      this.debug('Empty batch - returning success without Portal call');
+      return {
+        success: true,
+        facts: [],
+        summary: {
+          totalFacts: 0,
+          byRelationType: {},
+        },
+      };
+    }
+
+    const token = this.ensureToken();
+    this.debug('Submitting batch of', facts.length, 'facts');
+
+    const result = await this.portalClient.submitBatch(token, facts);
+
+    this.debug('Batch submission result:', result);
+    return result;
   }
 
   /**
