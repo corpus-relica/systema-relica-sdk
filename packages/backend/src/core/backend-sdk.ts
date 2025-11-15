@@ -583,6 +583,145 @@ export class RelicaBackendSDK implements EntityProducer {
   }
 
   /**
+   * STATE MANAGEMENT OPERATIONS
+   *
+   * Domain-specific operations that compose core primitives for state management.
+   * Handles both qualified and quantified aspects.
+   */
+
+  /**
+   * Create empty state entity (kind 790123)
+   * No data parameter - aspects added separately via createAspect and addAspectToEntity
+   *
+   * @param name - Name for the state entity
+   * @returns UID of newly created state
+   *
+   * @example
+   * const stateUid = await sdk.createState('California');
+   */
+  async createState(name: string): Promise<number> {
+    return await this.instantiateKind(790123, name);
+  }
+
+  /**
+   * Create aspect entity with proper fact structure
+   * Handles both qualified and quantified aspects
+   *
+   * @param aspectKindUid - UID of aspect kind (width, color, displacement, etc.)
+   * @param data - Aspect data
+   *   - For quantified: { value: any, unit?: number }
+   *   - For qualified: { qualification: number }
+   * @returns UID of newly created aspect
+   *
+   * @example
+   * // Quantified aspect (width = 10 cm)
+   * const widthUid = await sdk.createAspect(550464, { value: 10, unit: 920245 });
+   *
+   * @example
+   * // Qualified aspect (color = green)
+   * const colorUid = await sdk.createAspect(123456, { qualification: 789 });
+   *
+   * @example
+   * // Unit-less quantified aspect
+   * const countUid = await sdk.createAspect(550464, { value: 42 });
+   */
+  async createAspect(
+    aspectKindUid: number,
+    data: {
+      value?: any;           // For quantified aspects
+      unit?: number;         // Optional unit kind UID
+      qualification?: number; // For qualified aspects
+    }
+  ): Promise<number> {
+    const facts: Fact[] = [];
+
+    // Use sequential temp UIDs: aspect = 1, value entity = 2
+    const aspectUid = 1;
+    const valueUid = 2;
+
+    // 1. Classify aspect (all aspects)
+    facts.push({
+      lh_object_uid: aspectUid,
+      rel_type_uid: 1225,  // IS_CLASSIFIED_AS
+      rh_object_uid: aspectKindUid
+    });
+
+    // 2. Handle quantified aspect (has measurable value)
+    if (data.value !== undefined) {
+      // Aspect has value
+      facts.push({
+        lh_object_uid: aspectUid,
+        rel_type_uid: 5025,  // HAS_ON_SCALE_AS_VALUE
+        rh_object_uid: valueUid
+      });
+
+      // Value entity with magnitude and optional unit
+      // Note: If unit is not provided, we still need rel_type_uid and rh_object_uid
+      // for Fact interface compliance. We use 0 as placeholder for unit-less values.
+      facts.push({
+        lh_object_uid: valueUid,
+        rel_type_uid: data.unit !== undefined ? 1225 : 0,  // IS_CLASSIFIED_AS if unit provided
+        rh_object_uid: data.unit !== undefined ? data.unit : 0,  // unit UID if provided
+        full_definition: String(data.value)
+      });
+    }
+
+    // 3. Handle qualified aspect (has categorical quality)
+    if (data.qualification !== undefined) {
+      facts.push({
+        lh_object_uid: aspectUid,
+        rel_type_uid: 5020,  // IS_QUALIFIED_AS (verified UID)
+        rh_object_uid: data.qualification
+      });
+    }
+
+    const result = await this.submitFactBatch(facts);
+
+    if (!result.success || result.facts.length === 0) {
+      throw new Error('Failed to create aspect - batch submission unsuccessful');
+    }
+
+    // Return actual aspect UID assigned by Portal
+    return result.facts[0].lh_object_uid;
+  }
+
+  /**
+   * Link aspect to entity via 1727 relation
+   * Generic operation - works with any entity type
+   *
+   * @param entityUid - UID of entity (state, block, etc.)
+   * @param aspectUid - UID of aspect to add
+   * @returns Fact UID
+   *
+   * @example
+   * await sdk.addAspectToEntity(stateUid, widthUid);
+   */
+  async addAspectToEntity(
+    entityUid: number,
+    aspectUid: number
+  ): Promise<number> {
+    return await this.relateEntities(entityUid, 1727, aspectUid);
+  }
+
+  /**
+   * Create state succession via 1199 relation
+   * Establishes temporal sequence: oldState → newState
+   *
+   * @param oldStateUid - UID of predecessor state
+   * @param newStateUid - UID of successor state
+   * @returns Fact UID
+   *
+   * @example
+   * await sdk.succeedState(oldStateUid, newStateUid);
+   */
+  async succeedState(
+    oldStateUid: number,
+    newStateUid: number
+  ): Promise<number> {
+    return await this.relateEntities(oldStateUid, 1199, newStateUid);
+  }
+
+  /**
    * Subscribe to all entities of a kind
    */
   subscribeToKind(kindUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn {
