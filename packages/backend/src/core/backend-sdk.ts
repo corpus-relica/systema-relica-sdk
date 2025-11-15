@@ -32,9 +32,19 @@ export interface PortalAPIClient {
   /**
    * Create relationship fact between two entities
    * Maps to POST /fact/relate
-   * @deprecated Use submitBatch for new code - supports metadata
+   *
+   * Portal resolves names automatically from UIDs but accepts optional metadata
+   * including name fields if already available.
+   *
+   * @param metadata - Optional fact metadata (effective_from, names, etc.)
    */
-  relate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
+  relate(
+    userToken: string,
+    lhUid: number,
+    relTypeUid: number,
+    rhUid: number,
+    metadata?: Partial<Fact>
+  ): Promise<{ success: boolean; fact?: Fact }>;
 
   unrelate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
 
@@ -480,6 +490,7 @@ export class RelicaBackendSDK implements EntityProducer {
    *
    * Auto-sets effective_from to current ISO timestamp if not provided.
    * No UID validation - Portal handles validation and returns errors.
+   * Portal automatically resolves entity names from UIDs.
    *
    * @param lhUid - Left-hand object UID (subject)
    * @param relTypeUid - Relation type UID (predicate)
@@ -507,32 +518,29 @@ export class RelicaBackendSDK implements EntityProducer {
   ): Promise<number> {
     const token = this.ensureToken();
 
-    // Build fact with auto-defaulted effective_from
-    const fact: Fact = {
-      lh_object_uid: lhUid,
-      rel_type_uid: relTypeUid,
-      rh_object_uid: rhUid,
+    // Build metadata with auto-defaulted effective_from
+    const enrichedMetadata: Partial<Fact> = {
       ...metadata,
       effective_from: metadata?.effective_from || new Date().toISOString(),
     };
 
-    this.debug('Creating relation:', fact);
+    this.debug('Creating relation:', { lhUid, relTypeUid, rhUid, metadata: enrichedMetadata });
 
-    // Submit via batch API
-    const result = await this.submitFactBatch([fact]);
+    // Use Portal's relate endpoint (resolves names automatically)
+    const response = await this.portalClient.relate(
+      token,
+      lhUid,
+      relTypeUid,
+      rhUid,
+      enrichedMetadata
+    );
 
-    if (!result.success || result.facts.length === 0) {
-      throw new Error('Failed to create relation - batch submission unsuccessful');
+    if (!response.success || !response.fact?.fact_uid) {
+      throw new Error('Failed to create relation - Portal returned unsuccessful response');
     }
 
-    // Return fact UID
-    const factUid = result.facts[0].fact_uid;
-    if (!factUid) {
-      throw new Error('No fact UID returned from batch submission');
-    }
-
-    this.debug('Relation created with fact UID:', factUid);
-    return factUid;
+    this.debug('Relation created with fact UID:', response.fact.fact_uid);
+    return response.fact.fact_uid;
   }
 
   /**

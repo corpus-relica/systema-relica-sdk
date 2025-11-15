@@ -185,35 +185,27 @@ describe('Core Primitive Operations', () => {
 
   describe('relateEntities', () => {
     it('should create relation between entities', async () => {
-      mockPortal.submitBatch.mockResolvedValue({
+      mockPortal.relate.mockResolvedValue({
         success: true,
-        facts: [
-          {
-            fact_uid: 2001,
-            lh_object_uid: 73,
-            rel_type_uid: 5448,
-            rh_object_uid: 87,
-            effective_from: expect.any(String)
-          }
-        ],
-        summary: {
-          totalFacts: 1,
-          byRelationType: { 5448: 1 }
+        fact: {
+          fact_uid: 2001,
+          lh_object_uid: 73,
+          rel_type_uid: 5448,
+          rh_object_uid: 87,
+          effective_from: expect.any(String)
         }
       });
 
       const factUid = await sdk.relateEntities(73, 5448, 87);
 
-      expect(mockPortal.submitBatch).toHaveBeenCalledWith(
+      expect(mockPortal.relate).toHaveBeenCalledWith(
         'test-token',
-        expect.arrayContaining([
-          expect.objectContaining({
-            lh_object_uid: 73,
-            rel_type_uid: 5448,
-            rh_object_uid: 87,
-            effective_from: expect.any(String)
-          })
-        ])
+        73,
+        5448,
+        87,
+        expect.objectContaining({
+          effective_from: expect.any(String)
+        })
       );
       expect(factUid).toBe(2001);
     });
@@ -223,34 +215,32 @@ describe('Core Primitive Operations', () => {
         effective_from: '2024-01-15T10:00:00Z'
       };
 
-      mockPortal.submitBatch.mockResolvedValue({
+      mockPortal.relate.mockResolvedValue({
         success: true,
-        facts: [{ fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 }],
-        summary: { totalFacts: 1, byRelationType: {} }
+        fact: { fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 }
       });
 
       await sdk.relateEntities(73, 5448, 87, metadata);
 
-      const call = mockPortal.submitBatch.mock.calls[0];
-      const facts = call[1] as Fact[];
+      const call = mockPortal.relate.mock.calls[0];
+      const passedMetadata = call[4] as Partial<Fact>;
 
-      expect(facts[0].effective_from).toBe('2024-01-15T10:00:00Z');
+      expect(passedMetadata.effective_from).toBe('2024-01-15T10:00:00Z');
     });
 
     it('should auto-set effective_from to now if not provided', async () => {
-      mockPortal.submitBatch.mockResolvedValue({
+      mockPortal.relate.mockResolvedValue({
         success: true,
-        facts: [{ fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 }],
-        summary: { totalFacts: 1, byRelationType: {} }
+        fact: { fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 }
       });
 
       const beforeCall = new Date();
       await sdk.relateEntities(73, 5448, 87);
       const afterCall = new Date();
 
-      const call = mockPortal.submitBatch.mock.calls[0];
-      const facts = call[1] as Fact[];
-      const effectiveFrom = new Date(facts[0].effective_from!);
+      const call = mockPortal.relate.mock.calls[0];
+      const passedMetadata = call[4] as Partial<Fact>;
+      const effectiveFrom = new Date(passedMetadata.effective_from!);
 
       expect(effectiveFrom.getTime()).toBeGreaterThanOrEqual(beforeCall.getTime());
       expect(effectiveFrom.getTime()).toBeLessThanOrEqual(afterCall.getTime());
@@ -259,17 +249,16 @@ describe('Core Primitive Operations', () => {
     it('should allow explicit effective_from to override default', async () => {
       const pastDate = '2020-01-01T00:00:00Z';
 
-      mockPortal.submitBatch.mockResolvedValue({
+      mockPortal.relate.mockResolvedValue({
         success: true,
-        facts: [{ fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 }],
-        summary: { totalFacts: 1, byRelationType: {} }
+        fact: { fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 }
       });
 
       await sdk.relateEntities(73, 5448, 87, { effective_from: pastDate });
 
-      const call = mockPortal.submitBatch.mock.calls[0];
-      const facts = call[1] as Fact[];
-      expect(facts[0].effective_from).toBe(pastDate);
+      const call = mockPortal.relate.mock.calls[0];
+      const passedMetadata = call[4] as Partial<Fact>;
+      expect(passedMetadata.effective_from).toBe(pastDate);
     });
   });
 
