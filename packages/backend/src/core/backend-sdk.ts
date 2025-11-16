@@ -366,9 +366,13 @@ export class RelicaBackendSDK implements EntityProducer {
       // Translate command to Portal operations
       const portalOps = this.translateCommand(command, token);
 
-      // Execute operations
+      // Execute operations and collect results
+      let lastResult: any = undefined;
       for (const op of portalOps) {
-        await this.executePortalOperation(op);
+        const result = await this.executePortalOperation(op);
+        if (result !== undefined) {
+          lastResult = result;
+        }
       }
 
       // Invalidate cache
@@ -387,6 +391,7 @@ export class RelicaBackendSDK implements EntityProducer {
 
       return {
         success: true,
+        data: lastResult,
         correlationId: command.metadata?.correlationId,
       };
     } catch (error: any) {
@@ -828,6 +833,29 @@ export class RelicaBackendSDK implements EntityProducer {
           name: command.args.name
         }];
 
+      case 'entity.createState':
+        return [{
+          type: 'createAndAssociateState',
+          token,
+          entityUid: command.entityUid
+        }];
+
+      case 'entity.addAspectToEntity':
+        return [{
+          type: 'addAspectToEntity',
+          token,
+          entityUid: command.entityUid,
+          aspectUid: command.args.aspectUid
+        }];
+
+      case 'state.succeedWith':
+        return [{
+          type: 'succeedState',
+          token,
+          oldStateUid: command.entityUid,
+          newStateUid: command.args.newStateUid
+        }];
+
       default:
         throw new Error(`Command type '${command.type}' not implemented`);
     }
@@ -835,8 +863,9 @@ export class RelicaBackendSDK implements EntityProducer {
 
   /**
    * Execute Portal operation
+   * Returns operation result data for commands that need it
    */
-  private async executePortalOperation(op: PortalOperation): Promise<void> {
+  private async executePortalOperation(op: PortalOperation): Promise<any> {
     switch (op.type) {
       case 'relate':
         await this.portalClient.relate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
@@ -861,6 +890,22 @@ export class RelicaBackendSDK implements EntityProducer {
       case 'updateInformation':
         await this.updateInformationAspect(op.token, op.entityUid, op.note);
         break;
+
+      case 'createAndAssociateState':
+        {
+          // Composite operation: create state + associate via relation 5448
+          const stateUid = await this.createState(`State of ${op.entityUid}`);
+          await this.relateEntities(op.entityUid, 5448, stateUid);
+          return { stateUid };
+        }
+
+      case 'addAspectToEntity':
+        await this.addAspectToEntity(op.entityUid, op.aspectUid);
+        return { success: true };
+
+      case 'succeedState':
+        await this.succeedState(op.oldStateUid, op.newStateUid);
+        return { success: true };
 
       default:
         throw new Error(`Operation type '${op.type}' not implemented`);

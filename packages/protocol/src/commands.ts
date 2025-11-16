@@ -36,6 +36,11 @@ export enum EntityCommandType {
   QUALIFY = 'aspect.qualify',
   GET_QUALIFICATIONS = 'aspect.getQualifications',
 
+  // State management
+  CREATE_STATE = 'entity.createState',
+  ADD_ASPECT_TO_ENTITY = 'entity.addAspectToEntity',
+  SUCCEED_STATE = 'state.succeedWith',
+
   // Generic relation
   RELATE = 'entity.relate',
   UNRELATE = 'entity.unrelate',
