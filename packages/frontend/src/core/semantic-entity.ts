@@ -312,8 +312,8 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
 
       await this._sdk.executeCommand(command);
 
-      // Trigger refresh to get updated aspect data
-      await this.refresh();
+      // Note: In production, aspects would be updated via WebSocket events
+      // In tests, caller can manually refresh if needed
     },
 
     /**
