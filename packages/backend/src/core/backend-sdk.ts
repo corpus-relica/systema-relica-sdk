@@ -21,6 +21,7 @@ import {
   FactBatchResult,
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
+import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../specs/aspect-spec';
 
 export interface PortalAPIClient {
   modelPull(userToken: string, rootUid: number, spec?: any): Promise<any>;
@@ -580,6 +581,165 @@ export class RelicaBackendSDK implements EntityProducer {
 
     this.debug('Batch submission result:', result);
     return result;
+  }
+
+  /**
+   * STATE MANAGEMENT OPERATIONS
+   *
+   * Domain-specific operations that compose core primitives for state management.
+   * Handles both qualified and quantified aspects.
+   */
+
+  /**
+   * Create empty state entity (kind 790123)
+   * No data parameter - aspects added separately via createAspect and addAspectToEntity
+   *
+   * @param name - Name for the state entity
+   * @returns UID of newly created state
+   *
+   * @example
+   * const stateUid = await sdk.createState('California');
+   */
+  async createState(name: string): Promise<number> {
+    return await this.instantiateKind(790123, name);
+  }
+
+  /**
+   * Create aspect entity using scaffold/persist pattern (OSM)
+   * Handles both qualified and quantified aspects
+   *
+   * Uses bidirectional semantic transformation via specs rather than manual fact construction.
+   * This aligns with Relica's core OSM (Object Semantic Mapping) architecture.
+   *
+   * @param aspectKindUid - UID of aspect kind (width, color, displacement, etc.)
+   * @param data - Aspect data
+   *   - For quantified: { value: any, unit?: number, name?: string }
+   *   - For qualified: { qualification: number, name?: string }
+   * @returns UID of newly created aspect
+   *
+   * @example
+   * // Quantified aspect (width = 10 cm)
+   * const widthUid = await sdk.createAspect(550464, { value: 10, unit: 920245 });
+   *
+   * @example
+   * // Qualified aspect (color = green)
+   * const colorUid = await sdk.createAspect(123456, { qualification: 789 });
+   *
+   * @example
+   * // Unit-less quantified aspect
+   * const countUid = await sdk.createAspect(550464, { value: 42 });
+   */
+  async createAspect(
+    aspectKindUid: number,
+    data: {
+      value?: any;           // For quantified aspects
+      unit?: number;         // Optional unit kind UID
+      qualification?: number; // For qualified aspects
+      name?: string;         // Optional aspect name
+    }
+  ): Promise<number> {
+    const token = this.ensureToken();
+
+    // Determine aspect type and select appropriate spec
+    const isQuantified = data.value !== undefined;
+    const baseSpec = isQuantified ? QUANTIFIED_ASPECT_SPEC : QUALIFIED_ASPECT_SPEC;
+
+    // Enrich spec with runtime UIDs
+    const runtimeSpec: any = {
+      ...baseSpec,
+      _type: [1225, aspectKindUid], // IS_CLASSIFIED_AS + aspect kind
+    };
+
+    // For quantified aspects, add unit classification if provided
+    if (isQuantified && data.unit !== undefined) {
+      runtimeSpec.value = {
+        ...baseSpec.value,
+        _type: [1726, data.unit], // IS_A_QUALIFICATION_OF + unit kind
+      };
+    } else if (isQuantified) {
+      // Unit-less quantified aspect - omit unit classification
+      runtimeSpec.value = {
+        _via: 5025, // HAS_ON_SCALE_AS_VALUE
+        _field: 'rh_object_name',
+      };
+    }
+
+    // Build payload matching spec structure
+    const payload: any = {
+      _uid: 1, // Temp UID for aspect
+      name: data.name || `aspect-${aspectKindUid}`,
+    };
+
+    if (isQuantified) {
+      payload.value = String(data.value); // Convert value to string
+    } else if (data.qualification !== undefined) {
+      // Portal will resolve qualification name from UID
+      payload.qualification = { _uid: data.qualification };
+    }
+
+    this.debug('Creating aspect with spec:', JSON.stringify(runtimeSpec, null, 2));
+    this.debug('Payload:', JSON.stringify(payload, null, 2));
+
+    // Scaffold - OSM layer transforms spec + payload → facts
+    const scaffoldResponse = await this.portalClient.modelScaffold(token, runtimeSpec, payload);
+
+    if (!scaffoldResponse.success) {
+      throw new Error(`Aspect scaffold failed: ${scaffoldResponse.error}`);
+    }
+
+    this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
+
+    // Persist - Portal assigns real UIDs and stores facts
+    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+
+    if (!persistResponse.success) {
+      throw new Error(`Aspect persist failed: ${persistResponse.error}`);
+    }
+
+    // Return aspect UID from created entities
+    const aspectUid = persistResponse.data.created?.[0]?.lh_object_uid;
+    if (!aspectUid) {
+      throw new Error('Failed to get aspect UID after creation');
+    }
+
+    this.debug('Created aspect UID:', aspectUid);
+    return aspectUid;
+  }
+
+  /**
+   * Link aspect to entity via 1727 relation
+   * Generic operation - works with any entity type
+   *
+   * @param entityUid - UID of entity (state, block, etc.)
+   * @param aspectUid - UID of aspect to add
+   * @returns Fact UID
+   *
+   * @example
+   * await sdk.addAspectToEntity(stateUid, widthUid);
+   */
+  async addAspectToEntity(
+    entityUid: number,
+    aspectUid: number
+  ): Promise<number> {
+    return await this.relateEntities(entityUid, 1727, aspectUid);
+  }
+
+  /**
+   * Create state succession via 1199 relation
+   * Establishes temporal sequence: oldState → newState
+   *
+   * @param oldStateUid - UID of predecessor state
+   * @param newStateUid - UID of successor state
+   * @returns Fact UID
+   *
+   * @example
+   * await sdk.succeedState(oldStateUid, newStateUid);
+   */
+  async succeedState(
+    oldStateUid: number,
+    newStateUid: number
+  ): Promise<number> {
+    return await this.relateEntities(oldStateUid, 1199, newStateUid);
   }
 
   /**
