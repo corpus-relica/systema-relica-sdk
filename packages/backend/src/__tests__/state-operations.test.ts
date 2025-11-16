@@ -171,7 +171,7 @@ describe('State Management Operations', () => {
       expect(spec._type).toEqual([1225, 550464]); // IS_CLASSIFIED_AS + width kind
 
       // Verify spec has value with unit
-      expect(spec.value._type).toEqual([1726, 920245]); // IS_DEFINED_AS + cm unit
+      expect(spec.value._type).toEqual([1726, 920245]); // IS_A_QUALIFICATION_OF + cm unit
 
       // Verify payload structure
       expect(payload.value).toBe('10'); // Value as string

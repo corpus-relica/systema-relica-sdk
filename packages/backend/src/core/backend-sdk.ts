@@ -654,7 +654,7 @@ export class RelicaBackendSDK implements EntityProducer {
     if (isQuantified && data.unit !== undefined) {
       runtimeSpec.value = {
         ...baseSpec.value,
-        _type: [1726, data.unit], // IS_DEFINED_AS + unit kind
+        _type: [1726, data.unit], // IS_A_QUALIFICATION_OF + unit kind
       };
     } else if (isQuantified) {
       // Unit-less quantified aspect - omit unit classification

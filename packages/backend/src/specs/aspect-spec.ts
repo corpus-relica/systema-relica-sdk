@@ -20,7 +20,9 @@ import { EntitySpec } from '@corpus-relica/sdk-protocol';
  * Graph structure:
  * aspect --[1225: IS_CLASSIFIED_AS]--> aspectKind
  * aspect --[5025: HAS_ON_SCALE_AS_VALUE]--> valueEntity
- * valueEntity --[1726: IS_DEFINED_AS]--> unit (if unit provided)
+ * valueEntity --[1726: IS_A_QUALIFICATION_OF]--> scalar type (if unit provided)
+ * valueEntity.uom_name = unit name (if unit provided)
+ * valueEntity.uom_uid = unit UID (if unit provided)
  * valueEntity.rh_object_name = magnitude
  */
 export const QUANTIFIED_ASPECT_SPEC: EntitySpec = {
@@ -29,7 +31,9 @@ export const QUANTIFIED_ASPECT_SPEC: EntitySpec = {
   value: {
     _via: 5025, // HAS_ON_SCALE_AS_VALUE
     _field: 'rh_object_name', // Magnitude field
-    _type: [1726], // IS_DEFINED_AS - unit UID added at runtime (if unit provided)
+    _type: [1726], // IS_A_QUALIFICATION_OF - unit UID added at runtime (if unit provided)
+    uom_name: {_field: 'uom_name'},
+    uom_uid: {_field: 'uom_uid'}
   },
 };
 
@@ -45,6 +49,7 @@ export const QUANTIFIED_ASPECT_SPEC: EntitySpec = {
  * Graph structure:
  * aspect --[1225: IS_CLASSIFIED_AS]--> aspectKind
  * aspect --[5020: IS_QUALIFIED_AS]--> qualification
+ * qualification --[1726: IS_A_QUALIFICATION_OF]--> qualificationType (if applicable)
  */
 export const QUALIFIED_ASPECT_SPEC: EntitySpec = {
   _type: [1225], // IS_CLASSIFIED_AS - aspect kind UID added at runtime
@@ -52,6 +57,7 @@ export const QUALIFIED_ASPECT_SPEC: EntitySpec = {
   qualification: {
     _via: 5020, // IS_QUALIFIED_AS (verified UID)
     _field: 'rh_object_name', // Qualification name
+    _type: [1726], // IS_A_QUALIFICATION_OF - unit UID added at runtime (if unit provided)
   },
 };
 
@@ -60,7 +66,7 @@ export const QUALIFIED_ASPECT_SPEC: EntitySpec = {
  */
 export const ASPECT_RELATIONS = {
   IS_CLASSIFIED_AS: 1225,
-  IS_DEFINED_AS: 1726,
+  IS_A_QUALIFICATION_OF: 1726,
   HAS_ON_SCALE_AS_VALUE: 5025,
   IS_QUALIFIED_AS: 5020,
 } as const;
