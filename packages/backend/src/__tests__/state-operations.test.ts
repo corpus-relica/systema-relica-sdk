@@ -119,7 +119,7 @@ describe('State Management Operations', () => {
   });
 
   describe('createAspect - Quantified', () => {
-    it('should create quantified aspect with value and unit', async () => {
+    it('should create quantified aspect with scalar kind and unit', async () => {
       // Mock scaffold response
       mockPortal.modelScaffold.mockResolvedValue({
         success: true,
@@ -138,8 +138,9 @@ describe('State Management Operations', () => {
             {
               lh_object_uid: 2,
               rel_type_uid: 1726,
-              rh_object_uid: 920245,
-              rh_object_name: '10'
+              rh_object_uid: 928234,
+              rh_object_name: '10',
+              uom_uid: 920245
             }
           ]
         }
@@ -157,7 +158,8 @@ describe('State Management Operations', () => {
 
       const aspectUid = await sdk.createAspect(550464, {
         value: 10,
-        unit: 920245
+        scalarKind: 928234,  // rational number with two decimals
+        unit: 920245         // cm
       });
 
       // Verify scaffold was called with spec and payload
@@ -170,12 +172,14 @@ describe('State Management Operations', () => {
       // Verify spec has runtime-enriched type
       expect(spec._type).toEqual([1225, 550464]); // IS_CLASSIFIED_AS + width kind
 
-      // Verify spec has value with unit
-      expect(spec.value._type).toEqual([1726, 920245]); // IS_A_QUALIFICATION_OF + cm unit
+      // Verify spec has value with scalar kind
+      expect(spec.value._type).toEqual([1726, 928234]); // IS_A_QUALIFICATION_OF + scalar kind
 
       // Verify payload structure
-      expect(payload.value).toBe('10'); // Value as string
-      expect(payload._uid).toBe(1); // Temp UID
+      expect(payload.value.value).toBe('10'); // Magnitude as string
+      expect(payload.value.uom_uid).toBe(920245); // Unit UID
+      expect(payload.value._uid).toBe(2); // Temp UID for value entity
+      expect(payload._uid).toBe(1); // Temp UID for aspect
 
       // Verify persist was called with facts
       expect(mockPortal.modelPersist).toHaveBeenCalled();
@@ -220,13 +224,13 @@ describe('State Management Operations', () => {
       const scaffoldCall = mockPortal.modelScaffold.mock.calls[0];
       const payload = scaffoldCall[2];
 
-      // Verify coordinate value as string
-      expect(payload.value).toBe('30,0,20');
+      // Verify coordinate value as string in nested value object
+      expect(payload.value.value).toBe('30,0,20');
 
       expect(aspectUid).toBe(1000086);
     });
 
-    it('should create unit-less quantified aspect when unit is not provided', async () => {
+    it('should create unit-less quantified aspect when scalarKind is not provided', async () => {
       mockPortal.modelScaffold.mockResolvedValue({
         success: true,
         data: {
@@ -262,13 +266,18 @@ describe('State Management Operations', () => {
 
       const scaffoldCall = mockPortal.modelScaffold.mock.calls[0];
       const spec = scaffoldCall[1];
+      const payload = scaffoldCall[2];
 
-      // Verify spec does NOT have unit classification
+      // Verify spec does NOT have scalar kind classification
       expect(spec.value._type).toBeUndefined();
 
-      // Should only have _via and _field for unit-less value
+      // Should only have _via and _field for value without scalar kind
       expect(spec.value._via).toBe(5025); // HAS_ON_SCALE_AS_VALUE
       expect(spec.value._field).toBe('rh_object_name');
+
+      // Verify payload structure
+      expect(payload.value.value).toBe('42');
+      expect(payload.value.uom_uid).toBeUndefined(); // No unit
 
       expect(aspectUid).toBe(1000086);
     });

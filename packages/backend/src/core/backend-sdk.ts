@@ -613,13 +613,17 @@ export class RelicaBackendSDK implements EntityProducer {
    *
    * @param aspectKindUid - UID of aspect kind (width, color, displacement, etc.)
    * @param data - Aspect data
-   *   - For quantified: { value: any, unit?: number, name?: string }
+   *   - For quantified: { value: any, scalarKind?: number, unit?: number, name?: string }
    *   - For qualified: { qualification: number, name?: string }
    * @returns UID of newly created aspect
    *
    * @example
-   * // Quantified aspect (width = 10 cm)
-   * const widthUid = await sdk.createAspect(550464, { value: 10, unit: 920245 });
+   * // Quantified aspect with scalar kind and unit (width = 10 cm)
+   * const widthUid = await sdk.createAspect(550464, {
+   *   value: 10,
+   *   scalarKind: 928234, // rational number with two decimals
+   *   unit: 920245        // cm
+   * });
    *
    * @example
    * // Qualified aspect (color = green)
@@ -633,7 +637,8 @@ export class RelicaBackendSDK implements EntityProducer {
     aspectKindUid: number,
     data: {
       value?: any;           // For quantified aspects
-      unit?: number;         // Optional unit kind UID
+      scalarKind?: number;   // Scalar kind UID (rational number, integer, etc.)
+      unit?: number;         // Unit UID for uom_uid field
       qualification?: number; // For qualified aspects
       name?: string;         // Optional aspect name
     }
@@ -650,18 +655,18 @@ export class RelicaBackendSDK implements EntityProducer {
       _type: [1225, aspectKindUid], // IS_CLASSIFIED_AS + aspect kind
     };
 
-    // For quantified aspects, add unit classification if provided
-    if (isQuantified && data.unit !== undefined) {
+    // Add scalar kind classification if provided
+    if (isQuantified && data.scalarKind !== undefined) {
       runtimeSpec.value = {
         ...baseSpec.value,
-        _type: [1726, data.unit], // IS_A_QUALIFICATION_OF + unit kind
+        _type: [1726, data.scalarKind], // IS_A_QUALIFICATION_OF + scalar kind
       };
     } else if (isQuantified) {
-      // Unit-less quantified aspect - omit unit classification
+      // No scalar kind - omit type classification
       runtimeSpec.value = {
-        _via: 5025, // HAS_ON_SCALE_AS_VALUE
-        _field: 'rh_object_name',
+        ...baseSpec.value,
       };
+      delete runtimeSpec.value._type;
     }
 
     // Build payload matching spec structure
@@ -671,7 +676,13 @@ export class RelicaBackendSDK implements EntityProducer {
     };
 
     if (isQuantified) {
-      payload.value = String(data.value); // Convert value to string
+      payload.value = {
+        _uid: 2,
+        value: String(data.value),
+      };
+      if (data.unit !== undefined) {
+        payload.value.uom_uid = data.unit;
+      }
     } else if (data.qualification !== undefined) {
       // Portal will resolve qualification name from UID
       payload.qualification = { _uid: data.qualification };
