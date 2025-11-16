@@ -263,6 +263,81 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       };
 
       await this._sdk.executeCommand(command);
+    },
+
+    /**
+     * Create new state and associate to this entity
+     * Composite operation: creates state + associates via relation
+     *
+     * @returns UID of newly created state
+     */
+    async createState(this: SemanticEntity): Promise<number> {
+      const command: EntityCommand = {
+        type: EntityCommandType.CREATE_STATE,
+        entityUid: this.getUid(),
+        args: {}
+      };
+
+      // Optimistic update
+      const tempStateUid = this._sdk.generateTempUid();
+      this._optimisticallyAddState(tempStateUid);
+
+      try {
+        const result = await this._sdk.executeCommand(command);
+        this._confirmOptimisticState(tempStateUid, result.stateUid);
+        return result.stateUid;
+      } catch (error) {
+        this._rollbackState(tempStateUid);
+        throw error;
+      }
+    }
+  },
+
+  /**
+   * STATE - State entity methods
+   */
+  [QuintessentialTypes.STATE]: {
+    /**
+     * Add aspect to this state
+     * Creates 1727 (has as aspect) relation
+     *
+     * @param aspectUid - UID of aspect to add
+     */
+    async addAspect(this: SemanticEntity, aspectUid: number): Promise<void> {
+      const command: EntityCommand = {
+        type: EntityCommandType.ADD_ASPECT_TO_ENTITY,
+        entityUid: this.getUid(),
+        args: { aspectUid }
+      };
+
+      await this._sdk.executeCommand(command);
+
+      // Trigger refresh to get updated aspect data
+      await this.refresh();
+    },
+
+    /**
+     * Mark this state as succeeded by another state
+     * Creates 1199 (is changed into) relation
+     *
+     * @param newStateUid - UID of successor state
+     */
+    async succeedWith(this: SemanticEntity, newStateUid: number): Promise<void> {
+      const command: EntityCommand = {
+        type: EntityCommandType.SUCCEED_STATE,
+        entityUid: this.getUid(),
+        args: { newStateUid }
+      };
+
+      // Optimistic update
+      this._optimisticallySetSuccessor(newStateUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+      } catch (error) {
+        this._rollbackSuccessor();
+        throw error;
+      }
     }
   }
 };
@@ -432,6 +507,63 @@ export class SemanticEntity {
 
   isOptimistic(): boolean {
     return this._optimistic;
+  }
+
+  // ============ Optimistic Update Helpers ============
+
+  /**
+   * Optimistically add state to entity data
+   * Used by createState() for immediate UI feedback
+   */
+  _optimisticallyAddState(tempStateUid: number): void {
+    const data = this._data as any;
+    if (!data.states) data.states = [];
+    data.states.push({ uid: tempStateUid, _temp: true });
+    this._markOptimistic();
+  }
+
+  /**
+   * Confirm optimistic state with real UID from backend
+   */
+  _confirmOptimisticState(tempUid: number, realUid: number): void {
+    const data = this._data as any;
+    const state = data.states?.find((s: any) => s.uid === tempUid);
+    if (state) {
+      state.uid = realUid;
+      delete state._temp;
+    }
+    this._optimistic = false;
+  }
+
+  /**
+   * Rollback optimistic state addition on failure
+   */
+  _rollbackState(tempStateUid: number): void {
+    const data = this._data as any;
+    data.states = data.states?.filter((s: any) => s.uid !== tempStateUid);
+    this._optimistic = false;
+  }
+
+  /**
+   * Optimistically set successor for state succession
+   */
+  _optimisticallySetSuccessor(newStateUid: number): void {
+    const data = this._data as any;
+    data._oldSuccessor = data.successor;
+    data.successor = { uid: newStateUid };
+    this._markOptimistic();
+  }
+
+  /**
+   * Rollback successor change on failure
+   */
+  _rollbackSuccessor(): void {
+    const data = this._data as any;
+    if (data._oldSuccessor !== undefined) {
+      data.successor = data._oldSuccessor;
+      delete data._oldSuccessor;
+    }
+    this._optimistic = false;
   }
 
   // ============ Method Resolution ============

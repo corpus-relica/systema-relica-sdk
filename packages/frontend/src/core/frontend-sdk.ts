@@ -27,6 +27,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   private cache: Map<number, SemanticEntity> = new Map();
   private eventHandlers: Set<(entity: SemanticEntity) => void> = new Set();
   private wsClient: WebSocketClient | null = null;
+  private tempUidCounter: number = 1;
 
   constructor(
     private backendUrl: string,
@@ -166,8 +167,9 @@ export class RelicaFrontendSDK implements EntityConsumer {
 
   /**
    * Execute command (called internally by entity methods)
+   * Returns command result data
    */
-  async executeCommand(command: EntityCommand): Promise<void> {
+  async executeCommand(command: EntityCommand): Promise<any> {
     const entity = this.cache.get(command.entityUid);
 
     // Optimistic update
@@ -187,8 +189,12 @@ export class RelicaFrontendSDK implements EntityConsumer {
         throw new Error(`Command failed: ${response.statusText}`);
       }
 
+      const result = await response.json();
+
       // Command succeeded - wait for WebSocket confirmation
       this.debug('Command executed successfully:', command.type);
+
+      return result;
     } catch (error) {
       // Command failed - rollback optimistic update
       if (entity) {
@@ -197,6 +203,22 @@ export class RelicaFrontendSDK implements EntityConsumer {
       }
       throw error;
     }
+  }
+
+  /**
+   * Generate temporary UID for optimistic updates
+   * Uses simple counter (1, 2, 3, ...)
+   */
+  generateTempUid(): number {
+    return this.tempUidCounter++;
+  }
+
+  /**
+   * Create entity wrapper for testing
+   * Internal helper used by tests to create SemanticEntity instances
+   */
+  _createEntity(data: EntityData): SemanticEntity {
+    return new SemanticEntity(data, this);
   }
 
   /**
