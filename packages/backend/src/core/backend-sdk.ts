@@ -481,7 +481,7 @@ export class RelicaBackendSDK implements EntityProducer {
     // Submit via batch API
     const result = await this.submitFactBatch([classificationFact]);
 
-    if (!result.success || result.facts.length === 0) {
+    if (result.facts.length === 0) {
       throw new Error('Failed to instantiate entity - batch submission unsuccessful');
     }
 
@@ -702,6 +702,8 @@ export class RelicaBackendSDK implements EntityProducer {
     if (!scaffoldResponse.success) {
       throw new Error(`Aspect scaffold failed: ${scaffoldResponse.error}`);
     }
+
+    console.log('Scaffold response:', JSON.stringify(scaffoldResponse.data, null, 2));
 
     this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
 
