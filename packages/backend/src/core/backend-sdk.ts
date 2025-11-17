@@ -704,12 +704,14 @@ export class RelicaBackendSDK implements EntityProducer {
       throw new Error(`Aspect scaffold failed: ${scaffoldResponse.error}`);
     }
 
-    console.log('Scaffold response:', JSON.stringify(scaffoldResponse.data, null, 2));
+    console.log('Scaffold response:', JSON.stringify(scaffoldResponse, null, 2));
 
-    this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
+    this.debug('Scaffold facts count:', scaffoldResponse.facts?.length);
 
     // Persist - Portal assigns real UIDs and stores facts
-    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.facts);
+
+    this.debug('Persist response:', JSON.stringify(persistResponse, null, 2));
 
     if (!persistResponse.success) {
       throw new Error(`Aspect persist failed: ${persistResponse.error}`);
