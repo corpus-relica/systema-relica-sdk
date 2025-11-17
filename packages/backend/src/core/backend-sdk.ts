@@ -683,10 +683,11 @@ export class RelicaBackendSDK implements EntityProducer {
     if (isQuantified) {
       payload.value = {
         _uid: 2,
-        value: String(data.value),
+        name: String(data.value),
       };
       if (data.unit !== undefined) {
         payload.value.uom_uid = data.unit;
+        // Optionally, could add uom_name if known
       }
     } else if (data.qualification !== undefined) {
       // Portal will resolve qualification name from UID
