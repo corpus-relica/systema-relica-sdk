@@ -718,7 +718,7 @@ export class RelicaBackendSDK implements EntityProducer {
     }
 
     // Return aspect UID from created entities
-    const aspectUid = persistResponse.data.created?.[0]?.lh_object_uid;
+    const aspectUid = persistResponse.created?.[0]?.lh_object_uid;
     if (!aspectUid) {
       throw new Error('Failed to get aspect UID after creation');
     }
