@@ -64,17 +64,33 @@ cd packages/frontend && npm publish && cd ../..
 
 **Important**: Update version numbers using `npm version patch|minor|major` before publishing.
 
-### Local Development with .tgz Files
+### Local Development with Verdaccio
+
+**Verdaccio** is a lightweight private npm registry for local development and integration testing.
 
 ```bash
-# Create .tgz files for local testing
-yarn pack:all
+# Start Verdaccio (runs on http://localhost:4873 by default)
+verdaccio
 
-# Files created in dist/:
-# - corpus-relica-sdk-protocol-1.0.0.tgz
-# - corpus-relica-sdk-backend-1.0.0.tgz
-# - corpus-relica-sdk-frontend-1.0.0.tgz
+# In SDK repo - bump to dev version and publish locally
+npm version 1.3.0-dev.1 --workspaces --no-git-tag-version
+yarn install
+yarn build:all
+
+# Publish to local Verdaccio
+cd packages/protocol && npm publish --registry http://localhost:4873 && cd ../..
+cd packages/backend && npm publish --registry http://localhost:4873 && cd ../..
+cd packages/frontend && npm publish --registry http://localhost:4873 && cd ../..
+
+# In consuming project - install from local registry
+npm install @corpus-relica/sdk-backend@1.3.0-dev.1 --registry http://localhost:4873
+npm install @corpus-relica/sdk-frontend@1.3.0-dev.1 --registry http://localhost:4873
 ```
+
+**Dev Version Strategy:**
+- Use `-dev.x` suffix for local iterative development (e.g., `1.3.0-dev.1`, `1.3.0-dev.2`)
+- Increment `.x` for each local iteration as you work out integration issues
+- When ready for production release, remove `-dev.x` suffix and publish to GitHub Packages
 
 ## Commit Conventions
 
@@ -292,12 +308,19 @@ If backend@1.1.1 depends on protocol@^1.0.0 instead of @^1.1.1, yarn may install
 
 ### Local Development Against Consuming Project
 
-```bash
-# In SDK repo
-yarn pack:all
+Use Verdaccio for iterative local development:
 
-# In consuming project
-npm install /path/to/systema-relica-sdk/dist/corpus-relica-sdk-protocol-1.0.0.tgz
+```bash
+# Make changes to SDK, then bump dev version and republish
+npm version 1.3.0-dev.2 --workspaces --no-git-tag-version
+yarn install && yarn build:all
+cd packages/protocol && npm publish --registry http://localhost:4873 && cd ../..
+cd packages/backend && npm publish --registry http://localhost:4873 && cd ../..
+cd packages/frontend && npm publish --registry http://localhost:4873 && cd ../..
+
+# In consuming project, update to new dev version
+npm install @corpus-relica/sdk-backend@1.3.0-dev.2 --registry http://localhost:4873
+npm install @corpus-relica/sdk-frontend@1.3.0-dev.2 --registry http://localhost:4873
 ```
 
 ## Documentation Files

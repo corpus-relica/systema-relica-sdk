@@ -481,12 +481,12 @@ export class RelicaBackendSDK implements EntityProducer {
     // Submit via batch API
     const result = await this.submitFactBatch([classificationFact]);
 
-    if (!result.success || result.facts.length === 0) {
+    if (result.facts.length === 0) {
       throw new Error('Failed to instantiate entity - batch submission unsuccessful');
     }
 
-    // Extract actual UID assigned by Portal
-    const actualUid = result.facts[0].lh_object_uid;
+    // Extract actual UID assigned by Portal (coerce to number - Portal may return string)
+    const actualUid = Number(result.facts[0].lh_object_uid);
     this.debug('Entity instantiated with UID:', actualUid);
 
     return actualUid;
@@ -525,25 +525,31 @@ export class RelicaBackendSDK implements EntityProducer {
   ): Promise<number> {
     const token = this.ensureToken();
 
+    // Defensive: coerce UIDs to numbers (may arrive as strings from JSON/params)
+    const lh = Number(lhUid);
+    const rel = Number(relTypeUid);
+    const rh = Number(rhUid);
+
     // Build metadata with auto-defaulted effective_from
     const enrichedMetadata: Partial<Fact> = {
       ...metadata,
       effective_from: metadata?.effective_from || new Date().toISOString(),
     };
 
-    this.debug('Creating relation:', { lhUid, relTypeUid, rhUid, metadata: enrichedMetadata });
+    this.debug('Creating relation:', { lhUid: lh, relTypeUid: rel, rhUid: rh, metadata: enrichedMetadata });
 
     // Use Portal's relate endpoint (resolves names automatically)
     const response = await this.portalClient.relate(
       token,
-      lhUid,
-      relTypeUid,
-      rhUid,
+      lh,
+      rel,
+      rh,
       enrichedMetadata
     );
 
     if (!response.success || !response.fact?.fact_uid) {
-      throw new Error('Failed to create relation - Portal returned unsuccessful response');
+      const details = JSON.stringify({ success: response.success, fact: response.fact }, null, 2);
+      throw new Error(`Failed to create relation - Portal response: ${details}`);
     }
 
     this.debug('Relation created with fact UID:', response.fact.fact_uid);
@@ -664,7 +670,7 @@ export class RelicaBackendSDK implements EntityProducer {
     if (isQuantified && data.scalarKind !== undefined) {
       runtimeSpec.value = {
         ...baseSpec.value,
-        _type: [1726, data.scalarKind], // IS_A_QUALIFICATION_OF + scalar kind
+        _type: [1225, data.scalarKind], // IS_CLASSIFIED_AS + scalar kind
       };
     } else if (isQuantified) {
       // No scalar kind - omit type classification
@@ -683,10 +689,11 @@ export class RelicaBackendSDK implements EntityProducer {
     if (isQuantified) {
       payload.value = {
         _uid: 2,
-        value: String(data.value),
+        name: String(data.value),
       };
       if (data.unit !== undefined) {
         payload.value.uom_uid = data.unit;
+        // Optionally, could add uom_name if known
       }
     } else if (data.qualification !== undefined) {
       // Portal will resolve qualification name from UID
@@ -703,21 +710,26 @@ export class RelicaBackendSDK implements EntityProducer {
       throw new Error(`Aspect scaffold failed: ${scaffoldResponse.error}`);
     }
 
-    this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
+    console.log('Scaffold response:', JSON.stringify(scaffoldResponse, null, 2));
+
+    this.debug('Scaffold facts count:', scaffoldResponse.facts?.length);
 
     // Persist - Portal assigns real UIDs and stores facts
-    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.facts);
+
+    this.debug('Persist response:', JSON.stringify(persistResponse, null, 2));
 
     if (!persistResponse.success) {
       throw new Error(`Aspect persist failed: ${persistResponse.error}`);
     }
 
-    // Return aspect UID from created entities
-    const aspectUid = persistResponse.data.created?.[0]?.lh_object_uid;
-    if (!aspectUid) {
+    // Return aspect UID from created entities (coerce to number - Portal may return string)
+    const rawAspectUid = persistResponse.created?.[0]?.lh_object_uid;
+    if (!rawAspectUid) {
       throw new Error('Failed to get aspect UID after creation');
     }
 
+    const aspectUid = Number(rawAspectUid);
     this.debug('Created aspect UID:', aspectUid);
     return aspectUid;
   }

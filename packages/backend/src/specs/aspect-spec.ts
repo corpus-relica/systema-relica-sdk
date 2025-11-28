@@ -30,7 +30,9 @@ export const QUANTIFIED_ASPECT_SPEC: EntitySpec = {
   name: { _field: 'lh_object_name' },
   value: {
     _via: 5025, // HAS_ON_SCALE_AS_VALUE
-    _field: 'rh_object_name', // Magnitude field
+    name:{
+      _field: 'rh_object_name', // Magnitude field
+    },
     _type: [1726], // IS_A_QUALIFICATION_OF - unit UID added at runtime (if unit provided)
     uom_name: {_field: 'uom_name'},
     uom_uid: {_field: 'uom_uid'}
