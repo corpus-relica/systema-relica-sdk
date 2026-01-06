@@ -29,8 +29,11 @@ export class PhysicalObjectsDomain {
    * console.log(kinds); // [{ uid: 123, name: "Pump", ... }, ...]
    */
   async getKinds(): Promise<EntityData[]> {
-    // TODO: Implement in Task 6
-    throw new Error('Not implemented');
+    const result = await this.portalClient.classified(
+      this.userToken,
+      QuintessentialTypes.PHYSICAL_OBJECT
+    );
+    return result || [];
   }
 
   /**
