@@ -50,8 +50,17 @@ export class PhysicalObjectsDomain {
    * console.log(pumpKind.name); // "Pump"
    */
   async getKind(kindUid: number): Promise<EntityData> {
-    // TODO: Implement in Task 8
-    throw new Error('Not implemented');
+    const result = await this.portalClient.modelPull(this.userToken, kindUid);
+
+    if (!result) {
+      throw new Error('Physical Object kind not found');
+    }
+
+    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
+      throw new Error('Entity is not a Physical Object kind');
+    }
+
+    return result;
   }
 
   /**
