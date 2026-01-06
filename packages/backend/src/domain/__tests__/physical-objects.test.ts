@@ -6,7 +6,8 @@
 
 import { PhysicalObjectsDomain } from '../physical-objects';
 import { QuintessentialTypes, IS_SPECIALIZATION_OF } from '@corpus-relica/sdk-protocol';
-import { createTestPortalClient } from '../../__tests__/utils/test-helpers';
+import { createTestPortalClient, createTestCacheAdapter, createTestPubSubAdapter } from '../../__tests__/utils/test-helpers';
+import { RelicaBackendSDK } from '../../core/backend-sdk';
 import {
   PHYSICAL_OBJECT_KINDS,
   PUMP_KIND,
@@ -315,6 +316,73 @@ describe('PhysicalObjectsDomain', () => {
       expect(result._taxonomy).toContain(QuintessentialTypes.PHYSICAL_OBJECT);
       expect(typeof result._uid).toBe('number');
       expect(result.name).toEqual({ value: 'Structured Kind' });
+    });
+  });
+
+  describe('SDK Integration', () => {
+    it('should be accessible via sdk.physicalObjects', () => {
+      // Arrange
+      const mockPortalClient = createTestPortalClient();
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act & Assert - verify physicalObjects property exists
+      expect(sdk.physicalObjects).toBeDefined();
+      expect(sdk.physicalObjects).toBeInstanceOf(PhysicalObjectsDomain);
+    });
+
+    it('should have all expected methods', () => {
+      // Arrange
+      const mockPortalClient = createTestPortalClient();
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act & Assert - verify all methods exist
+      expect(typeof sdk.physicalObjects.getKinds).toBe('function');
+      expect(typeof sdk.physicalObjects.getKind).toBe('function');
+      expect(typeof sdk.physicalObjects.createKind).toBe('function');
+    });
+
+    it('should be able to call getKinds() through SDK', async () => {
+      // Arrange
+      const mockPortalClient = createTestPortalClient({
+        classifiedData: {
+          [QuintessentialTypes.PHYSICAL_OBJECT]: [PUMP_KIND, VALVE_KIND],
+        },
+      });
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      const result = await sdk.physicalObjects.getKinds();
+
+      // Assert
+      expect(result).toHaveLength(2);
+      expect(result).toEqual([PUMP_KIND, VALVE_KIND]);
+    });
+
+    it('should throw error if userToken not set before accessing physicalObjects', () => {
+      // Arrange
+      const mockPortalClient = createTestPortalClient();
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub);
+
+      // Act & Assert - accessing physicalObjects should throw
+      expect(() => sdk.physicalObjects).toThrow('User token not set');
     });
   });
 });
