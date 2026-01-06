@@ -1,0 +1,216 @@
+/**
+ * Mock Portal API Client for Testing
+ *
+ * Provides a configurable mock implementation of PortalAPIClient
+ * for unit testing domain methods without actual Portal API calls.
+ */
+
+import { Fact, FactBatchResult, EntityData } from '@corpus-relica/sdk-protocol';
+import { PortalAPIClient } from '../../core/backend-sdk';
+
+export interface MockPortalConfig {
+  /** Mock data to return from classified() queries */
+  classifiedData?: Record<number, EntityData[]>;
+
+  /** Mock data to return from modelPull() queries */
+  pullData?: Record<number, EntityData | null>;
+
+  /** Mock data to return from modelScaffold() */
+  scaffoldData?: EntityData;
+
+  /** Mock result for submitBatch() */
+  submitBatchResult?: FactBatchResult;
+
+  /** Mock result for relate() */
+  relateResult?: { success: boolean; fact?: Fact };
+
+  /** Track method calls for assertions */
+  trackCalls?: boolean;
+}
+
+export interface MockCallRecord {
+  method: string;
+  args: any[];
+  timestamp: number;
+}
+
+/**
+ * Mock Portal API Client
+ *
+ * Configurable mock that simulates Portal API responses for testing.
+ * Tracks method calls when trackCalls is enabled.
+ */
+export class MockPortalAPIClient implements PortalAPIClient {
+  private config: MockPortalConfig;
+  public calls: MockCallRecord[] = [];
+
+  constructor(config: MockPortalConfig = {}) {
+    this.config = {
+      trackCalls: true,
+      ...config,
+    };
+  }
+
+  private recordCall(method: string, args: any[]) {
+    if (this.config.trackCalls) {
+      this.calls.push({
+        method,
+        args,
+        timestamp: Date.now(),
+      });
+    }
+  }
+
+  /**
+   * Reset call tracking
+   */
+  resetCalls() {
+    this.calls = [];
+  }
+
+  /**
+   * Get calls to a specific method
+   */
+  getCallsTo(method: string): MockCallRecord[] {
+    return this.calls.filter(c => c.method === method);
+  }
+
+  /**
+   * Update mock configuration
+   */
+  setConfig(config: Partial<MockPortalConfig>) {
+    this.config = { ...this.config, ...config };
+  }
+
+  // PortalAPIClient interface implementation
+
+  async modelPull(userToken: string, rootUid: number, spec?: any): Promise<any> {
+    this.recordCall('modelPull', [userToken, rootUid, spec]);
+
+    if (this.config.pullData && this.config.pullData[rootUid] !== undefined) {
+      return this.config.pullData[rootUid];
+    }
+
+    // Default: return null (not found)
+    return null;
+  }
+
+  async classified(userToken: string, kindUid: number): Promise<any> {
+    this.recordCall('classified', [userToken, kindUid]);
+
+    if (this.config.classifiedData && this.config.classifiedData[kindUid]) {
+      return this.config.classifiedData[kindUid];
+    }
+
+    // Default: return empty array
+    return [];
+  }
+
+  async modelScaffold(userToken: string, spec: any, data: any): Promise<any> {
+    this.recordCall('modelScaffold', [userToken, spec, data]);
+
+    if (this.config.scaffoldData) {
+      return this.config.scaffoldData;
+    }
+
+    // Default: return scaffolded entity with generated UID
+    return {
+      uid: Math.floor(Math.random() * 1000000),
+      name: data.name || 'Unnamed Entity',
+      ...data,
+    };
+  }
+
+  async modelPersist(userToken: string, facts: any[]): Promise<any> {
+    this.recordCall('modelPersist', [userToken, facts]);
+    return { success: true, persisted: facts.length };
+  }
+
+  async deleteEntities(userToken: string, uids: number[]): Promise<any> {
+    this.recordCall('deleteEntities', [userToken, uids]);
+    return { success: true, deleted: uids.length };
+  }
+
+  async relate(
+    userToken: string,
+    lhUid: number,
+    relTypeUid: number,
+    rhUid: number,
+    additionalFields?: Record<string, any>
+  ): Promise<{ success: boolean; fact?: Fact }> {
+    this.recordCall('relate', [userToken, lhUid, relTypeUid, rhUid, additionalFields]);
+
+    if (this.config.relateResult) {
+      return this.config.relateResult;
+    }
+
+    // Default: return success with mock fact
+    return {
+      success: true,
+      fact: {
+        lh_object_uid: lhUid,
+        rel_type_uid: relTypeUid,
+        rh_object_uid: rhUid,
+        ...additionalFields,
+      } as Fact,
+    };
+  }
+
+  async unrelate(
+    userToken: string,
+    lhUid: number,
+    relTypeUid: number,
+    rhUid: number
+  ): Promise<any> {
+    this.recordCall('unrelate', [userToken, lhUid, relTypeUid, rhUid]);
+    return { success: true };
+  }
+
+  async submitBatch(userToken: string, facts: Fact[]): Promise<FactBatchResult> {
+    this.recordCall('submitBatch', [userToken, facts]);
+
+    if (this.config.submitBatchResult) {
+      return this.config.submitBatchResult;
+    }
+
+    // Default: return success with fact submission results
+    // Map temp UIDs (1-99) to real UIDs for simulation
+    const uidMap: Record<number, number> = {};
+    facts.forEach((fact) => {
+      if (fact.lh_object_uid < 100) {
+        uidMap[fact.lh_object_uid] = Math.floor(Math.random() * 1000000);
+      }
+      if (typeof fact.rh_object_uid === 'number' && fact.rh_object_uid < 100) {
+        uidMap[fact.rh_object_uid] = Math.floor(Math.random() * 1000000);
+      }
+    });
+
+    // Count facts by relation type for summary
+    const byRelationType: Record<number, number> = {};
+    facts.forEach((fact) => {
+      byRelationType[fact.rel_type_uid] = (byRelationType[fact.rel_type_uid] || 0) + 1;
+    });
+
+    return {
+      success: true,
+      facts: facts.map(f => ({
+        ...f,
+        lh_object_uid: uidMap[f.lh_object_uid] || f.lh_object_uid,
+        rh_object_uid: typeof f.rh_object_uid === 'number'
+          ? (uidMap[f.rh_object_uid] || f.rh_object_uid)
+          : f.rh_object_uid,
+      })) as Fact[],
+      summary: {
+        totalFacts: facts.length,
+        byRelationType,
+      },
+    };
+  }
+}
+
+/**
+ * Create a mock Portal client with sensible defaults
+ */
+export function createMockPortalClient(config: MockPortalConfig = {}): MockPortalAPIClient {
+  return new MockPortalAPIClient(config);
+}
