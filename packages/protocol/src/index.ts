@@ -18,3 +18,6 @@ export * from './interfaces';
 
 // Quintessential types
 export * from './quintessential';
+
+// Relation type constants
+export * from './relations';
