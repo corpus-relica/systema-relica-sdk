@@ -5,7 +5,7 @@
  */
 
 import { PhysicalObjectsDomain } from '../physical-objects';
-import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import { QuintessentialTypes, IS_SPECIALIZATION_OF } from '@corpus-relica/sdk-protocol';
 import { createTestPortalClient } from '../../__tests__/utils/test-helpers';
 import {
   PHYSICAL_OBJECT_KINDS,
@@ -170,6 +170,151 @@ describe('PhysicalObjectsDomain', () => {
       // Assert - verify taxonomy validation
       expect(result._taxonomy).toContain(QuintessentialTypes.PHYSICAL_OBJECT);
       expect(result._taxonomy).toContain(730044); // Explicit UID check
+    });
+  });
+
+  describe('createKind()', () => {
+    it('should create a new Physical Object kind with name and description', async () => {
+      // Arrange
+      const newKindData = {
+        name: 'Centrifugal Pump',
+        description: 'A pump using centrifugal force',
+      };
+
+      const scaffoldedEntity = {
+        _uid: 100005,
+        name: { value: 'Centrifugal Pump' },
+        description: { value: 'A pump using centrifugal force' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, 100005],
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        scaffoldData: scaffoldedEntity,
+      });
+
+      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+
+      // Act
+      const result = await domain.createKind(newKindData);
+
+      // Assert
+      expect(result).toEqual(scaffoldedEntity);
+      expect(result._uid).toBe(100005);
+      expect(result.name).toEqual({ value: 'Centrifugal Pump' });
+
+      // Verify Portal API calls
+      const scaffoldCalls = mockPortalClient.getCallsTo('modelScaffold');
+      const relateCalls = mockPortalClient.getCallsTo('relate');
+
+      expect(scaffoldCalls).toHaveLength(1);
+      expect(scaffoldCalls[0].args[0]).toBe(TEST_USER_TOKEN);
+      expect(scaffoldCalls[0].args[2]).toMatchObject(newKindData);
+
+      expect(relateCalls).toHaveLength(1);
+      expect(relateCalls[0].args[0]).toBe(TEST_USER_TOKEN);
+      expect(relateCalls[0].args[1]).toBe(100005); // lh_object_uid (new kind)
+      expect(relateCalls[0].args[2]).toBe(IS_SPECIALIZATION_OF); // rel_type_uid (1146)
+      expect(relateCalls[0].args[3]).toBe(QuintessentialTypes.PHYSICAL_OBJECT); // rh_object_uid (730044)
+    });
+
+    it('should create a kind with only name (description optional)', async () => {
+      // Arrange
+      const newKindData = {
+        name: 'Generic Pump',
+      };
+
+      const scaffoldedEntity = {
+        _uid: 100006,
+        name: { value: 'Generic Pump' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, 100006],
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        scaffoldData: scaffoldedEntity,
+      });
+
+      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+
+      // Act
+      const result = await domain.createKind(newKindData);
+
+      // Assert
+      expect(result).toEqual(scaffoldedEntity);
+      expect(result.name).toEqual({ value: 'Generic Pump' });
+      expect(result.description).toBeUndefined();
+    });
+
+    it('should throw error when name is missing', async () => {
+      // Arrange
+      const mockPortalClient = createTestPortalClient();
+      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+
+      // Act & Assert
+      await expect(domain.createKind({ name: '' })).rejects.toThrow('Name is required');
+    });
+
+    it('should create IS_SPECIALIZATION_OF relation to PHYSICAL_OBJECT', async () => {
+      // Arrange
+      const newKindData = {
+        name: 'Test Kind',
+      };
+
+      const scaffoldedEntity = {
+        _uid: 100007,
+        name: { value: 'Test Kind' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, 100007],
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        scaffoldData: scaffoldedEntity,
+      });
+
+      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+
+      // Act
+      await domain.createKind(newKindData);
+
+      // Assert - verify IS_SPECIALIZATION_OF fact created
+      const relateCalls = mockPortalClient.getCallsTo('relate');
+      expect(relateCalls).toHaveLength(1);
+
+      const [userToken, lhUid, relTypeUid, rhUid] = relateCalls[0].args;
+      expect(userToken).toBe(TEST_USER_TOKEN);
+      expect(lhUid).toBe(100007); // New kind UID
+      expect(relTypeUid).toBe(1146); // IS_SPECIALIZATION_OF
+      expect(rhUid).toBe(730044); // PHYSICAL_OBJECT
+    });
+
+    it('should return entity with proper structure', async () => {
+      // Arrange
+      const newKindData = {
+        name: 'Structured Kind',
+        description: 'A well-structured kind',
+      };
+
+      const scaffoldedEntity = {
+        _uid: 100008,
+        name: { value: 'Structured Kind' },
+        description: { value: 'A well-structured kind' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, 100008],
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        scaffoldData: scaffoldedEntity,
+      });
+
+      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+
+      // Act
+      const result = await domain.createKind(newKindData);
+
+      // Assert - verify entity structure
+      expect(result).toHaveProperty('_uid');
+      expect(result).toHaveProperty('name');
+      expect(result).toHaveProperty('_taxonomy');
+      expect(result._taxonomy).toContain(QuintessentialTypes.PHYSICAL_OBJECT);
+      expect(typeof result._uid).toBe('number');
+      expect(result.name).toEqual({ value: 'Structured Kind' });
     });
   });
 });
