@@ -5,7 +5,12 @@
  * Physical objects are individual things with location in time and space.
  */
 
-import { EntityData, EntitySpec, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import {
+  EntityData,
+  EntitySpec,
+  QuintessentialTypes,
+  IS_SPECIALIZATION_OF,
+} from '@corpus-relica/sdk-protocol';
 import { PortalAPIClient } from '../core/backend-sdk';
 
 /**
@@ -81,7 +86,26 @@ export class PhysicalObjectsDomain {
    * console.log(newKind.uid); // 456
    */
   async createKind(data: { name: string; description?: string }): Promise<EntityData> {
-    // TODO: Implement in Task 10
-    throw new Error('Not implemented');
+    // Validate required fields
+    if (!data.name || data.name.trim() === '') {
+      throw new Error('Name is required');
+    }
+
+    // Scaffold the new kind entity
+    const scaffoldedEntity = await this.portalClient.modelScaffold(
+      this.userToken,
+      {}, // spec - empty for now, can be expanded later
+      data
+    );
+
+    // Create IS_SPECIALIZATION_OF relation to PHYSICAL_OBJECT
+    await this.portalClient.relate(
+      this.userToken,
+      scaffoldedEntity._uid,
+      IS_SPECIALIZATION_OF,
+      QuintessentialTypes.PHYSICAL_OBJECT
+    );
+
+    return scaffoldedEntity;
   }
 }
