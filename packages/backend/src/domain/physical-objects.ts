@@ -1,0 +1,75 @@
+/**
+ * Physical Objects Domain
+ *
+ * Provides domain-specific methods for Physical Object operations.
+ * Physical objects are individual things with location in time and space.
+ */
+
+import { EntityData, EntitySpec, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import { PortalAPIClient } from '../core/backend-sdk';
+
+/**
+ * Domain class for Physical Object operations
+ */
+export class PhysicalObjectsDomain {
+  constructor(
+    private portalClient: PortalAPIClient,
+    private userToken: string
+  ) {}
+
+  /**
+   * Get all Physical Object kinds (subtypes of PHYSICAL_OBJECT)
+   *
+   * Queries all entities that are specializations of PHYSICAL_OBJECT kind.
+   *
+   * @returns Array of Physical Object kind entities
+   *
+   * @example
+   * const kinds = await sdk.physicalObjects.getKinds();
+   * console.log(kinds); // [{ uid: 123, name: "Pump", ... }, ...]
+   */
+  async getKinds(): Promise<EntityData[]> {
+    // TODO: Implement in Task 6
+    throw new Error('Not implemented');
+  }
+
+  /**
+   * Get a single Physical Object kind by UID
+   *
+   * Fetches a specific kind and validates it's a Physical Object subtype.
+   *
+   * @param kindUid - UID of the kind to fetch
+   * @returns Physical Object kind entity
+   * @throws Error if kind not found or not a Physical Object subtype
+   *
+   * @example
+   * const pumpKind = await sdk.physicalObjects.getKind(123);
+   * console.log(pumpKind.name); // "Pump"
+   */
+  async getKind(kindUid: number): Promise<EntityData> {
+    // TODO: Implement in Task 8
+    throw new Error('Not implemented');
+  }
+
+  /**
+   * Create a new Physical Object kind (specialization)
+   *
+   * Creates a new kind as a subtype of PHYSICAL_OBJECT using IS_SPECIALIZATION_OF relation.
+   *
+   * @param data - Kind creation data
+   * @param data.name - Name of the new kind
+   * @param data.description - Optional description
+   * @returns Created Physical Object kind entity
+   *
+   * @example
+   * const newKind = await sdk.physicalObjects.createKind({
+   *   name: "Centrifugal Pump",
+   *   description: "A pump using centrifugal force"
+   * });
+   * console.log(newKind.uid); // 456
+   */
+  async createKind(data: { name: string; description?: string }): Promise<EntityData> {
+    // TODO: Implement in Task 10
+    throw new Error('Not implemented');
+  }
+}
