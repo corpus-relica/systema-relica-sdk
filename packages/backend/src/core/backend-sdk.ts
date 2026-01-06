@@ -22,6 +22,7 @@ import {
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../specs/aspect-spec';
+import { PhysicalObjectsDomain } from '../domain/physical-objects';
 
 export interface PortalAPIClient {
   modelPull(userToken: string, rootUid: number, spec?: any): Promise<any>;
@@ -66,6 +67,7 @@ export interface BackendSDKConfig {
 
 export class RelicaBackendSDK implements EntityProducer {
   private userToken: string | null = null;
+  private _physicalObjects?: PhysicalObjectsDomain;
 
   constructor(
     private portalClient: PortalAPIClient,
@@ -74,6 +76,17 @@ export class RelicaBackendSDK implements EntityProducer {
     private config: BackendSDKConfig = {}
   ) {
     this.userToken = config.userToken || null;
+  }
+
+  /**
+   * Physical Objects domain operations
+   * Lazily initialized with current user token
+   */
+  get physicalObjects(): PhysicalObjectsDomain {
+    if (!this._physicalObjects) {
+      this._physicalObjects = new PhysicalObjectsDomain(this.portalClient, this.ensureToken());
+    }
+    return this._physicalObjects;
   }
 
   setUserToken(token: string) {

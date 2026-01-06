@@ -7,6 +7,9 @@
 // Core
 export * from './core/backend-sdk';
 
+// Domain
+export * from './domain';
+
 // Adapters
 export * from './adapters/cache-adapter';
 export * from './adapters/pubsub-adapter';
