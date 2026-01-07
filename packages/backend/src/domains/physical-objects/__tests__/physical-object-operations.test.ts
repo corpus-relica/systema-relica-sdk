@@ -1,22 +1,22 @@
 /**
  * Physical Objects Domain Tests
  *
- * TDD tests for PhysicalObjectsDomain methods
+ * TDD tests for PhysicalObjectOperations methods
  */
 
-import { PhysicalObjectsDomain } from '../physical-objects';
+import { PhysicalObjectOperations } from '../physical-object-operations';
 import { QuintessentialTypes, IS_SPECIALIZATION_OF } from '@corpus-relica/sdk-protocol';
-import { createTestPortalClient, createTestCacheAdapter, createTestPubSubAdapter } from '../../__tests__/utils/test-helpers';
-import { RelicaBackendSDK } from '../../core/backend-sdk';
+import { createTestPortalClient, createTestCacheAdapter, createTestPubSubAdapter } from '../../../__tests__/utils/test-helpers';
+import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import {
   PHYSICAL_OBJECT_KINDS,
   PUMP_KIND,
   VALVE_KIND,
   TEMPERATURE_ASPECT_KIND,
   TEST_USER_TOKEN,
-} from '../../__tests__/fixtures/entities';
+} from '../../../__tests__/fixtures/entities';
 
-describe('PhysicalObjectsDomain', () => {
+describe('PhysicalObjectOperations', () => {
   describe('getKinds()', () => {
     it('should return all Physical Object kinds', async () => {
       // Arrange
@@ -41,7 +41,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.getKinds();
+      const result = await sdk.physicalObjectOps.getKinds();
 
       // Assert - returns raw facts
       expect(result).toHaveLength(4);
@@ -70,7 +70,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.getKinds();
+      const result = await sdk.physicalObjectOps.getKinds();
 
       // Assert
       expect(result).toEqual([]);
@@ -97,7 +97,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      await sdk.physicalObjects.getKinds();
+      await sdk.physicalObjectOps.getKinds();
 
       // Assert - verify the constant value is correct
       const calls = mockPortalClient.getCallsTo('subtypes');
@@ -124,7 +124,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.getKinds();
+      const result = await sdk.physicalObjectOps.getKinds();
 
       // Assert - verify raw fact structure
       expect(result[0]).toHaveProperty('lh_object_uid');
@@ -151,7 +151,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.getKind(PUMP_KIND._uid);
+      const result = await sdk.physicalObjectOps.getKind(PUMP_KIND._uid);
 
       // Assert
       expect(result).toEqual(PUMP_KIND);
@@ -181,7 +181,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act & Assert
-      await expect(sdk.physicalObjects.getKind(999999)).rejects.toThrow('Physical Object kind not found');
+      await expect(sdk.physicalObjectOps.getKind(999999)).rejects.toThrow('Physical Object kind not found');
     });
 
     it('should throw error when entity is not a Physical Object', async () => {
@@ -200,7 +200,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act & Assert
-      await expect(sdk.physicalObjects.getKind(TEMPERATURE_ASPECT_KIND._uid)).rejects.toThrow(
+      await expect(sdk.physicalObjectOps.getKind(TEMPERATURE_ASPECT_KIND._uid)).rejects.toThrow(
         'Entity is not a Physical Object kind'
       );
     });
@@ -221,7 +221,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.getKind(VALVE_KIND._uid);
+      const result = await sdk.physicalObjectOps.getKind(VALVE_KIND._uid);
 
       // Assert - verify taxonomy validation
       expect(result._taxonomy).toContain(QuintessentialTypes.PHYSICAL_OBJECT);
@@ -270,7 +270,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.createKind(newKindData);
+      const result = await sdk.physicalObjectOps.createKind(newKindData);
 
       // Assert
       expect(result).toEqual(createdKind);
@@ -324,7 +324,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.createKind(newKindData);
+      const result = await sdk.physicalObjectOps.createKind(newKindData);
 
       // Assert
       expect(result).toEqual(createdKind);
@@ -343,7 +343,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act & Assert
-      await expect(sdk.physicalObjects.createKind({ name: '' })).rejects.toThrow('Name is required');
+      await expect(sdk.physicalObjectOps.createKind({ name: '' })).rejects.toThrow('Name is required');
     });
 
     it('should create IS_SPECIALIZATION_OF relation to PHYSICAL_OBJECT', async () => {
@@ -383,7 +383,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      await sdk.physicalObjects.createKind(newKindData);
+      await sdk.physicalObjectOps.createKind(newKindData);
 
       // Assert - verify IS_SPECIALIZATION_OF fact created via submitBatch
       const batchCalls = mockPortalClient.getCallsTo('submitBatch');
@@ -434,7 +434,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.createKind(newKindData);
+      const result = await sdk.physicalObjectOps.createKind(newKindData);
 
       // Assert - verify entity structure
       expect(result).toHaveProperty('_uid');
@@ -480,7 +480,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.get(200001);
+      const result = await sdk.physicalObjectOps.get(200001);
 
       // Assert
       expect(result).toEqual(pumpInstance);
@@ -513,7 +513,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act & Assert
-      await expect(sdk.physicalObjects.get(999999)).rejects.toThrow('Physical Object instance not found');
+      await expect(sdk.physicalObjectOps.get(999999)).rejects.toThrow('Physical Object instance not found');
     });
 
     it('should throw error when entity is not a Physical Object instance', async () => {
@@ -532,7 +532,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act & Assert
-      await expect(sdk.physicalObjects.get(TEMPERATURE_ASPECT_KIND._uid)).rejects.toThrow(
+      await expect(sdk.physicalObjectOps.get(TEMPERATURE_ASPECT_KIND._uid)).rejects.toThrow(
         'Entity is not a Physical Object instance'
       );
     });
@@ -559,7 +559,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.get(200002);
+      const result = await sdk.physicalObjectOps.get(200002);
 
       // Assert - verify taxonomy validation
       expect(result._taxonomy).toContain(QuintessentialTypes.PHYSICAL_OBJECT);
@@ -605,7 +605,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.getByKind(PUMP_KIND._uid);
+      const result = await sdk.physicalObjectOps.getByKind(PUMP_KIND._uid);
 
       // Assert
       expect(result).toHaveLength(2);
@@ -636,7 +636,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.getByKind(VALVE_KIND._uid);
+      const result = await sdk.physicalObjectOps.getByKind(VALVE_KIND._uid);
 
       // Assert
       expect(result).toEqual([]);
@@ -672,7 +672,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.getByKind(PUMP_KIND._uid, { limit: 2 });
+      const result = await sdk.physicalObjectOps.getByKind(PUMP_KIND._uid, { limit: 2 });
 
       // Assert - should only return first 2
       expect(result).toHaveLength(2);
@@ -709,7 +709,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.getByKind(PUMP_KIND._uid, { offset: 1, limit: 2 });
+      const result = await sdk.physicalObjectOps.getByKind(PUMP_KIND._uid, { offset: 1, limit: 2 });
 
       // Assert - should return items 2 and 3
       expect(result).toHaveLength(2);
@@ -755,7 +755,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.create(newInstanceData);
+      const result = await sdk.physicalObjectOps.create(newInstanceData);
 
       // Assert
       expect(result).toEqual(createdInstance);
@@ -806,7 +806,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.create(newInstanceData);
+      const result = await sdk.physicalObjectOps.create(newInstanceData);
 
       // Assert
       expect(result).toEqual(createdInstance);
@@ -831,7 +831,7 @@ describe('PhysicalObjectsDomain', () => {
 
       // Act & Assert
       await expect(
-        sdk.physicalObjects.create({ kindUid: PUMP_KIND._uid, name: '' })
+        sdk.physicalObjectOps.create({ kindUid: PUMP_KIND._uid, name: '' })
       ).rejects.toThrow('Name is required');
     });
 
@@ -847,7 +847,7 @@ describe('PhysicalObjectsDomain', () => {
 
       // Act & Assert
       await expect(
-        sdk.physicalObjects.create({ kindUid: PUMP_KIND._uid, name: '   ' })
+        sdk.physicalObjectOps.create({ kindUid: PUMP_KIND._uid, name: '   ' })
       ).rejects.toThrow('Name is required');
     });
 
@@ -884,7 +884,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      await sdk.physicalObjects.create(newInstanceData);
+      await sdk.physicalObjectOps.create(newInstanceData);
 
       // Assert - verify IS_CLASSIFIED_AS fact created via submitBatch
       const batchCalls = mockPortalClient.getCallsTo('submitBatch');
@@ -931,7 +931,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.create(newInstanceData);
+      const result = await sdk.physicalObjectOps.create(newInstanceData);
 
       // Assert - verify entity structure
       expect(result).toHaveProperty('_uid');
@@ -944,7 +944,7 @@ describe('PhysicalObjectsDomain', () => {
   });
 
   describe('SDK Integration', () => {
-    it('should be accessible via sdk.physicalObjects', () => {
+    it('should be accessible via sdk.physicalObjectOps', () => {
       // Arrange
       const mockPortalClient = createTestPortalClient();
       const mockCache = createTestCacheAdapter();
@@ -955,8 +955,8 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act & Assert - verify physicalObjects property exists
-      expect(sdk.physicalObjects).toBeDefined();
-      expect(sdk.physicalObjects).toBeInstanceOf(PhysicalObjectsDomain);
+      expect(sdk.physicalObjectOps).toBeDefined();
+      expect(sdk.physicalObjectOps).toBeInstanceOf(PhysicalObjectOperations);
     });
 
     it('should have all expected methods', () => {
@@ -970,12 +970,12 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act & Assert - verify all methods exist
-      expect(typeof sdk.physicalObjects.getKinds).toBe('function');
-      expect(typeof sdk.physicalObjects.getKind).toBe('function');
-      expect(typeof sdk.physicalObjects.createKind).toBe('function');
-      expect(typeof sdk.physicalObjects.get).toBe('function');
-      expect(typeof sdk.physicalObjects.getByKind).toBe('function');
-      expect(typeof sdk.physicalObjects.create).toBe('function');
+      expect(typeof sdk.physicalObjectOps.getKinds).toBe('function');
+      expect(typeof sdk.physicalObjectOps.getKind).toBe('function');
+      expect(typeof sdk.physicalObjectOps.createKind).toBe('function');
+      expect(typeof sdk.physicalObjectOps.get).toBe('function');
+      expect(typeof sdk.physicalObjectOps.getByKind).toBe('function');
+      expect(typeof sdk.physicalObjectOps.create).toBe('function');
     });
 
     it('should be able to call getKinds() through SDK', async () => {
@@ -998,7 +998,7 @@ describe('PhysicalObjectsDomain', () => {
       });
 
       // Act
-      const result = await sdk.physicalObjects.getKinds();
+      const result = await sdk.physicalObjectOps.getKinds();
 
       // Assert - returns raw facts
       expect(result).toHaveLength(2);
@@ -1017,7 +1017,7 @@ describe('PhysicalObjectsDomain', () => {
       const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub);
 
       // Act & Assert - accessing physicalObjects should throw
-      expect(() => sdk.physicalObjects).toThrow('User token not set');
+      expect(() => sdk.physicalObjectOps).toThrow('User token not set');
     });
   });
 });

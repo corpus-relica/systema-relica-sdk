@@ -96,6 +96,24 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
+   * Get a single Physical Object instance by UID (alias for getPhysicalObject)
+   *
+   * Fetches a physical object instance with position and dimensional aspects.
+   * This method is provided for backward compatibility with the old API.
+   *
+   * @param uid - UID of the physical object instance to fetch
+   * @returns Physical Object instance with full data (position, dimensions)
+   * @throws Error if instance not found or not a Physical Object
+   *
+   * @example
+   * const pump = await sdk.physicalObjectOps.get(12345);
+   * console.log(pump.name); // { value: "Pump #1" }
+   */
+  async get(uid: number): Promise<EntityData> {
+    return this.getPhysicalObject(uid);
+  }
+
+  /**
    * Get all Physical Object kinds (subtypes of PHYSICAL_OBJECT)
    *
    * Queries all entities that are specializations of PHYSICAL_OBJECT kind.

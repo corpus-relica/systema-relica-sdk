@@ -24,7 +24,6 @@ import {
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../specs/aspect-spec';
-import { PhysicalObjectsDomain } from '../domain/physical-objects';
 import {
   PhysicalObjectOperations,
   OccurrenceOperations,
@@ -83,9 +82,8 @@ export interface BackendSDKConfig {
 
 export class RelicaBackendSDK implements EntityProducer {
   private userToken: string | null = null;
-  private _physicalObjects?: PhysicalObjectsDomain;
 
-  // New domain namespaces (lazy-initialized)
+  // Domain namespaces (lazy-initialized)
   private _physicalObjectOps?: PhysicalObjectOperations;
   private _occurrences?: OccurrenceOperations;
   private _aspects?: AspectOperations;
@@ -103,18 +101,7 @@ export class RelicaBackendSDK implements EntityProducer {
   }
 
   /**
-   * Physical Objects domain operations (legacy)
-   * Lazily initialized with SDK instance and current user token
-   */
-  get physicalObjects(): PhysicalObjectsDomain {
-    if (!this._physicalObjects) {
-      this._physicalObjects = new PhysicalObjectsDomain(this, this.ensureToken());
-    }
-    return this._physicalObjects;
-  }
-
-  /**
-   * Physical Objects domain operations (new namespace)
+   * Physical Objects domain operations
    * Lazily initialized with SDK instance and current user token
    */
   get physicalObjectOps(): PhysicalObjectOperations {
