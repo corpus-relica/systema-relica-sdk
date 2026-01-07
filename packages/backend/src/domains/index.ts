@@ -8,8 +8,8 @@ export { DomainOperations } from './base/domain-operations';
 
 // Domain operation classes
 export { PhysicalObjectOperations, PHYSICAL_OBJECT_DEFAULT_SPEC } from './physical-objects';
+export { OccurrenceOperations, OCCURRENCE_DEFAULT_SPEC } from './occurrences';
 // export { AspectOperations } from './aspects';
 // export { StateOperations } from './states';
-// export { OccurrenceOperations } from './occurrences';
 // export { FactOperations } from './facts';
 // export { ScaleOperations } from './scales';
