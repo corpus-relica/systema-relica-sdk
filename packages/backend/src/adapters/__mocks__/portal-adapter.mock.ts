@@ -88,11 +88,22 @@ export class MockPortalAPIClient implements PortalAPIClient {
     this.recordCall('modelPull', [userToken, rootUid, spec]);
 
     if (this.config.pullData && this.config.pullData[rootUid] !== undefined) {
-      return this.config.pullData[rootUid];
+      const entityData = this.config.pullData[rootUid];
+
+      // Wrap entity data in Portal API response structure
+      return {
+        data: {
+          result: entityData
+        }
+      };
     }
 
-    // Default: return null (not found)
-    return null;
+    // Default: return null result (not found)
+    return {
+      data: {
+        result: null
+      }
+    };
   }
 
   async classified(userToken: string, kindUid: number): Promise<any> {

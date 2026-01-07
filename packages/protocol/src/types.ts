@@ -126,8 +126,11 @@ export interface Fact {
   /** Unique fact identifier */
   fact_uid?: number;
 
-  /** Text value for definition facts */
+  /** Text value for full definition facts */
   full_definition?: string;
+
+  /** Text value for partial definition facts (descriptions) */
+  partial_definition?: string;
 }
 
 /**

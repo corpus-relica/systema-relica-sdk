@@ -9,16 +9,15 @@ import {
   EntityData,
   EntitySpec,
   QuintessentialTypes,
-  IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
-import { PortalAPIClient } from '../core/backend-sdk';
+import type { RelicaBackendSDK } from '../core/backend-sdk';
 
 /**
  * Domain class for Physical Object operations
  */
 export class PhysicalObjectsDomain {
   constructor(
-    private portalClient: PortalAPIClient,
+    private sdk: RelicaBackendSDK,
     private userToken: string
   ) {}
 
@@ -34,7 +33,7 @@ export class PhysicalObjectsDomain {
    * console.log(kinds); // [{ uid: 123, name: "Pump", ... }, ...]
    */
   async getKinds(): Promise<EntityData[]> {
-    const result = await this.portalClient.classified(
+    const result = await this.sdk['portalClient'].classified(
       this.userToken,
       QuintessentialTypes.PHYSICAL_OBJECT
     );
@@ -55,7 +54,8 @@ export class PhysicalObjectsDomain {
    * console.log(pumpKind.name); // "Pump"
    */
   async getKind(kindUid: number): Promise<EntityData> {
-    const result = await this.portalClient.modelPull(this.userToken, kindUid);
+    const response = await this.sdk['portalClient'].modelPull(this.userToken, kindUid);
+    const result = response.data?.result;
 
     if (!result) {
       throw new Error('Physical Object kind not found');
@@ -71,19 +71,20 @@ export class PhysicalObjectsDomain {
   /**
    * Create a new Physical Object kind (specialization)
    *
-   * Creates a new kind as a subtype of PHYSICAL_OBJECT using IS_SPECIALIZATION_OF relation.
+   * Creates a new kind as a subtype of PHYSICAL_OBJECT using the specializeKind primitive.
+   * Uses a single atomic fact submission instead of scaffold + relate.
    *
    * @param data - Kind creation data
    * @param data.name - Name of the new kind
-   * @param data.description - Optional description
-   * @returns Created Physical Object kind entity
+   * @param data.description - Optional description (stored as partial_definition)
+   * @returns Created Physical Object kind entity with full data
    *
    * @example
    * const newKind = await sdk.physicalObjects.createKind({
    *   name: "Centrifugal Pump",
    *   description: "A pump using centrifugal force"
    * });
-   * console.log(newKind.uid); // 456
+   * console.log(newKind._uid); // 456
    */
   async createKind(data: { name: string; description?: string }): Promise<EntityData> {
     // Validate required fields
@@ -91,21 +92,23 @@ export class PhysicalObjectsDomain {
       throw new Error('Name is required');
     }
 
-    // Scaffold the new kind entity
-    const scaffoldedEntity = await this.portalClient.modelScaffold(
-      this.userToken,
-      {}, // spec - empty for now, can be expanded later
-      data
+    // Use specializeKind primitive to create the kind atomically
+    const newKindUid = await this.sdk.specializeKind(
+      QuintessentialTypes.PHYSICAL_OBJECT,
+      data.name,
+      data.description
     );
 
-    // Create IS_SPECIALIZATION_OF relation to PHYSICAL_OBJECT
-    await this.portalClient.relate(
+    // Pull back full entity data
+    const result = await this.sdk['portalClient'].modelPull(
       this.userToken,
-      scaffoldedEntity._uid,
-      IS_SPECIALIZATION_OF,
-      QuintessentialTypes.PHYSICAL_OBJECT
+      newKindUid
     );
 
-    return scaffoldedEntity;
+    if (!result || !result.data?.result) {
+      throw new Error('Failed to retrieve created kind');
+    }
+
+    return result.data.result;
   }
 }

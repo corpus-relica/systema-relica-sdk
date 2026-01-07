@@ -16,6 +16,7 @@ export function createTestPortalClient(config?: {
   classifiedData?: Record<number, EntityData[]>;
   pullData?: Record<number, EntityData | null>;
   scaffoldData?: EntityData;
+  submitBatchResult?: any;
 }): MockPortalAPIClient {
   return createMockPortalClient(config);
 }

@@ -25,11 +25,15 @@ describe('PhysicalObjectsDomain', () => {
           [QuintessentialTypes.PHYSICAL_OBJECT]: PHYSICAL_OBJECT_KINDS,
         },
       });
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act
-      const result = await domain.getKinds();
+      const result = await sdk.physicalObjects.getKinds();
 
       // Assert
       expect(result).toHaveLength(4);
@@ -49,11 +53,15 @@ describe('PhysicalObjectsDomain', () => {
           [QuintessentialTypes.PHYSICAL_OBJECT]: [],
         },
       });
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act
-      const result = await domain.getKinds();
+      const result = await sdk.physicalObjects.getKinds();
 
       // Assert
       expect(result).toEqual([]);
@@ -67,11 +75,15 @@ describe('PhysicalObjectsDomain', () => {
           [QuintessentialTypes.PHYSICAL_OBJECT]: [PUMP_KIND, VALVE_KIND],
         },
       });
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act
-      await domain.getKinds();
+      await sdk.physicalObjects.getKinds();
 
       // Assert - verify the constant value is correct
       const calls = mockPortalClient.getCallsTo('classified');
@@ -86,10 +98,15 @@ describe('PhysicalObjectsDomain', () => {
         },
       });
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act
-      const result = await domain.getKinds();
+      const result = await sdk.physicalObjects.getKinds();
 
       // Assert - verify entity structure
       expect(result[0]).toHaveProperty('_uid');
@@ -108,10 +125,15 @@ describe('PhysicalObjectsDomain', () => {
         },
       });
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act
-      const result = await domain.getKind(PUMP_KIND._uid);
+      const result = await sdk.physicalObjects.getKind(PUMP_KIND._uid);
 
       // Assert
       expect(result).toEqual(PUMP_KIND);
@@ -133,10 +155,15 @@ describe('PhysicalObjectsDomain', () => {
         },
       });
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act & Assert
-      await expect(domain.getKind(999999)).rejects.toThrow('Physical Object kind not found');
+      await expect(sdk.physicalObjects.getKind(999999)).rejects.toThrow('Physical Object kind not found');
     });
 
     it('should throw error when entity is not a Physical Object', async () => {
@@ -147,10 +174,15 @@ describe('PhysicalObjectsDomain', () => {
         },
       });
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act & Assert
-      await expect(domain.getKind(TEMPERATURE_ASPECT_KIND._uid)).rejects.toThrow(
+      await expect(sdk.physicalObjects.getKind(TEMPERATURE_ASPECT_KIND._uid)).rejects.toThrow(
         'Entity is not a Physical Object kind'
       );
     });
@@ -163,10 +195,15 @@ describe('PhysicalObjectsDomain', () => {
         },
       });
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act
-      const result = await domain.getKind(VALVE_KIND._uid);
+      const result = await sdk.physicalObjects.getKind(VALVE_KIND._uid);
 
       // Assert - verify taxonomy validation
       expect(result._taxonomy).toContain(QuintessentialTypes.PHYSICAL_OBJECT);
@@ -182,40 +219,54 @@ describe('PhysicalObjectsDomain', () => {
         description: 'A pump using centrifugal force',
       };
 
-      const scaffoldedEntity = {
+      const createdKind = {
         _uid: 100005,
         name: { value: 'Centrifugal Pump' },
         description: { value: 'A pump using centrifugal force' },
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, 100005],
       };
 
+      // Parent kind for specialization
+      const physicalObjectKind: any = {
+        _uid: QuintessentialTypes.PHYSICAL_OBJECT,
+        name: { value: 'physical object' },
+      };
+
       const mockPortalClient = createTestPortalClient({
-        scaffoldData: scaffoldedEntity,
+        pullData: {
+          [QuintessentialTypes.PHYSICAL_OBJECT]: physicalObjectKind,
+          [100005]: createdKind,
+        },
+        submitBatchResult: {
+          success: true,
+          facts: [{ lh_object_uid: 100005 }],
+          summary: { totalFacts: 1, byRelationType: { 1146: 1 } },
+        },
       });
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act
-      const result = await domain.createKind(newKindData);
+      const result = await sdk.physicalObjects.createKind(newKindData);
 
       // Assert
-      expect(result).toEqual(scaffoldedEntity);
+      expect(result).toEqual(createdKind);
       expect(result._uid).toBe(100005);
       expect(result.name).toEqual({ value: 'Centrifugal Pump' });
 
-      // Verify Portal API calls
-      const scaffoldCalls = mockPortalClient.getCallsTo('modelScaffold');
-      const relateCalls = mockPortalClient.getCallsTo('relate');
-
-      expect(scaffoldCalls).toHaveLength(1);
-      expect(scaffoldCalls[0].args[0]).toBe(TEST_USER_TOKEN);
-      expect(scaffoldCalls[0].args[2]).toMatchObject(newKindData);
-
-      expect(relateCalls).toHaveLength(1);
-      expect(relateCalls[0].args[0]).toBe(TEST_USER_TOKEN);
-      expect(relateCalls[0].args[1]).toBe(100005); // lh_object_uid (new kind)
-      expect(relateCalls[0].args[2]).toBe(IS_SPECIALIZATION_OF); // rel_type_uid (1146)
-      expect(relateCalls[0].args[3]).toBe(QuintessentialTypes.PHYSICAL_OBJECT); // rh_object_uid (730044)
+      // Verify submitBatch was called with specialization fact
+      const batchCalls = mockPortalClient.getCallsTo('submitBatch');
+      expect(batchCalls).toHaveLength(1);
+      const submittedFact = batchCalls[0].args[1][0];
+      expect(submittedFact.lh_object_name).toBe('Centrifugal Pump');
+      expect(submittedFact.rel_type_uid).toBe(1146); // IS_SPECIALIZATION_OF
+      expect(submittedFact.rh_object_uid).toBe(QuintessentialTypes.PHYSICAL_OBJECT);
+      expect(submittedFact.partial_definition).toBe('A pump using centrifugal force');
     });
 
     it('should create a kind with only name (description optional)', async () => {
@@ -224,23 +275,41 @@ describe('PhysicalObjectsDomain', () => {
         name: 'Generic Pump',
       };
 
-      const scaffoldedEntity = {
+      const createdKind = {
         _uid: 100006,
         name: { value: 'Generic Pump' },
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, 100006],
       };
 
+      const physicalObjectKind: any = {
+        _uid: QuintessentialTypes.PHYSICAL_OBJECT,
+        name: { value: 'physical object' },
+      };
+
       const mockPortalClient = createTestPortalClient({
-        scaffoldData: scaffoldedEntity,
+        pullData: {
+          [QuintessentialTypes.PHYSICAL_OBJECT]: physicalObjectKind,
+          [100006]: createdKind,
+        },
+        submitBatchResult: {
+          success: true,
+          facts: [{ lh_object_uid: 100006 }],
+          summary: { totalFacts: 1, byRelationType: { 1146: 1 } },
+        },
       });
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act
-      const result = await domain.createKind(newKindData);
+      const result = await sdk.physicalObjects.createKind(newKindData);
 
       // Assert
-      expect(result).toEqual(scaffoldedEntity);
+      expect(result).toEqual(createdKind);
       expect(result.name).toEqual({ value: 'Generic Pump' });
       expect(result.description).toBeUndefined();
     });
@@ -248,10 +317,15 @@ describe('PhysicalObjectsDomain', () => {
     it('should throw error when name is missing', async () => {
       // Arrange
       const mockPortalClient = createTestPortalClient();
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act & Assert
-      await expect(domain.createKind({ name: '' })).rejects.toThrow('Name is required');
+      await expect(sdk.physicalObjects.createKind({ name: '' })).rejects.toThrow('Name is required');
     });
 
     it('should create IS_SPECIALIZATION_OF relation to PHYSICAL_OBJECT', async () => {
@@ -260,30 +334,47 @@ describe('PhysicalObjectsDomain', () => {
         name: 'Test Kind',
       };
 
-      const scaffoldedEntity = {
+      const createdKind = {
         _uid: 100007,
         name: { value: 'Test Kind' },
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, 100007],
       };
 
+      const physicalObjectKind: any = {
+        _uid: QuintessentialTypes.PHYSICAL_OBJECT,
+        name: { value: 'physical object' },
+      };
+
       const mockPortalClient = createTestPortalClient({
-        scaffoldData: scaffoldedEntity,
+        pullData: {
+          [QuintessentialTypes.PHYSICAL_OBJECT]: physicalObjectKind,
+          [100007]: createdKind,
+        },
+        submitBatchResult: {
+          success: true,
+          facts: [{ lh_object_uid: 100007 }],
+          summary: { totalFacts: 1, byRelationType: { 1146: 1 } },
+        },
       });
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act
-      await domain.createKind(newKindData);
+      await sdk.physicalObjects.createKind(newKindData);
 
-      // Assert - verify IS_SPECIALIZATION_OF fact created
-      const relateCalls = mockPortalClient.getCallsTo('relate');
-      expect(relateCalls).toHaveLength(1);
+      // Assert - verify IS_SPECIALIZATION_OF fact created via submitBatch
+      const batchCalls = mockPortalClient.getCallsTo('submitBatch');
+      expect(batchCalls).toHaveLength(1);
 
-      const [userToken, lhUid, relTypeUid, rhUid] = relateCalls[0].args;
-      expect(userToken).toBe(TEST_USER_TOKEN);
-      expect(lhUid).toBe(100007); // New kind UID
-      expect(relTypeUid).toBe(1146); // IS_SPECIALIZATION_OF
-      expect(rhUid).toBe(730044); // PHYSICAL_OBJECT
+      const submittedFact = batchCalls[0].args[1][0];
+      expect(submittedFact.lh_object_name).toBe('Test Kind');
+      expect(submittedFact.rel_type_uid).toBe(1146); // IS_SPECIALIZATION_OF
+      expect(submittedFact.rh_object_uid).toBe(730044); // PHYSICAL_OBJECT
     });
 
     it('should return entity with proper structure', async () => {
@@ -293,21 +384,39 @@ describe('PhysicalObjectsDomain', () => {
         description: 'A well-structured kind',
       };
 
-      const scaffoldedEntity = {
+      const createdKind = {
         _uid: 100008,
         name: { value: 'Structured Kind' },
         description: { value: 'A well-structured kind' },
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, 100008],
       };
 
+      const physicalObjectKind: any = {
+        _uid: QuintessentialTypes.PHYSICAL_OBJECT,
+        name: { value: 'physical object' },
+      };
+
       const mockPortalClient = createTestPortalClient({
-        scaffoldData: scaffoldedEntity,
+        pullData: {
+          [QuintessentialTypes.PHYSICAL_OBJECT]: physicalObjectKind,
+          [100008]: createdKind,
+        },
+        submitBatchResult: {
+          success: true,
+          facts: [{ lh_object_uid: 100008 }],
+          summary: { totalFacts: 1, byRelationType: { 1146: 1 } },
+        },
       });
 
-      const domain = new PhysicalObjectsDomain(mockPortalClient, TEST_USER_TOKEN);
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
 
       // Act
-      const result = await domain.createKind(newKindData);
+      const result = await sdk.physicalObjects.createKind(newKindData);
 
       // Assert - verify entity structure
       expect(result).toHaveProperty('_uid');
