@@ -43,10 +43,10 @@ describe('PhysicalObjectsDomain', () => {
       // Act
       const result = await sdk.physicalObjects.getKinds();
 
-      // Assert
+      // Assert - returns raw facts
       expect(result).toHaveLength(4);
-      expect(result[0]._uid).toBe(100001);
-      expect(result[0].name).toEqual({ value: 'Pump' });
+      expect(result[0].lh_object_uid).toBe(100001);
+      expect(result[0].lh_object_name).toBe('Pump');
 
       // Verify Portal API was called correctly
       const calls = mockPortalClient.getCallsTo('subtypes');
@@ -126,11 +126,11 @@ describe('PhysicalObjectsDomain', () => {
       // Act
       const result = await sdk.physicalObjects.getKinds();
 
-      // Assert - verify entity structure
-      expect(result[0]).toHaveProperty('_uid');
-      expect(result[0]).toHaveProperty('name');
-      expect(result[0]).toHaveProperty('_taxonomy');
-      expect(result[0]._taxonomy).toContain(QuintessentialTypes.PHYSICAL_OBJECT);
+      // Assert - verify raw fact structure
+      expect(result[0]).toHaveProperty('lh_object_uid');
+      expect(result[0]).toHaveProperty('lh_object_name');
+      expect(result[0].lh_object_uid).toBe(100001);
+      expect(result[0].lh_object_name).toBe('Pump');
     });
   });
 
@@ -500,12 +500,12 @@ describe('PhysicalObjectsDomain', () => {
       // Act
       const result = await sdk.physicalObjects.getKinds();
 
-      // Assert
+      // Assert - returns raw facts
       expect(result).toHaveLength(2);
-      expect(result[0]._uid).toBe(100001);
-      expect(result[0].name).toEqual({ value: 'Pump' });
-      expect(result[1]._uid).toBe(100003);
-      expect(result[1].name).toEqual({ value: 'Valve' });
+      expect(result[0].lh_object_uid).toBe(100001);
+      expect(result[0].lh_object_name).toBe('Pump');
+      expect(result[1].lh_object_uid).toBe(100003);
+      expect(result[1].lh_object_name).toBe('Valve');
     });
 
     it('should throw error if userToken not set before accessing physicalObjects', () => {

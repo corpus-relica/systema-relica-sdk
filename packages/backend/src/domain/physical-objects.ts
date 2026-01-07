@@ -32,21 +32,15 @@ export class PhysicalObjectsDomain {
    * const kinds = await sdk.physicalObjects.getKinds();
    * console.log(kinds); // [{ uid: 123, name: "Pump", ... }, ...]
    */
-  async getKinds(): Promise<EntityData[]> {
+  async getKinds(): Promise<any[]> {
     const response = await this.sdk.portal.subtypes(
       this.userToken,
       QuintessentialTypes.PHYSICAL_OBJECT
     );
 
     // Portal returns { data: { success: boolean, subtypes: [...] } }
-    const subtypes = response.data?.subtypes || [];
-
-    // Convert subtypes facts to EntityData format
-    return subtypes.map((fact: any) => ({
-      _uid: fact.lh_object_uid,
-      name: { value: fact.lh_object_name },
-      _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, fact.lh_object_uid],
-    }));
+    // Return raw facts from Portal without conversion
+    return response.data?.subtypes || [];
   }
 
   /**
