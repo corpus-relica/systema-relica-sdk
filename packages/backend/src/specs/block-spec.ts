@@ -1,12 +1,20 @@
+import {
+  IS_CLASSIFIED_AS,
+  IS_IN_STATE,
+  IS_CHANGED_INTO,
+  HAS_AS_ASPECT,
+  HAS_ON_SCALE_AS_VALUE,
+} from '@corpus-relica/sdk-protocol';
+
 export const BLOCK_SPEC = {
-  _type: [1225, 1000000142],
+  _type: [IS_CLASSIFIED_AS, 1000000142],
   name: { _field: "lh_object_name" },
 
   // Changed from singular 'state' to plural 'states' array
   states: {
-    _via: 5448, // "is in state" relation
+    _via: IS_IN_STATE, // "is in state" relation
     _array: true, // Fetch ALL state relations (no filtering)
-    _type: [1225, 790123], // state kind
+    _type: [IS_CLASSIFIED_AS, 790123], // state kind
 
     // Metadata from classification relation (state instance → state kind)
     // Uses standard _field directive (no special syntax needed)
@@ -17,47 +25,47 @@ export const BLOCK_SPEC = {
 
     // State succession tracking
     successor: {
-      _via: 1199, // "is changed into" relation
-      _type: [1225, 790123], // points to another state
+      _via: IS_CHANGED_INTO, // "is changed into" relation
+      _type: [IS_CLASSIFIED_AS, 790123], // points to another state
       // Minimal successor data (just UID, can expand later)
     },
 
     // State aspects
     displacement: {
-      _via: 1727, // "has as aspect"
-      _type: [1225, 553729], // displacement in 3D
+      _via: HAS_AS_ASPECT, // "has as aspect"
+      _type: [IS_CLASSIFIED_AS, 553729], // displacement in 3D
       value: {
-        _via: 5025, // "has on scale a value equal to"
+        _via: HAS_ON_SCALE_AS_VALUE, // "has on scale a value equal to"
         _field: "rh_object_name",
-        _type: [1225, 928370], // ordered triple of numbers
+        _type: [IS_CLASSIFIED_AS, 928370], // ordered triple of numbers
       },
     },
   },
 
   // Intrinsic dimensions (unchanged)
   width: {
-    _via: 1727,
-    _type: [1225, 550464],
+    _via: HAS_AS_ASPECT,
+    _type: [IS_CLASSIFIED_AS, 550464],
     value: {
-      _via: 5025,
+      _via: HAS_ON_SCALE_AS_VALUE,
       _field: "rh_object_name",
       _type: [1726, 920245],
     }
   },
   depth: {
-    _via: 1727,
-    _type: [1225, 550095],
+    _via: HAS_AS_ASPECT,
+    _type: [IS_CLASSIFIED_AS, 550095],
     value: {
-      _via: 5025,
+      _via: HAS_ON_SCALE_AS_VALUE,
       _field: "rh_object_name",
       _type: [1726, 920245],
     }
   },
   height: {
-    _via: 1727,
-    _type: [1225, 550126],
+    _via: HAS_AS_ASPECT,
+    _type: [IS_CLASSIFIED_AS, 550126],
     value: {
-      _via: 5025,
+      _via: HAS_ON_SCALE_AS_VALUE,
       _field: "rh_object_name",
       _type: [1726, 920245],
     }
