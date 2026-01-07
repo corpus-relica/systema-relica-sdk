@@ -33,11 +33,20 @@ export class PhysicalObjectsDomain {
    * console.log(kinds); // [{ uid: 123, name: "Pump", ... }, ...]
    */
   async getKinds(): Promise<EntityData[]> {
-    const result = await this.sdk['portalClient'].classified(
+    const response = await this.sdk.portal.subtypes(
       this.userToken,
       QuintessentialTypes.PHYSICAL_OBJECT
     );
-    return result || [];
+
+    // Portal returns { data: { success: boolean, subtypes: [...] } }
+    const subtypes = response.data?.subtypes || [];
+
+    // Convert subtypes facts to EntityData format
+    return subtypes.map((fact: any) => ({
+      _uid: fact.lh_object_uid,
+      name: { value: fact.lh_object_name },
+      _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, fact.lh_object_uid],
+    }));
   }
 
   /**
@@ -54,7 +63,7 @@ export class PhysicalObjectsDomain {
    * console.log(pumpKind.name); // "Pump"
    */
   async getKind(kindUid: number): Promise<EntityData> {
-    const response = await this.sdk['portalClient'].modelPull(this.userToken, kindUid);
+    const response = await this.sdk.portal.modelPull(this.userToken, kindUid);
     const result = response.data?.result;
 
     if (!result) {
@@ -100,7 +109,7 @@ export class PhysicalObjectsDomain {
     );
 
     // Pull back full entity data
-    const result = await this.sdk['portalClient'].modelPull(
+    const result = await this.sdk.portal.modelPull(
       this.userToken,
       newKindUid
     );

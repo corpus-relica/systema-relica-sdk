@@ -24,6 +24,9 @@ export interface MockPortalConfig {
   /** Mock result for relate() */
   relateResult?: { success: boolean; fact?: Fact };
 
+  /** Mock data to return from subtypes() queries */
+  subtypesData?: Record<number, any[]>;
+
   /** Track method calls for assertions */
   trackCalls?: boolean;
 }
@@ -214,6 +217,27 @@ export class MockPortalAPIClient implements PortalAPIClient {
       summary: {
         totalFacts: facts.length,
         byRelationType,
+      },
+    };
+  }
+
+  async subtypes(userToken: string, kindUid: number): Promise<any> {
+    this.recordCall('subtypes', [userToken, kindUid]);
+
+    if (this.config.subtypesData && this.config.subtypesData[kindUid]) {
+      return {
+        data: {
+          success: true,
+          subtypes: this.config.subtypesData[kindUid],
+        },
+      };
+    }
+
+    // Default: return empty subtypes array
+    return {
+      data: {
+        success: true,
+        subtypes: [],
       },
     };
   }

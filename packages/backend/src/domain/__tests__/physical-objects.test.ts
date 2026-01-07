@@ -20,9 +20,17 @@ describe('PhysicalObjectsDomain', () => {
   describe('getKinds()', () => {
     it('should return all Physical Object kinds', async () => {
       // Arrange
+      // Mock subtypes response with fact format
+      const subtypesFacts = [
+        { lh_object_uid: 100001, lh_object_name: 'Pump' },
+        { lh_object_uid: 100002, lh_object_name: 'Centrifugal Pump' },
+        { lh_object_uid: 100003, lh_object_name: 'Valve' },
+        { lh_object_uid: 100004, lh_object_name: 'Table' },
+      ];
+
       const mockPortalClient = createTestPortalClient({
-        classifiedData: {
-          [QuintessentialTypes.PHYSICAL_OBJECT]: PHYSICAL_OBJECT_KINDS,
+        subtypesData: {
+          [QuintessentialTypes.PHYSICAL_OBJECT]: subtypesFacts,
         },
       });
       const mockCache = createTestCacheAdapter();
@@ -37,10 +45,11 @@ describe('PhysicalObjectsDomain', () => {
 
       // Assert
       expect(result).toHaveLength(4);
-      expect(result).toEqual(PHYSICAL_OBJECT_KINDS);
+      expect(result[0]._uid).toBe(100001);
+      expect(result[0].name).toEqual({ value: 'Pump' });
 
       // Verify Portal API was called correctly
-      const calls = mockPortalClient.getCallsTo('classified');
+      const calls = mockPortalClient.getCallsTo('subtypes');
       expect(calls).toHaveLength(1);
       expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
       expect(calls[0].args[1]).toBe(QuintessentialTypes.PHYSICAL_OBJECT);
@@ -49,7 +58,7 @@ describe('PhysicalObjectsDomain', () => {
     it('should return empty array when no kinds exist', async () => {
       // Arrange
       const mockPortalClient = createTestPortalClient({
-        classifiedData: {
+        subtypesData: {
           [QuintessentialTypes.PHYSICAL_OBJECT]: [],
         },
       });
@@ -70,9 +79,14 @@ describe('PhysicalObjectsDomain', () => {
 
     it('should use correct PHYSICAL_OBJECT constant', async () => {
       // Arrange
+      const subtypesFacts = [
+        { lh_object_uid: 100001, lh_object_name: 'Pump' },
+        { lh_object_uid: 100003, lh_object_name: 'Valve' },
+      ];
+
       const mockPortalClient = createTestPortalClient({
-        classifiedData: {
-          [QuintessentialTypes.PHYSICAL_OBJECT]: [PUMP_KIND, VALVE_KIND],
+        subtypesData: {
+          [QuintessentialTypes.PHYSICAL_OBJECT]: subtypesFacts,
         },
       });
       const mockCache = createTestCacheAdapter();
@@ -86,15 +100,19 @@ describe('PhysicalObjectsDomain', () => {
       await sdk.physicalObjects.getKinds();
 
       // Assert - verify the constant value is correct
-      const calls = mockPortalClient.getCallsTo('classified');
+      const calls = mockPortalClient.getCallsTo('subtypes');
       expect(calls[0].args[1]).toBe(730044); // PHYSICAL_OBJECT UID
     });
 
     it('should return kinds with proper structure', async () => {
       // Arrange
+      const subtypesFacts = [
+        { lh_object_uid: 100001, lh_object_name: 'Pump' },
+      ];
+
       const mockPortalClient = createTestPortalClient({
-        classifiedData: {
-          [QuintessentialTypes.PHYSICAL_OBJECT]: [PUMP_KIND],
+        subtypesData: {
+          [QuintessentialTypes.PHYSICAL_OBJECT]: subtypesFacts,
         },
       });
 
@@ -462,9 +480,14 @@ describe('PhysicalObjectsDomain', () => {
 
     it('should be able to call getKinds() through SDK', async () => {
       // Arrange
+      const subtypesFacts = [
+        { lh_object_uid: 100001, lh_object_name: 'Pump' },
+        { lh_object_uid: 100003, lh_object_name: 'Valve' },
+      ];
+
       const mockPortalClient = createTestPortalClient({
-        classifiedData: {
-          [QuintessentialTypes.PHYSICAL_OBJECT]: [PUMP_KIND, VALVE_KIND],
+        subtypesData: {
+          [QuintessentialTypes.PHYSICAL_OBJECT]: subtypesFacts,
         },
       });
       const mockCache = createTestCacheAdapter();
@@ -479,7 +502,10 @@ describe('PhysicalObjectsDomain', () => {
 
       // Assert
       expect(result).toHaveLength(2);
-      expect(result).toEqual([PUMP_KIND, VALVE_KIND]);
+      expect(result[0]._uid).toBe(100001);
+      expect(result[0].name).toEqual({ value: 'Pump' });
+      expect(result[1]._uid).toBe(100003);
+      expect(result[1].name).toEqual({ value: 'Valve' });
     });
 
     it('should throw error if userToken not set before accessing physicalObjects', () => {

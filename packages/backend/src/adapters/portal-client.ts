@@ -270,6 +270,24 @@ export class PortalClient {
   }
 
   /**
+   * Get subtype relationships for an entity
+   * Maps to GET /fact/subtypes?uid={uid}
+   */
+  async subtypes(
+    userToken: string,
+    kindUid: number
+  ): Promise<PortalResponse<{ success: boolean; subtypes: any[] }>> {
+    const response = await this.makeRequest<{ success: boolean; subtypes: any[] }>(
+      'GET',
+      `/fact/subtypes?uid=${kindUid}`,
+      undefined,
+      userToken
+    );
+
+    return response;
+  }
+
+  /**
    * Authentication endpoints
    */
 

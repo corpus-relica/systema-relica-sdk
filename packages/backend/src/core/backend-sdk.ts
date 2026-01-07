@@ -57,6 +57,12 @@ export interface PortalAPIClient {
    * Portal recognizes UIDs 1-99 as temp placeholders and auto-assigns valid UIDs
    */
   submitBatch(userToken: string, facts: Fact[]): Promise<FactBatchResult>;
+
+  /**
+   * Get subtype relationships for an entity
+   * Maps to GET /fact/subtypes?uid={uid}
+   */
+  subtypes(userToken: string, kindUid: number): Promise<any>;
 }
 
 export interface BackendSDKConfig {
@@ -87,6 +93,13 @@ export class RelicaBackendSDK implements EntityProducer {
       this._physicalObjects = new PhysicalObjectsDomain(this, this.ensureToken());
     }
     return this._physicalObjects;
+  }
+
+  /**
+   * Get the Portal API client (for domain access)
+   */
+  get portal(): PortalAPIClient {
+    return this.portalClient;
   }
 
   setUserToken(token: string) {
