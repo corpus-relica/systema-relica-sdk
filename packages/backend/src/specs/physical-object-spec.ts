@@ -1,0 +1,46 @@
+/**
+ * Physical Object Specification
+ *
+ * Defines the data shape for physical object instances including
+ * intrinsic properties (name, description) and spatial aspects
+ * (position, dimensions).
+ */
+
+export const PHYSICAL_OBJECT_SPEC = {
+  name: { _field: 'lh_object_name' },
+  description: { _field: 'partial_definition' },
+  position: {
+    _via: 4731, // "has position" relation
+    _nested: {
+      x: { _via: 5558, _field: 'rh_object_name' },
+      y: { _via: 5559, _field: 'rh_object_name' },
+      z: { _via: 5560, _field: 'rh_object_name' },
+    },
+  },
+  dimensions: {
+    _via: 5025, // "has dimensions" relation
+    _nested: {
+      width: {
+        _via: 5394,
+        _nested: {
+          value: { _field: 'rh_object_name' },
+          uom: { _via: 1726, _field: 'lh_object_name' },
+        },
+      },
+      depth: {
+        _via: 5395,
+        _nested: {
+          value: { _field: 'rh_object_name' },
+          uom: { _via: 1726, _field: 'lh_object_name' },
+        },
+      },
+      height: {
+        _via: 5396,
+        _nested: {
+          value: { _field: 'rh_object_name' },
+          uom: { _via: 1726, _field: 'lh_object_name' },
+        },
+      },
+    },
+  },
+} as const;

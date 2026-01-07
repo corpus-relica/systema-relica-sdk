@@ -13,7 +13,7 @@ import { InMemoryPubSubAdapter } from '../../adapters/pubsub-adapter';
  * Create a test Portal client with mock data
  */
 export function createTestPortalClient(config?: {
-  classifiedData?: Record<number, EntityData[]>;
+  classifiedData?: Record<number, Array<{ lh_object_uid: number }>>;
   pullData?: Record<number, EntityData | null>;
   scaffoldData?: EntityData;
   submitBatchResult?: any;

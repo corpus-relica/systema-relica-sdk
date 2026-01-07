@@ -11,6 +11,7 @@ import {
   QuintessentialTypes,
 } from '@corpus-relica/sdk-protocol';
 import type { RelicaBackendSDK } from '../core/backend-sdk';
+import { PHYSICAL_OBJECT_SPEC } from '../specs/physical-object-spec';
 
 /**
  * Domain class for Physical Object operations
@@ -124,6 +125,122 @@ export class PhysicalObjectsDomain {
 
     if (!result || !result.data?.result) {
       throw new Error('Failed to retrieve created kind');
+    }
+
+    return result.data.result;
+  }
+
+  /**
+   * Get a single Physical Object instance by UID
+   *
+   * Fetches a physical object instance with position and dimensional aspects.
+   *
+   * @param uid - UID of the physical object instance to fetch
+   * @returns Physical Object instance with full data (position, dimensions)
+   * @throws Error if instance not found or not a Physical Object
+   *
+   * @example
+   * const pump = await sdk.physicalObjects.get(12345);
+   * console.log(pump.name); // "Pump #1"
+   * console.log(pump.position); // { x: 10, y: 20, z: 0 }
+   */
+  async get(uid: number): Promise<EntityData> {
+    const response = await this.sdk.portal.modelPull(
+      this.userToken,
+      uid,
+      PHYSICAL_OBJECT_SPEC
+    );
+
+    const result = response.data?.result;
+
+    if (!result) {
+      throw new Error('Physical Object instance not found');
+    }
+
+    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
+      throw new Error('Entity is not a Physical Object instance');
+    }
+
+    return result;
+  }
+
+  /**
+   * Get all Physical Object instances classified by a specific kind
+   *
+   * Queries all instances of a given Physical Object kind with optional pagination.
+   *
+   * @param kindUid - UID of the Physical Object kind
+   * @param options - Optional pagination parameters
+   * @param options.limit - Maximum number of results to return
+   * @param options.offset - Number of results to skip (for pagination)
+   * @returns Array of Physical Object instances
+   *
+   * @example
+   * // Get all pumps
+   * const pumps = await sdk.physicalObjects.getByKind(PUMP_KIND_UID);
+   *
+   * // With pagination
+   * const firstPage = await sdk.physicalObjects.getByKind(PUMP_KIND_UID, { limit: 10 });
+   * const secondPage = await sdk.physicalObjects.getByKind(PUMP_KIND_UID, { limit: 10, offset: 10 });
+   */
+  async getByKind(
+    kindUid: number,
+    options?: { limit?: number; offset?: number }
+  ): Promise<EntityData[]> {
+    return this.sdk.getByKind({
+      kindUid,
+      spec: PHYSICAL_OBJECT_SPEC,
+      limit: options?.limit,
+      offset: options?.offset,
+    });
+  }
+
+  /**
+   * Create a new Physical Object instance
+   *
+   * Creates a new physical object instance classified by the specified kind.
+   * Uses the instantiateKind primitive with classification relation 1225.
+   *
+   * @param data - Instance creation data
+   * @param data.kindUid - UID of the Physical Object kind to instantiate
+   * @param data.name - Name of the new instance
+   * @param data.description - Optional description
+   * @returns Created Physical Object instance with full data
+   *
+   * @example
+   * const newPump = await sdk.physicalObjects.create({
+   *   kindUid: PUMP_KIND_UID,
+   *   name: "Pump #5",
+   *   description: "Centrifugal pump for coolant system"
+   * });
+   * console.log(newPump._uid); // 67890
+   */
+  async create(data: {
+    kindUid: number;
+    name: string;
+    description?: string;
+  }): Promise<EntityData> {
+    // Validate required fields
+    if (!data.name || data.name.trim() === '') {
+      throw new Error('Name is required');
+    }
+
+    // Use instantiateKind primitive to create the instance atomically
+    const newInstanceUid = await this.sdk.instantiateKind(
+      data.kindUid,
+      data.name,
+      data.description
+    );
+
+    // Pull back full entity data with PHYSICAL_OBJECT_SPEC
+    const result = await this.sdk.portal.modelPull(
+      this.userToken,
+      newInstanceUid,
+      PHYSICAL_OBJECT_SPEC
+    );
+
+    if (!result || !result.data?.result) {
+      throw new Error('Failed to retrieve created instance');
     }
 
     return result.data.result;
