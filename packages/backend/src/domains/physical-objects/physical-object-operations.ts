@@ -301,4 +301,193 @@ export class PhysicalObjectOperations extends DomainOperations {
 
     return result.data.result;
   }
+
+  /**
+   * Connect two physical objects
+   *
+   * Creates a symmetric connection between two physical entities using relation UID 1487.
+   * The connection is bidirectional (A connected to B implies B connected to A).
+   *
+   * @param aUid - UID of the first entity
+   * @param bUid - UID of the second entity
+   * @returns Promise that resolves when connection is created
+   *
+   * @example
+   * await sdk.physicalObjects.connect(10001, 10002);
+   */
+  async connect(aUid: number, bUid: number): Promise<void> {
+    await this.sdk.relateEntities(aUid, 1487, bUid);
+  }
+
+  /**
+   * Disconnect two physical objects
+   *
+   * Removes the symmetric connection between two physical entities.
+   * Uses relation UID 1487 ("is connected with").
+   *
+   * @param aUid - UID of the first entity
+   * @param bUid - UID of the second entity
+   * @returns Promise that resolves when connection is removed
+   *
+   * @example
+   * await sdk.physicalObjects.disconnect(10001, 10002);
+   */
+  async disconnect(aUid: number, bUid: number): Promise<void> {
+    await this.portal.unrelate(this.userToken, aUid, 1487, bUid);
+  }
+
+  /**
+   * Check if two physical objects are connected
+   *
+   * Verifies whether a direct connection exists between two entities
+   * using relation UID 1487. Works bidirectionally.
+   *
+   * @param aUid - UID of the first entity
+   * @param bUid - UID of the second entity
+   * @returns True if entities are connected, false otherwise
+   *
+   * @example
+   * const connected = await sdk.physicalObjects.areConnected(10001, 10002);
+   * if (connected) {
+   *   console.log('Entities are connected');
+   * }
+   */
+  async areConnected(aUid: number, bUid: number): Promise<boolean> {
+    const entityA = await this.sdk.get(aUid, {
+      connections: { _via: 1487, _array: true },
+    });
+
+    const connections = (entityA.connections || []) as Array<{ _uid: number }>;
+    return connections.some((conn) => conn._uid === bUid);
+  }
+
+  /**
+   * Get all connections for a physical object
+   *
+   * Retrieves connected entities with support for depth traversal and kind filtering.
+   * Default depth is 1 (direct connections only). Automatically detects and prevents
+   * circular connection loops when depth > 1.
+   *
+   * @param uid - UID of the entity
+   * @param options - Optional configuration
+   * @param options.depth - Traversal depth (default: 1, direct connections only)
+   * @param options.kindUid - Filter results by kind UID
+   * @returns Array of connected entities
+   *
+   * @example
+   * // Get direct connections
+   * const connections = await sdk.physicalObjects.getConnections(10001);
+   *
+   * // Get connections 2 levels deep
+   * const deepConnections = await sdk.physicalObjects.getConnections(10001, { depth: 2 });
+   *
+   * // Filter by kind
+   * const pumps = await sdk.physicalObjects.getConnections(10001, { kindUid: 100001 });
+   */
+  async getConnections(
+    uid: number,
+    options?: {
+      depth?: number;
+      kindUid?: number;
+    }
+  ): Promise<EntityData[]> {
+    const depth = options?.depth ?? 1;
+    const kindUid = options?.kindUid;
+
+    // Build recursive spec for depth traversal
+    const buildConnectionSpec = (currentDepth: number): any => {
+      const connSpec: any = {
+        _via: 1487,
+        _array: true,
+        _uid: { _field: '_uid' },
+        name: { _field: 'name' },
+        _taxonomy: { _field: '_taxonomy' },
+      };
+
+      if (currentDepth > 1) {
+        connSpec.connections = buildConnectionSpec(currentDepth - 1);
+      }
+
+      return connSpec;
+    };
+
+    const spec: EntitySpec = {
+      _uid: { _field: '_uid' },
+      name: { _field: 'name' },
+      _taxonomy: { _field: '_taxonomy' },
+      connections: buildConnectionSpec(depth),
+    };
+
+    const entity = await this.sdk.get(uid, spec);
+    let connections = (entity.connections || []) as EntityData[];
+
+    // Filter by kind if specified
+    if (kindUid) {
+      connections = connections.filter((conn) =>
+        (conn._taxonomy as number[])?.includes(kindUid)
+      );
+    }
+
+    // Flatten nested connections and remove duplicates (circular detection)
+    const visited = new Set<number>([uid]);
+    const flattenConnections = (
+      conns: EntityData[],
+      currentDepth: number
+    ): EntityData[] => {
+      const result: EntityData[] = [];
+      for (const conn of conns) {
+        const connUid = conn._uid as number;
+        if (!visited.has(connUid)) {
+          visited.add(connUid);
+          result.push(conn);
+
+          if (conn.connections && currentDepth < depth) {
+            result.push(
+              ...flattenConnections(
+                conn.connections as EntityData[],
+                currentDepth + 1
+              )
+            );
+          }
+        }
+      }
+      return result;
+    };
+
+    return flattenConnections(connections, 1);
+  }
+
+  /**
+   * Get mutual connections between two entities
+   *
+   * Finds all entities that are connected to both input entities.
+   * Only searches direct connections (depth 1).
+   *
+   * @param aUid - UID of the first entity
+   * @param bUid - UID of the second entity
+   * @returns Array of entities connected to both A and B
+   *
+   * @example
+   * // Find entities connected to both A and B
+   * const mutual = await sdk.physicalObjects.getMutualConnections(10001, 10002);
+   * console.log(`${mutual.length} mutual connections found`);
+   */
+  async getMutualConnections(
+    aUid: number,
+    bUid: number
+  ): Promise<EntityData[]> {
+    // Get connections for both entities
+    const [connectionsA, connectionsB] = await Promise.all([
+      this.getConnections(aUid, { depth: 1 }),
+      this.getConnections(bUid, { depth: 1 }),
+    ]);
+
+    // Find UIDs present in both lists
+    const uidsA = new Set(connectionsA.map((c) => c._uid));
+    const mutualConnections = connectionsB.filter((connB) =>
+      uidsA.has(connB._uid as number)
+    );
+
+    return mutualConnections;
+  }
 }

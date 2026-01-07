@@ -171,6 +171,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
     return {
       success: true,
       fact: {
+        fact_uid: Math.floor(Math.random() * 1000000),
         lh_object_uid: lhUid,
         rel_type_uid: relTypeUid,
         rh_object_uid: rhUid,
