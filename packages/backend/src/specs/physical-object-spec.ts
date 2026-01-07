@@ -6,6 +6,8 @@
  * (position, dimensions).
  */
 
+import { HAS_ON_SCALE_AS_VALUE } from '@corpus-relica/sdk-protocol';
+
 export const PHYSICAL_OBJECT_SPEC = {
   name: { _field: 'lh_object_name' },
   description: { _field: 'partial_definition' },
@@ -18,7 +20,7 @@ export const PHYSICAL_OBJECT_SPEC = {
     },
   },
   dimensions: {
-    _via: 5025, // "has dimensions" relation
+    _via: HAS_ON_SCALE_AS_VALUE, // "has dimensions" relation
     _nested: {
       width: {
         _via: 5394,

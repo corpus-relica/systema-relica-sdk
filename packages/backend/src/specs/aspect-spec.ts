@@ -5,7 +5,12 @@
  * Aspects can be quantified (measurable values) or qualified (categorical qualities).
  */
 
-import { EntitySpec } from '@corpus-relica/sdk-protocol';
+import {
+  EntitySpec,
+  IS_CLASSIFIED_AS,
+  HAS_ON_SCALE_AS_VALUE,
+  IS_QUALIFIED_AS,
+} from '@corpus-relica/sdk-protocol';
 
 /**
  * Spec for quantified aspects (measurable values with optional units)
@@ -26,10 +31,10 @@ import { EntitySpec } from '@corpus-relica/sdk-protocol';
  * valueEntity.rh_object_name = magnitude
  */
 export const QUANTIFIED_ASPECT_SPEC: EntitySpec = {
-  _type: [1225], // IS_CLASSIFIED_AS - aspect kind UID added at runtime
+  _type: [IS_CLASSIFIED_AS], // aspect kind UID added at runtime
   name: { _field: 'lh_object_name' },
   value: {
-    _via: 5025, // HAS_ON_SCALE_AS_VALUE
+    _via: HAS_ON_SCALE_AS_VALUE,
     name:{
       _field: 'rh_object_name', // Magnitude field
     },
@@ -54,21 +59,11 @@ export const QUANTIFIED_ASPECT_SPEC: EntitySpec = {
  * qualification --[1726: IS_A_QUALIFICATION_OF]--> qualificationType (if applicable)
  */
 export const QUALIFIED_ASPECT_SPEC: EntitySpec = {
-  _type: [1225], // IS_CLASSIFIED_AS - aspect kind UID added at runtime
+  _type: [IS_CLASSIFIED_AS], // aspect kind UID added at runtime
   name: { _field: 'lh_object_name' },
   qualification: {
-    _via: 5020, // IS_QUALIFIED_AS (verified UID)
+    _via: IS_QUALIFIED_AS,
     _field: 'rh_object_name', // Qualification name
     _type: [1726], // IS_A_QUALIFICATION_OF - unit UID added at runtime (if unit provided)
   },
 };
-
-/**
- * Relation UIDs used in aspect specs
- */
-export const ASPECT_RELATIONS = {
-  IS_CLASSIFIED_AS: 1225,
-  IS_A_QUALIFICATION_OF: 1726,
-  HAS_ON_SCALE_AS_VALUE: 5025,
-  IS_QUALIFIED_AS: 5020,
-} as const;

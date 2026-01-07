@@ -19,6 +19,8 @@ import {
   PubSubAdapter,
   Fact,
   FactBatchResult,
+  INVOLVEMENT_AS_PARTICIPANT,
+  IS_IN_STATE,
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../specs/aspect-spec';
@@ -634,12 +636,12 @@ export class RelicaBackendSDK implements EntityProducer {
    *
    * @example
    * // Relate person to organization
-   * const factUid = await sdk.relateEntities(personUid, 5448, orgUid);
+   * const factUid = await sdk.relateEntities(personUid, IS_IN_STATE, orgUid);
    *
    * // With explicit effective date
    * const factUid = await sdk.relateEntities(
    *   personUid,
-   *   5448,
+   *   IS_IN_STATE,
    *   orgUid,
    *   { effective_from: '2024-01-01T00:00:00Z' }
    * );
@@ -926,7 +928,7 @@ export class RelicaBackendSDK implements EntityProducer {
           type: 'relate',
           token,
           lhUid: command.entityUid,
-          relTypeUid: 5644, // INVOLVEMENT_AS_PARTICIPANT
+          relTypeUid: INVOLVEMENT_AS_PARTICIPANT,
           rhUid: command.args.participantUid
         }];
 
@@ -935,7 +937,7 @@ export class RelicaBackendSDK implements EntityProducer {
           type: 'unrelate',
           token,
           lhUid: command.entityUid,
-          relTypeUid: 5644, // INVOLVEMENT_AS_PARTICIPANT
+          relTypeUid: INVOLVEMENT_AS_PARTICIPANT,
           rhUid: command.args.participantUid
         }];
 
@@ -1032,9 +1034,9 @@ export class RelicaBackendSDK implements EntityProducer {
 
       case 'createAndAssociateState':
         {
-          // Composite operation: create state + associate via relation 5448
+          // Composite operation: create state + associate via IS_IN_STATE
           const stateUid = await this.createState(`State of ${op.entityUid}`);
-          await this.relateEntities(op.entityUid, 5448, stateUid);
+          await this.relateEntities(op.entityUid, IS_IN_STATE, stateUid);
           return { stateUid };
         }
 
