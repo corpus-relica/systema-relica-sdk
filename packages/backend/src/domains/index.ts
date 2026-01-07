@@ -6,8 +6,8 @@
 
 export { DomainOperations } from './base/domain-operations';
 
-// Domain operation classes will be exported here as they're implemented
-// export { PhysicalObjectOperations } from './physical-objects';
+// Domain operation classes
+export { PhysicalObjectOperations, PHYSICAL_OBJECT_DEFAULT_SPEC } from './physical-objects';
 // export { AspectOperations } from './aspects';
 // export { StateOperations } from './states';
 // export { OccurrenceOperations } from './occurrences';
