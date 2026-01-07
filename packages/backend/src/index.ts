@@ -7,8 +7,11 @@
 // Core
 export * from './core/backend-sdk';
 
-// Domain
+// Domain (legacy)
 export * from './domain';
+
+// Domains (new namespace structure)
+export * from './domains';
 
 // Adapters
 export * from './adapters/cache-adapter';
