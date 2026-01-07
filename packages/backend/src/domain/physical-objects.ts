@@ -63,7 +63,16 @@ export class PhysicalObjectsDomain {
    * console.log(pumpKind.name); // "Pump"
    */
   async getKind(kindUid: number): Promise<EntityData> {
-    const response = await this.sdk.portal.modelPull(this.userToken, kindUid);
+    // Basic spec for fetching kind data
+    const spec = {
+      name: { _field: 'lh_object_name' },
+    };
+
+    const response = await this.sdk.portal.modelPull(
+      this.userToken,
+      kindUid,
+      spec
+    );
     const result = response.data?.result;
 
     if (!result) {
@@ -108,10 +117,15 @@ export class PhysicalObjectsDomain {
       data.description
     );
 
-    // Pull back full entity data
+    // Pull back full entity data with basic spec
+    const spec = {
+      name: { _field: 'lh_object_name' },
+    };
+
     const result = await this.sdk.portal.modelPull(
       this.userToken,
-      newKindUid
+      newKindUid,
+      spec
     );
 
     if (!result || !result.data?.result) {
