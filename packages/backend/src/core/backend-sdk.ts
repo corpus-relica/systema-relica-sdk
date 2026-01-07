@@ -22,6 +22,7 @@ import {
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../specs/aspect-spec';
+import { PhysicalObjectsDomain } from '../domain/physical-objects';
 
 export interface PortalAPIClient {
   modelPull(userToken: string, rootUid: number, spec?: any): Promise<any>;
@@ -56,6 +57,12 @@ export interface PortalAPIClient {
    * Portal recognizes UIDs 1-99 as temp placeholders and auto-assigns valid UIDs
    */
   submitBatch(userToken: string, facts: Fact[]): Promise<FactBatchResult>;
+
+  /**
+   * Get subtype relationships for an entity
+   * Maps to GET /fact/subtypes?uid={uid}
+   */
+  subtypes(userToken: string, kindUid: number): Promise<any>;
 }
 
 export interface BackendSDKConfig {
@@ -66,6 +73,7 @@ export interface BackendSDKConfig {
 
 export class RelicaBackendSDK implements EntityProducer {
   private userToken: string | null = null;
+  private _physicalObjects?: PhysicalObjectsDomain;
 
   constructor(
     private portalClient: PortalAPIClient,
@@ -74,6 +82,24 @@ export class RelicaBackendSDK implements EntityProducer {
     private config: BackendSDKConfig = {}
   ) {
     this.userToken = config.userToken || null;
+  }
+
+  /**
+   * Physical Objects domain operations
+   * Lazily initialized with SDK instance and current user token
+   */
+  get physicalObjects(): PhysicalObjectsDomain {
+    if (!this._physicalObjects) {
+      this._physicalObjects = new PhysicalObjectsDomain(this, this.ensureToken());
+    }
+    return this._physicalObjects;
+  }
+
+  /**
+   * Get the Portal API client (for domain access)
+   */
+  get portal(): PortalAPIClient {
+    return this.portalClient;
   }
 
   setUserToken(token: string) {
@@ -488,6 +514,90 @@ export class RelicaBackendSDK implements EntityProducer {
     // Extract actual UID assigned by Portal (coerce to number - Portal may return string)
     const actualUid = Number(result.facts[0].lh_object_uid);
     this.debug('Entity instantiated with UID:', actualUid);
+
+    return actualUid;
+  }
+
+  /**
+   * Create a new kind as a specialization of a parent kind
+   *
+   * CRITICAL: This is ONE action - the specialization fact IS what creates the kind.
+   * The kind doesn't exist separately from its specialization relationship.
+   *
+   * This is the counterpart to instantiateKind():
+   * - instantiateKind() creates instances (IS_CLASSIFIED_AS / 1225)
+   * - specializeKind() creates kinds/subtypes (IS_SPECIALIZATION_OF / 1146)
+   *
+   * @param parentKindUid - UID of the parent kind to specialize
+   * @param name - Name for the new kind (REQUIRED - part of specialization fact)
+   * @param description - Optional description (stored as partial_definition)
+   * @returns UID of the newly created kind (assigned by Portal)
+   *
+   * @example
+   * // Create a new "Centrifugal Pump" kind under "Pump"
+   * const kindUid = await sdk.specializeKind(
+   *   PUMP_KIND_UID,
+   *   'Centrifugal Pump',
+   *   'A pump using centrifugal force'
+   * );
+   */
+  async specializeKind(
+    parentKindUid: number,
+    name: string,
+    description?: string
+  ): Promise<number> {
+    if (!name || name.trim() === '') {
+      throw new Error('Name is required for kind specialization');
+    }
+
+    const token = this.ensureToken();
+
+    // Fetch parent kind name from Portal to complete the specialization fact
+    this.debug('Fetching parent kind name for UID:', parentKindUid);
+    const parentData = await this.portalClient.modelPull(
+      token,
+      parentKindUid,
+      { name: { _field: 'lh_object_name' } }
+    );
+
+    const parentName = parentData.data?.result?.name?.value;
+    if (!parentName) {
+      throw new Error(`Failed to retrieve name for parent kind ${parentKindUid}`);
+    }
+
+    this.debug('Parent kind name:', parentName);
+
+    // Use temp UID (1-99) - Portal will replace with actual UID
+    const tempUid = 1;
+
+    // Build complete specialization fact
+    const specializationFact: Fact = {
+      lh_object_uid: tempUid,
+      lh_object_name: name,
+      rel_type_uid: 1146, // IS_SPECIALIZATION_OF
+      rel_type_name: 'is specialization of',
+      rh_object_uid: parentKindUid,
+      rh_object_name: parentName,
+      effective_from: new Date().toISOString(),
+    };
+
+    // Add description as partial_definition if provided
+    if (description) {
+      specializationFact.partial_definition = description;
+    }
+
+    this.debug('Submitting specialization fact:', specializationFact);
+
+    // Submit via batch API
+    const result = await this.submitFactBatch([specializationFact]);
+
+    if (result.facts.length === 0) {
+      throw new Error('Failed to specialize kind - batch submission unsuccessful');
+    }
+
+    // Extract actual UID assigned by Portal (coerce to number - Portal may return string)
+    const actualUid = Number(result.facts[0].lh_object_uid);
+    this.debug('Kind specialized with UID:', actualUid);
 
     return actualUid;
   }

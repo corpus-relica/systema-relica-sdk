@@ -31,7 +31,8 @@
     "directory": "packages/backend"
   },
   "dependencies": {
-    "@corpus-relica/sdk-protocol": "^1.3.0"
+    "@corpus-relica/sdk-protocol": "^1.3.0",
+    "axios": "^1.7.9"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
