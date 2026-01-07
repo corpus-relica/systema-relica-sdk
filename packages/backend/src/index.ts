@@ -17,3 +17,4 @@ export * from './adapters/portal-client';
 
 // Specs
 export * from './specs/event-spec';
+export * from './specs/physical-object-spec';

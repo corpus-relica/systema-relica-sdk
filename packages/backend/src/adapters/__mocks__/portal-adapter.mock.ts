@@ -9,8 +9,8 @@ import { Fact, FactBatchResult, EntityData } from '@corpus-relica/sdk-protocol';
 import { PortalAPIClient } from '../../core/backend-sdk';
 
 export interface MockPortalConfig {
-  /** Mock data to return from classified() queries */
-  classifiedData?: Record<number, EntityData[]>;
+  /** Mock data to return from classified() queries - facts with lh_object_uid */
+  classifiedData?: Record<number, Array<{ lh_object_uid: number }>>;
 
   /** Mock data to return from modelPull() queries */
   pullData?: Record<number, EntityData | null>;
@@ -113,11 +113,20 @@ export class MockPortalAPIClient implements PortalAPIClient {
     this.recordCall('classified', [userToken, kindUid]);
 
     if (this.config.classifiedData && this.config.classifiedData[kindUid]) {
-      return this.config.classifiedData[kindUid];
+      // Wrap in Portal API response structure
+      return {
+        data: {
+          facts: this.config.classifiedData[kindUid],
+        },
+      };
     }
 
-    // Default: return empty array
-    return [];
+    // Default: return empty facts array
+    return {
+      data: {
+        facts: [],
+      },
+    };
   }
 
   async modelScaffold(userToken: string, spec: any, data: any): Promise<any> {

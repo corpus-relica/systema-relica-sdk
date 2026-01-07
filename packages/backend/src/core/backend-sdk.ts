@@ -460,13 +460,25 @@ export class RelicaBackendSDK implements EntityProducer {
    *
    * @param kindUid - UID of the kind to instantiate
    * @param name - Name for the new entity (REQUIRED - part of classification fact)
+   * @param description - Optional description (stored as partial_definition)
    * @returns UID of the newly created entity (assigned by Portal)
    *
    * @example
    * // Create a new "state" entity
    * const stateUid = await sdk.instantiateKind(790123, 'California');
+   *
+   * // With description
+   * const stateUid = await sdk.instantiateKind(
+   *   790123,
+   *   'California',
+   *   'US State on the west coast'
+   * );
    */
-  async instantiateKind(kindUid: number, name: string): Promise<number> {
+  async instantiateKind(
+    kindUid: number,
+    name: string,
+    description?: string
+  ): Promise<number> {
     if (!name) {
       throw new Error('Name is required for entity instantiation');
     }
@@ -501,6 +513,11 @@ export class RelicaBackendSDK implements EntityProducer {
       rh_object_name: kindName,
       effective_from: new Date().toISOString(),
     };
+
+    // Add description as partial_definition if provided
+    if (description) {
+      classificationFact.partial_definition = description;
+    }
 
     this.debug('Submitting classification fact:', classificationFact);
 

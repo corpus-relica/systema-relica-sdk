@@ -446,6 +446,503 @@ describe('PhysicalObjectsDomain', () => {
     });
   });
 
+  describe('get()', () => {
+    it('should fetch a Physical Object instance by UID with position and dimensions', async () => {
+      // Arrange
+      const pumpInstance = {
+        _uid: 200001,
+        name: { value: 'Pump #1' },
+        description: { value: 'Main coolant pump' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, PUMP_KIND._uid, 200001],
+        position: {
+          x: { value: 10 },
+          y: { value: 20 },
+          z: { value: 0 },
+        },
+        dimensions: {
+          width: { value: { value: 100 }, uom: { value: 'cm' } },
+          depth: { value: { value: 50 }, uom: { value: 'cm' } },
+          height: { value: { value: 150 }, uom: { value: 'cm' } },
+        },
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [200001]: pumpInstance,
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      const result = await sdk.physicalObjects.get(200001);
+
+      // Assert
+      expect(result).toEqual(pumpInstance);
+      expect(result._uid).toBe(200001);
+      expect(result.name).toEqual({ value: 'Pump #1' });
+      expect(result.position).toBeDefined();
+      expect(result.dimensions).toBeDefined();
+
+      // Verify Portal API was called with PHYSICAL_OBJECT_SPEC
+      const calls = mockPortalClient.getCallsTo('modelPull');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
+      expect(calls[0].args[1]).toBe(200001);
+      expect(calls[0].args[2]).toBeDefined(); // PHYSICAL_OBJECT_SPEC
+    });
+
+    it('should throw error when instance not found', async () => {
+      // Arrange
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [999999]: null, // Not found
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act & Assert
+      await expect(sdk.physicalObjects.get(999999)).rejects.toThrow('Physical Object instance not found');
+    });
+
+    it('should throw error when entity is not a Physical Object instance', async () => {
+      // Arrange - TEMPERATURE_ASPECT_KIND is an Aspect, not a Physical Object
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [TEMPERATURE_ASPECT_KIND._uid]: TEMPERATURE_ASPECT_KIND,
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act & Assert
+      await expect(sdk.physicalObjects.get(TEMPERATURE_ASPECT_KIND._uid)).rejects.toThrow(
+        'Entity is not a Physical Object instance'
+      );
+    });
+
+    it('should validate taxonomy includes PHYSICAL_OBJECT', async () => {
+      // Arrange
+      const valveInstance = {
+        _uid: 200002,
+        name: { value: 'Valve #1' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, VALVE_KIND._uid, 200002],
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [200002]: valveInstance,
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      const result = await sdk.physicalObjects.get(200002);
+
+      // Assert - verify taxonomy validation
+      expect(result._taxonomy).toContain(QuintessentialTypes.PHYSICAL_OBJECT);
+      expect(result._taxonomy).toContain(730044); // Explicit UID check
+    });
+  });
+
+  describe('getByKind()', () => {
+    it('should fetch all instances of a Physical Object kind', async () => {
+      // Arrange
+      const pumpInstance1 = {
+        _uid: 200001,
+        name: { value: 'Pump #1' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, PUMP_KIND._uid, 200001],
+      };
+
+      const pumpInstance2 = {
+        _uid: 200002,
+        name: { value: 'Pump #2' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, PUMP_KIND._uid, 200002],
+      };
+
+      const classifiedFacts = [
+        { lh_object_uid: 200001 },
+        { lh_object_uid: 200002 },
+      ];
+
+      const mockPortalClient = createTestPortalClient({
+        classifiedData: {
+          [PUMP_KIND._uid]: classifiedFacts,
+        },
+        pullData: {
+          [200001]: pumpInstance1,
+          [200002]: pumpInstance2,
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      const result = await sdk.physicalObjects.getByKind(PUMP_KIND._uid);
+
+      // Assert
+      expect(result).toHaveLength(2);
+      expect(result[0]._uid).toBe(200001);
+      expect(result[0].name).toEqual({ value: 'Pump #1' });
+      expect(result[1]._uid).toBe(200002);
+      expect(result[1].name).toEqual({ value: 'Pump #2' });
+
+      // Verify classified was called
+      const classifiedCalls = mockPortalClient.getCallsTo('classified');
+      expect(classifiedCalls).toHaveLength(1);
+      expect(classifiedCalls[0].args[1]).toBe(PUMP_KIND._uid);
+    });
+
+    it('should return empty array when kind has no instances', async () => {
+      // Arrange
+      const mockPortalClient = createTestPortalClient({
+        classifiedData: {
+          [VALVE_KIND._uid]: [], // No instances
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      const result = await sdk.physicalObjects.getByKind(VALVE_KIND._uid);
+
+      // Assert
+      expect(result).toEqual([]);
+      expect(result).toHaveLength(0);
+    });
+
+    it('should support pagination with limit', async () => {
+      // Arrange
+      const pumpInstances = [
+        { _uid: 200001, name: { value: 'Pump #1' }, _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT] },
+        { _uid: 200002, name: { value: 'Pump #2' }, _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT] },
+        { _uid: 200003, name: { value: 'Pump #3' }, _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT] },
+      ];
+
+      const classifiedFacts = pumpInstances.map((p) => ({ lh_object_uid: p._uid }));
+
+      const mockPortalClient = createTestPortalClient({
+        classifiedData: {
+          [PUMP_KIND._uid]: classifiedFacts,
+        },
+        pullData: {
+          [200001]: pumpInstances[0],
+          [200002]: pumpInstances[1],
+          [200003]: pumpInstances[2],
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      const result = await sdk.physicalObjects.getByKind(PUMP_KIND._uid, { limit: 2 });
+
+      // Assert - should only return first 2
+      expect(result).toHaveLength(2);
+      expect(result[0]._uid).toBe(200001);
+      expect(result[1]._uid).toBe(200002);
+    });
+
+    it('should support pagination with offset and limit', async () => {
+      // Arrange
+      const pumpInstances = [
+        { _uid: 200001, name: { value: 'Pump #1' }, _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT] },
+        { _uid: 200002, name: { value: 'Pump #2' }, _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT] },
+        { _uid: 200003, name: { value: 'Pump #3' }, _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT] },
+      ];
+
+      const classifiedFacts = pumpInstances.map((p) => ({ lh_object_uid: p._uid }));
+
+      const mockPortalClient = createTestPortalClient({
+        classifiedData: {
+          [PUMP_KIND._uid]: classifiedFacts,
+        },
+        pullData: {
+          [200001]: pumpInstances[0],
+          [200002]: pumpInstances[1],
+          [200003]: pumpInstances[2],
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      const result = await sdk.physicalObjects.getByKind(PUMP_KIND._uid, { offset: 1, limit: 2 });
+
+      // Assert - should return items 2 and 3
+      expect(result).toHaveLength(2);
+      expect(result[0]._uid).toBe(200002);
+      expect(result[1]._uid).toBe(200003);
+    });
+  });
+
+  describe('create()', () => {
+    it('should create a new Physical Object instance with name and description', async () => {
+      // Arrange
+      const newInstanceData = {
+        kindUid: PUMP_KIND._uid,
+        name: 'Pump #5',
+        description: 'New centrifugal pump for coolant system',
+      };
+
+      const createdInstance = {
+        _uid: 200005,
+        name: { value: 'Pump #5' },
+        description: { value: 'New centrifugal pump for coolant system' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, PUMP_KIND._uid, 200005],
+      };
+
+      // Mock PUMP_KIND for instantiateKind name lookup
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [PUMP_KIND._uid]: PUMP_KIND,
+          [200005]: createdInstance,
+        },
+        submitBatchResult: {
+          success: true,
+          facts: [{ lh_object_uid: 200005 }],
+          summary: { totalFacts: 1, byRelationType: { 1225: 1 } },
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      const result = await sdk.physicalObjects.create(newInstanceData);
+
+      // Assert
+      expect(result).toEqual(createdInstance);
+      expect(result._uid).toBe(200005);
+      expect(result.name).toEqual({ value: 'Pump #5' });
+      expect(result.description).toEqual({ value: 'New centrifugal pump for coolant system' });
+
+      // Verify submitBatch was called with classification fact (1225)
+      const batchCalls = mockPortalClient.getCallsTo('submitBatch');
+      expect(batchCalls).toHaveLength(1);
+      const submittedFact = batchCalls[0].args[1][0];
+      expect(submittedFact.lh_object_name).toBe('Pump #5');
+      expect(submittedFact.rel_type_uid).toBe(1225); // IS_CLASSIFIED_AS
+      expect(submittedFact.rh_object_uid).toBe(PUMP_KIND._uid);
+      expect(submittedFact.partial_definition).toBe('New centrifugal pump for coolant system');
+    });
+
+    it('should create an instance with only name (description optional)', async () => {
+      // Arrange
+      const newInstanceData = {
+        kindUid: VALVE_KIND._uid,
+        name: 'Valve #10',
+      };
+
+      const createdInstance = {
+        _uid: 200010,
+        name: { value: 'Valve #10' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, VALVE_KIND._uid, 200010],
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [VALVE_KIND._uid]: VALVE_KIND,
+          [200010]: createdInstance,
+        },
+        submitBatchResult: {
+          success: true,
+          facts: [{ lh_object_uid: 200010 }],
+          summary: { totalFacts: 1, byRelationType: { 1225: 1 } },
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      const result = await sdk.physicalObjects.create(newInstanceData);
+
+      // Assert
+      expect(result).toEqual(createdInstance);
+      expect(result.name).toEqual({ value: 'Valve #10' });
+      expect(result.description).toBeUndefined();
+
+      // Verify no partial_definition in submitted fact
+      const batchCalls = mockPortalClient.getCallsTo('submitBatch');
+      const submittedFact = batchCalls[0].args[1][0];
+      expect(submittedFact.partial_definition).toBeUndefined();
+    });
+
+    it('should throw error when name is missing', async () => {
+      // Arrange
+      const mockPortalClient = createTestPortalClient();
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act & Assert
+      await expect(
+        sdk.physicalObjects.create({ kindUid: PUMP_KIND._uid, name: '' })
+      ).rejects.toThrow('Name is required');
+    });
+
+    it('should throw error when name is whitespace only', async () => {
+      // Arrange
+      const mockPortalClient = createTestPortalClient();
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act & Assert
+      await expect(
+        sdk.physicalObjects.create({ kindUid: PUMP_KIND._uid, name: '   ' })
+      ).rejects.toThrow('Name is required');
+    });
+
+    it('should create IS_CLASSIFIED_AS relation to kind', async () => {
+      // Arrange
+      const newInstanceData = {
+        kindUid: PUMP_KIND._uid,
+        name: 'Test Instance',
+      };
+
+      const createdInstance = {
+        _uid: 200011,
+        name: { value: 'Test Instance' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, PUMP_KIND._uid, 200011],
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [PUMP_KIND._uid]: PUMP_KIND,
+          [200011]: createdInstance,
+        },
+        submitBatchResult: {
+          success: true,
+          facts: [{ lh_object_uid: 200011 }],
+          summary: { totalFacts: 1, byRelationType: { 1225: 1 } },
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      await sdk.physicalObjects.create(newInstanceData);
+
+      // Assert - verify IS_CLASSIFIED_AS fact created via submitBatch
+      const batchCalls = mockPortalClient.getCallsTo('submitBatch');
+      expect(batchCalls).toHaveLength(1);
+
+      const submittedFact = batchCalls[0].args[1][0];
+      expect(submittedFact.lh_object_name).toBe('Test Instance');
+      expect(submittedFact.rel_type_uid).toBe(1225); // IS_CLASSIFIED_AS
+      expect(submittedFact.rh_object_uid).toBe(PUMP_KIND._uid);
+    });
+
+    it('should return entity with proper structure', async () => {
+      // Arrange
+      const newInstanceData = {
+        kindUid: PUMP_KIND._uid,
+        name: 'Structured Instance',
+        description: 'A well-structured instance',
+      };
+
+      const createdInstance = {
+        _uid: 200012,
+        name: { value: 'Structured Instance' },
+        description: { value: 'A well-structured instance' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT, PUMP_KIND._uid, 200012],
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [PUMP_KIND._uid]: PUMP_KIND,
+          [200012]: createdInstance,
+        },
+        submitBatchResult: {
+          success: true,
+          facts: [{ lh_object_uid: 200012 }],
+          summary: { totalFacts: 1, byRelationType: { 1225: 1 } },
+        },
+      });
+
+      const mockCache = createTestCacheAdapter();
+      const mockPubSub = createTestPubSubAdapter();
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
+        userToken: TEST_USER_TOKEN,
+      });
+
+      // Act
+      const result = await sdk.physicalObjects.create(newInstanceData);
+
+      // Assert - verify entity structure
+      expect(result).toHaveProperty('_uid');
+      expect(result).toHaveProperty('name');
+      expect(result).toHaveProperty('_taxonomy');
+      expect(result._taxonomy).toContain(QuintessentialTypes.PHYSICAL_OBJECT);
+      expect(typeof result._uid).toBe('number');
+      expect(result.name).toEqual({ value: 'Structured Instance' });
+    });
+  });
+
   describe('SDK Integration', () => {
     it('should be accessible via sdk.physicalObjects', () => {
       // Arrange
@@ -476,6 +973,9 @@ describe('PhysicalObjectsDomain', () => {
       expect(typeof sdk.physicalObjects.getKinds).toBe('function');
       expect(typeof sdk.physicalObjects.getKind).toBe('function');
       expect(typeof sdk.physicalObjects.createKind).toBe('function');
+      expect(typeof sdk.physicalObjects.get).toBe('function');
+      expect(typeof sdk.physicalObjects.getByKind).toBe('function');
+      expect(typeof sdk.physicalObjects.create).toBe('function');
     });
 
     it('should be able to call getKinds() through SDK', async () => {
