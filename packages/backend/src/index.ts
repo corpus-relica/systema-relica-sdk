@@ -7,8 +7,8 @@
 // Core
 export * from './core/backend-sdk';
 
-// Domain
-export * from './domain';
+// Domains
+export * from './domains';
 
 // Adapters
 export * from './adapters/cache-adapter';

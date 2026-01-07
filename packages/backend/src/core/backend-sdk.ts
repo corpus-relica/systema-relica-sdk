@@ -24,7 +24,14 @@ import {
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../specs/aspect-spec';
-import { PhysicalObjectsDomain } from '../domain/physical-objects';
+import {
+  PhysicalObjectOperations,
+  OccurrenceOperations,
+  AspectOperations,
+  StateOperations,
+  FactOperations,
+  ScaleOperations,
+} from '../domains';
 
 export interface PortalAPIClient {
   modelPull(userToken: string, rootUid: number, spec?: any): Promise<any>;
@@ -75,7 +82,14 @@ export interface BackendSDKConfig {
 
 export class RelicaBackendSDK implements EntityProducer {
   private userToken: string | null = null;
-  private _physicalObjects?: PhysicalObjectsDomain;
+
+  // Domain namespaces (lazy-initialized)
+  private _physicalObjectOps?: PhysicalObjectOperations;
+  private _occurrences?: OccurrenceOperations;
+  private _aspects?: AspectOperations;
+  private _states?: StateOperations;
+  private _facts?: FactOperations;
+  private _scales?: ScaleOperations;
 
   constructor(
     private portalClient: PortalAPIClient,
@@ -90,11 +104,66 @@ export class RelicaBackendSDK implements EntityProducer {
    * Physical Objects domain operations
    * Lazily initialized with SDK instance and current user token
    */
-  get physicalObjects(): PhysicalObjectsDomain {
-    if (!this._physicalObjects) {
-      this._physicalObjects = new PhysicalObjectsDomain(this, this.ensureToken());
+  get physicalObjectOps(): PhysicalObjectOperations {
+    if (!this._physicalObjectOps) {
+      this._physicalObjectOps = new PhysicalObjectOperations(this, this.ensureToken());
     }
-    return this._physicalObjects;
+    return this._physicalObjectOps;
+  }
+
+  /**
+   * Occurrences domain operations
+   * Lazily initialized with SDK instance and current user token
+   */
+  get occurrences(): OccurrenceOperations {
+    if (!this._occurrences) {
+      this._occurrences = new OccurrenceOperations(this, this.ensureToken());
+    }
+    return this._occurrences;
+  }
+
+  /**
+   * Aspects domain operations
+   * Lazily initialized with SDK instance and current user token
+   */
+  get aspects(): AspectOperations {
+    if (!this._aspects) {
+      this._aspects = new AspectOperations(this, this.ensureToken());
+    }
+    return this._aspects;
+  }
+
+  /**
+   * States domain operations
+   * Lazily initialized with SDK instance and current user token
+   */
+  get states(): StateOperations {
+    if (!this._states) {
+      this._states = new StateOperations(this, this.ensureToken());
+    }
+    return this._states;
+  }
+
+  /**
+   * Facts domain operations
+   * Lazily initialized with SDK instance and current user token
+   */
+  get facts(): FactOperations {
+    if (!this._facts) {
+      this._facts = new FactOperations(this, this.ensureToken());
+    }
+    return this._facts;
+  }
+
+  /**
+   * Scales domain operations
+   * Lazily initialized with SDK instance and current user token
+   */
+  get scales(): ScaleOperations {
+    if (!this._scales) {
+      this._scales = new ScaleOperations(this, this.ensureToken());
+    }
+    return this._scales;
   }
 
   /**

@@ -1,5 +1,5 @@
 /**
- * Physical Objects Domain
+ * Physical Objects Domain Operations
  *
  * Provides domain-specific methods for Physical Object operations.
  * Physical objects are individual things with location in time and space.
@@ -10,17 +10,108 @@ import {
   EntitySpec,
   QuintessentialTypes,
 } from '@corpus-relica/sdk-protocol';
-import type { RelicaBackendSDK } from '../core/backend-sdk';
-import { PHYSICAL_OBJECT_SPEC } from '../specs/physical-object-spec';
+import { DomainOperations } from '../base/domain-operations';
+import { PHYSICAL_OBJECT_SPEC } from '../../specs/physical-object-spec';
+import { TABLE_SPEC } from '../../specs/table-spec';
 
 /**
- * Domain class for Physical Object operations
+ * Default spec for physical object queries
+ * Includes name, description, position, and dimensions
  */
-export class PhysicalObjectsDomain {
-  constructor(
-    private sdk: RelicaBackendSDK,
-    private userToken: string
-  ) {}
+export const PHYSICAL_OBJECT_DEFAULT_SPEC = PHYSICAL_OBJECT_SPEC;
+
+/**
+ * Physical Object domain operation class
+ *
+ * Handles operations on Physical Objects (quintessential type 730044):
+ * tangible entities that can be located in space and time.
+ */
+export class PhysicalObjectOperations extends DomainOperations {
+  /**
+   * Get a table entity with full dimensional data
+   *
+   * Convenience method using TABLE_SPEC for fetching table entities
+   * with position and dimensions (width, depth, height).
+   *
+   * @param uid - UID of the table entity
+   * @returns Table entity with position and dimensional aspects
+   * @throws Error if table not found
+   *
+   * @example
+   * const table = await sdk.physicalObjects.getTable(12345);
+   * console.log(table.width); // { value: 120, uom: "cm" }
+   */
+  async getTable(uid: number): Promise<EntityData> {
+    const response = await this.portal.modelPull(
+      this.userToken,
+      uid,
+      TABLE_SPEC
+    );
+
+    const result = response.data?.result;
+
+    if (!result) {
+      throw new Error('Table not found');
+    }
+
+    return result;
+  }
+
+  /**
+   * Get a physical object with optional custom spec
+   *
+   * Generic method for fetching physical object instances.
+   * Uses PHYSICAL_OBJECT_DEFAULT_SPEC if no spec provided.
+   *
+   * @param uid - UID of the physical object
+   * @param spec - Optional entity spec (defaults to PHYSICAL_OBJECT_DEFAULT_SPEC)
+   * @returns Physical object entity data
+   * @throws Error if physical object not found or not a Physical Object instance
+   *
+   * @example
+   * // With default spec
+   * const obj = await sdk.physicalObjects.getPhysicalObject(12345);
+   *
+   * // With custom spec
+   * const obj = await sdk.physicalObjects.getPhysicalObject(12345, customSpec);
+   */
+  async getPhysicalObject(uid: number, spec?: EntitySpec): Promise<EntityData> {
+    const response = await this.portal.modelPull(
+      this.userToken,
+      uid,
+      spec || PHYSICAL_OBJECT_DEFAULT_SPEC
+    );
+
+    const result = response.data?.result;
+
+    if (!result) {
+      throw new Error('Physical object not found');
+    }
+
+    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
+      throw new Error('Entity is not a Physical Object instance');
+    }
+
+    return result;
+  }
+
+  /**
+   * Get a single Physical Object instance by UID (alias for getPhysicalObject)
+   *
+   * Fetches a physical object instance with position and dimensional aspects.
+   * This method is provided for backward compatibility with the old API.
+   *
+   * @param uid - UID of the physical object instance to fetch
+   * @returns Physical Object instance with full data (position, dimensions)
+   * @throws Error if instance not found or not a Physical Object
+   *
+   * @example
+   * const pump = await sdk.physicalObjectOps.get(12345);
+   * console.log(pump.name); // { value: "Pump #1" }
+   */
+  async get(uid: number): Promise<EntityData> {
+    return this.getPhysicalObject(uid);
+  }
 
   /**
    * Get all Physical Object kinds (subtypes of PHYSICAL_OBJECT)
@@ -34,13 +125,12 @@ export class PhysicalObjectsDomain {
    * console.log(kinds); // [{ uid: 123, name: "Pump", ... }, ...]
    */
   async getKinds(): Promise<any[]> {
-    const response = await this.sdk.portal.subtypes(
+    const response = await this.portal.subtypes(
       this.userToken,
       QuintessentialTypes.PHYSICAL_OBJECT
     );
 
     // Portal returns { data: { success: boolean, subtypes: [...] } }
-    // Return raw facts from Portal without conversion
     return response.data?.subtypes || [];
   }
 
@@ -63,7 +153,7 @@ export class PhysicalObjectsDomain {
       name: { _field: 'lh_object_name' },
     };
 
-    const response = await this.sdk.portal.modelPull(
+    const response = await this.portal.modelPull(
       this.userToken,
       kindUid,
       spec
@@ -117,7 +207,7 @@ export class PhysicalObjectsDomain {
       name: { _field: 'lh_object_name' },
     };
 
-    const result = await this.sdk.portal.modelPull(
+    const result = await this.portal.modelPull(
       this.userToken,
       newKindUid,
       spec
@@ -128,40 +218,6 @@ export class PhysicalObjectsDomain {
     }
 
     return result.data.result;
-  }
-
-  /**
-   * Get a single Physical Object instance by UID
-   *
-   * Fetches a physical object instance with position and dimensional aspects.
-   *
-   * @param uid - UID of the physical object instance to fetch
-   * @returns Physical Object instance with full data (position, dimensions)
-   * @throws Error if instance not found or not a Physical Object
-   *
-   * @example
-   * const pump = await sdk.physicalObjects.get(12345);
-   * console.log(pump.name); // "Pump #1"
-   * console.log(pump.position); // { x: 10, y: 20, z: 0 }
-   */
-  async get(uid: number): Promise<EntityData> {
-    const response = await this.sdk.portal.modelPull(
-      this.userToken,
-      uid,
-      PHYSICAL_OBJECT_SPEC
-    );
-
-    const result = response.data?.result;
-
-    if (!result) {
-      throw new Error('Physical Object instance not found');
-    }
-
-    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
-      throw new Error('Entity is not a Physical Object instance');
-    }
-
-    return result;
   }
 
   /**
@@ -189,7 +245,7 @@ export class PhysicalObjectsDomain {
   ): Promise<EntityData[]> {
     return this.sdk.getByKind({
       kindUid,
-      spec: PHYSICAL_OBJECT_SPEC,
+      spec: PHYSICAL_OBJECT_DEFAULT_SPEC,
       limit: options?.limit,
       offset: options?.offset,
     });
@@ -232,11 +288,11 @@ export class PhysicalObjectsDomain {
       data.description
     );
 
-    // Pull back full entity data with PHYSICAL_OBJECT_SPEC
-    const result = await this.sdk.portal.modelPull(
+    // Pull back full entity data with PHYSICAL_OBJECT_DEFAULT_SPEC
+    const result = await this.portal.modelPull(
       this.userToken,
       newInstanceUid,
-      PHYSICAL_OBJECT_SPEC
+      PHYSICAL_OBJECT_DEFAULT_SPEC
     );
 
     if (!result || !result.data?.result) {
