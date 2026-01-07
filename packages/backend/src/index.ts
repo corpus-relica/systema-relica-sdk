@@ -13,6 +13,7 @@ export * from './domain';
 // Adapters
 export * from './adapters/cache-adapter';
 export * from './adapters/pubsub-adapter';
+export * from './adapters/portal-client';
 
 // Specs
 export * from './specs/event-spec';
