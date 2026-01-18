@@ -223,7 +223,7 @@ export class RelicaBackendSDK implements EntityProducer {
     this.debug('Fetching from Portal:', uid);
     const response = await this.portalClient.modelPull(token, uid, resolvedSpec);
 
-    const entityData = response.result;
+    const entityData = response.data?.result;
 
     if (!entityData) {
       throw new Error(`Entity ${uid} not found`);
