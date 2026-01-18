@@ -222,7 +222,8 @@ export class RelicaBackendSDK implements EntityProducer {
     // Fetch from Portal
     this.debug('Fetching from Portal:', uid);
     const response = await this.portalClient.modelPull(token, uid, resolvedSpec);
-    const entityData = response.data?.result;
+
+    const entityData = response.result;
 
     if (!entityData) {
       throw new Error(`Entity ${uid} not found`);
@@ -245,7 +246,7 @@ export class RelicaBackendSDK implements EntityProducer {
 
     // Get classified entities
     const classifiedResponse = await this.portalClient.classified(token, query.kindUid);
-    const uids = classifiedResponse.data?.facts?.map((f: any) => f.lh_object_uid) || [];
+    const uids = classifiedResponse.facts?.map((f: any) => f.lh_object_uid) || [];
 
     this.debug(`Found ${uids.length} entities of kind ${query.kindUid}`);
 
@@ -564,7 +565,7 @@ export class RelicaBackendSDK implements EntityProducer {
       { name: { _field: 'lh_object_name' } }
     );
 
-    const kindName = kindData.data?.result?.name?.value;
+    const kindName = kindData.result?.name?.value;
     if (!kindName) {
       throw new Error(`Failed to retrieve name for kind ${kindUid}`);
     }
@@ -648,7 +649,7 @@ export class RelicaBackendSDK implements EntityProducer {
       { name: { _field: 'lh_object_name' } }
     );
 
-    const parentName = parentData.data?.result?.name?.value;
+    const parentName = parentData.result?.name?.value;
     if (!parentName) {
       throw new Error(`Failed to retrieve name for parent kind ${parentKindUid}`);
     }
@@ -1164,7 +1165,7 @@ export class RelicaBackendSDK implements EntityProducer {
       throw new Error(`Pull failed: ${pullResponse.error}`);
     }
 
-    const currentData = pullResponse.data?.result;
+    const currentData = pullResponse.result;
 
     // Build payload with existing UIDs + new values
     const payload = buildPayload(currentData);
