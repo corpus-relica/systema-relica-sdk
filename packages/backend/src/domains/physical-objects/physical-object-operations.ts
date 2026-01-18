@@ -14,6 +14,27 @@ import { DomainOperations } from '../base/domain-operations';
 import { PHYSICAL_OBJECT_SPEC } from '../../specs/physical-object-spec';
 import { TABLE_SPEC } from '../../specs/table-spec';
 
+// Import connection operations
+import {
+  connect as connectFn,
+  disconnect as disconnectFn,
+  areConnected as areConnectedFn,
+  getConnections as getConnectionsFn,
+  getMutualConnections as getMutualConnectionsFn,
+  ConnectionOperationsContext,
+} from './connections';
+
+// Import composition operations
+import {
+  makePartOf as makePartOfFn,
+  addPart as addPartFn,
+  removePart as removePartFn,
+  isPartOf as isPartOfFn,
+  getParts as getPartsFn,
+  getWholes as getWholesFn,
+  CompositionOperationsContext,
+} from './composition';
+
 /**
  * Default spec for physical object queries
  * Includes name, description, position, and dimensions
@@ -27,6 +48,17 @@ export const PHYSICAL_OBJECT_DEFAULT_SPEC = PHYSICAL_OBJECT_SPEC;
  * tangible entities that can be located in space and time.
  */
 export class PhysicalObjectOperations extends DomainOperations {
+  /**
+   * Get operation context for delegating to standalone functions
+   */
+  private get operationContext(): ConnectionOperationsContext & CompositionOperationsContext {
+    return {
+      sdk: this.sdk,
+      portal: this.portal,
+      userToken: this.userToken,
+    };
+  }
+
   /**
    * Get a table entity with full dimensional data
    *
@@ -305,8 +337,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Connect two physical objects
    *
-   * Creates a symmetric connection between two physical entities using relation UID 1487.
-   * The connection is bidirectional (A connected to B implies B connected to A).
+   * Creates a connection between two physical entities using relation UID 1487.
    *
    * @param aUid - UID of the first entity
    * @param bUid - UID of the second entity
@@ -316,13 +347,13 @@ export class PhysicalObjectOperations extends DomainOperations {
    * await sdk.physicalObjects.connect(10001, 10002);
    */
   async connect(aUid: number, bUid: number): Promise<void> {
-    await this.sdk.relateEntities(aUid, 1487, bUid);
+    return connectFn(this.operationContext, aUid, bUid);
   }
 
   /**
    * Disconnect two physical objects
    *
-   * Removes the symmetric connection between two physical entities.
+   * Removes the connection between two physical entities.
    * Uses relation UID 1487 ("is connected with").
    *
    * @param aUid - UID of the first entity
@@ -333,14 +364,14 @@ export class PhysicalObjectOperations extends DomainOperations {
    * await sdk.physicalObjects.disconnect(10001, 10002);
    */
   async disconnect(aUid: number, bUid: number): Promise<void> {
-    await this.portal.unrelate(this.userToken, aUid, 1487, bUid);
+    return disconnectFn(this.operationContext, aUid, bUid);
   }
 
   /**
    * Check if two physical objects are connected
    *
    * Verifies whether a direct connection exists between two entities
-   * using relation UID 1487. Works bidirectionally.
+   * using relation UID 1487.
    *
    * @param aUid - UID of the first entity
    * @param bUid - UID of the second entity
@@ -353,12 +384,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * }
    */
   async areConnected(aUid: number, bUid: number): Promise<boolean> {
-    const entityA = await this.sdk.get(aUid, {
-      connections: { _via: 1487, _array: true },
-    });
-
-    const connections = (entityA.connections || []) as Array<{ _uid: number }>;
-    return connections.some((conn) => conn._uid === bUid);
+    return areConnectedFn(this.operationContext, aUid, bUid);
   }
 
   /**
@@ -391,70 +417,7 @@ export class PhysicalObjectOperations extends DomainOperations {
       kindUid?: number;
     }
   ): Promise<EntityData[]> {
-    const depth = options?.depth ?? 1;
-    const kindUid = options?.kindUid;
-
-    // Build recursive spec for depth traversal
-    const buildConnectionSpec = (currentDepth: number): any => {
-      const connSpec: any = {
-        _via: 1487,
-        _array: true,
-        _uid: { _field: '_uid' },
-        name: { _field: 'name' },
-        _taxonomy: { _field: '_taxonomy' },
-      };
-
-      if (currentDepth > 1) {
-        connSpec.connections = buildConnectionSpec(currentDepth - 1);
-      }
-
-      return connSpec;
-    };
-
-    const spec: EntitySpec = {
-      _uid: { _field: '_uid' },
-      name: { _field: 'name' },
-      _taxonomy: { _field: '_taxonomy' },
-      connections: buildConnectionSpec(depth),
-    };
-
-    const entity = await this.sdk.get(uid, spec);
-    let connections = (entity.connections || []) as EntityData[];
-
-    // Filter by kind if specified
-    if (kindUid) {
-      connections = connections.filter((conn) =>
-        (conn._taxonomy as number[])?.includes(kindUid)
-      );
-    }
-
-    // Flatten nested connections and remove duplicates (circular detection)
-    const visited = new Set<number>([uid]);
-    const flattenConnections = (
-      conns: EntityData[],
-      currentDepth: number
-    ): EntityData[] => {
-      const result: EntityData[] = [];
-      for (const conn of conns) {
-        const connUid = conn._uid as number;
-        if (!visited.has(connUid)) {
-          visited.add(connUid);
-          result.push(conn);
-
-          if (conn.connections && currentDepth < depth) {
-            result.push(
-              ...flattenConnections(
-                conn.connections as EntityData[],
-                currentDepth + 1
-              )
-            );
-          }
-        }
-      }
-      return result;
-    };
-
-    return flattenConnections(connections, 1);
+    return getConnectionsFn(this.operationContext, uid, options);
   }
 
   /**
@@ -476,18 +439,156 @@ export class PhysicalObjectOperations extends DomainOperations {
     aUid: number,
     bUid: number
   ): Promise<EntityData[]> {
-    // Get connections for both entities
-    const [connectionsA, connectionsB] = await Promise.all([
-      this.getConnections(aUid, { depth: 1 }),
-      this.getConnections(bUid, { depth: 1 }),
-    ]);
+    return getMutualConnectionsFn(this.operationContext, aUid, bUid);
+  }
 
-    // Find UIDs present in both lists
-    const uidsA = new Set(connectionsA.map((c) => c._uid));
-    const mutualConnections = connectionsB.filter((connB) =>
-      uidsA.has(connB._uid as number)
-    );
+  // ============================================================
+  // Composition Operations (Part-Whole Relationships)
+  // Uses IS_PART_OF relation (1190) - directional: part → whole
+  // ============================================================
 
-    return mutualConnections;
+  /**
+   * Make one entity a part of another (part → whole)
+   *
+   * Creates a directional IS_PART_OF relationship where the first entity
+   * becomes a component/part of the second entity (the whole).
+   *
+   * @param partUid - UID of the part entity
+   * @param wholeUid - UID of the whole/container entity
+   * @returns Object containing the created fact UID
+   *
+   * @example
+   * // Make screw part of wheel
+   * const result = await sdk.physicalObjects.makePartOf(screwUid, wheelUid);
+   * console.log(result.factUid); // UID of the created fact
+   */
+  async makePartOf(
+    partUid: number,
+    wholeUid: number
+  ): Promise<{ factUid: number }> {
+    return makePartOfFn(this.operationContext, partUid, wholeUid);
+  }
+
+  /**
+   * Add a part to a whole (convenience wrapper for makePartOf)
+   *
+   * Creates the same IS_PART_OF relationship as makePartOf but with
+   * reversed argument order for a more intuitive API when working
+   * from the whole's perspective.
+   *
+   * @param wholeUid - UID of the whole/container entity
+   * @param partUid - UID of the part entity to add
+   * @returns Object containing the created fact UID
+   *
+   * @example
+   * // Add screw to wheel (same effect as makePartOf(screwUid, wheelUid))
+   * const result = await sdk.physicalObjects.addPart(wheelUid, screwUid);
+   */
+  async addPart(
+    wholeUid: number,
+    partUid: number
+  ): Promise<{ factUid: number }> {
+    return addPartFn(this.operationContext, wholeUid, partUid);
+  }
+
+  /**
+   * Remove a part from a whole
+   *
+   * Removes the IS_PART_OF relationship between part and whole.
+   *
+   * @param wholeUid - UID of the whole/container entity
+   * @param partUid - UID of the part entity to remove
+   * @returns Promise that resolves when relationship is removed
+   *
+   * @example
+   * await sdk.physicalObjects.removePart(wheelUid, screwUid);
+   */
+  async removePart(wholeUid: number, partUid: number): Promise<void> {
+    return removePartFn(this.operationContext, wholeUid, partUid);
+  }
+
+  /**
+   * Check if one entity is a part of another
+   *
+   * Verifies whether a direct IS_PART_OF relationship exists.
+   *
+   * @param partUid - UID of the potential part entity
+   * @param wholeUid - UID of the potential whole entity
+   * @returns Object with isPartOf boolean
+   *
+   * @example
+   * const result = await sdk.physicalObjects.isPartOf(screwUid, wheelUid);
+   * if (result.isPartOf) {
+   *   console.log('Screw is part of wheel');
+   * }
+   */
+  async isPartOf(
+    partUid: number,
+    wholeUid: number
+  ): Promise<{ isPartOf: boolean }> {
+    return isPartOfFn(this.operationContext, partUid, wholeUid);
+  }
+
+  /**
+   * Get all parts of a whole entity
+   *
+   * Retrieves entities that are parts of the specified whole using reverse
+   * relation traversal. Supports depth traversal and kind filtering.
+   * Default depth is 1 (direct parts only). Automatically detects and
+   * prevents circular composition loops when depth > 1.
+   *
+   * @param wholeUid - UID of the whole/container entity
+   * @param options - Optional configuration
+   * @param options.depth - Traversal depth (default: 1, direct parts only)
+   * @param options.kindUid - Filter results by kind UID
+   * @returns Array of part entities
+   *
+   * @example
+   * // Get direct parts
+   * const parts = await sdk.physicalObjects.getParts(wheelUid);
+   *
+   * // Get all parts 2 levels deep
+   * const allParts = await sdk.physicalObjects.getParts(carUid, { depth: 2 });
+   *
+   * // Filter by kind
+   * const screws = await sdk.physicalObjects.getParts(wheelUid, { kindUid: SCREW_KIND_UID });
+   */
+  async getParts(
+    wholeUid: number,
+    options?: {
+      depth?: number;
+      kindUid?: number;
+    }
+  ): Promise<EntityData[]> {
+    return getPartsFn(this.operationContext, wholeUid, options);
+  }
+
+  /**
+   * Get all wholes (containers) that contain a part
+   *
+   * Retrieves entities that the specified part belongs to using forward
+   * relation traversal. Supports depth traversal for getting the full
+   * containment chain. Default depth is 1 (direct containers only).
+   * Automatically detects and prevents circular loops when depth > 1.
+   *
+   * @param partUid - UID of the part entity
+   * @param options - Optional configuration
+   * @param options.depth - Traversal depth (default: 1, direct wholes only)
+   * @returns Array of whole/container entities
+   *
+   * @example
+   * // Get direct containers
+   * const wholes = await sdk.physicalObjects.getWholes(screwUid);
+   *
+   * // Get full containment chain
+   * const allWholes = await sdk.physicalObjects.getWholes(screwUid, { depth: 3 });
+   */
+  async getWholes(
+    partUid: number,
+    options?: {
+      depth?: number;
+    }
+  ): Promise<EntityData[]> {
+    return getWholesFn(this.operationContext, partUid, options);
   }
 }
