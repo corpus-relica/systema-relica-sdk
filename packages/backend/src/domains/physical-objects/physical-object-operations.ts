@@ -14,6 +14,27 @@ import { DomainOperations } from '../base/domain-operations';
 import { PHYSICAL_OBJECT_SPEC } from '../../specs/physical-object-spec';
 import { TABLE_SPEC } from '../../specs/table-spec';
 
+// Import connection operations
+import {
+  connect as connectFn,
+  disconnect as disconnectFn,
+  areConnected as areConnectedFn,
+  getConnections as getConnectionsFn,
+  getMutualConnections as getMutualConnectionsFn,
+  ConnectionOperationsContext,
+} from './connections';
+
+// Import composition operations
+import {
+  makePartOf as makePartOfFn,
+  addPart as addPartFn,
+  removePart as removePartFn,
+  isPartOf as isPartOfFn,
+  getParts as getPartsFn,
+  getWholes as getWholesFn,
+  CompositionOperationsContext,
+} from './composition';
+
 /**
  * Default spec for physical object queries
  * Includes name, description, position, and dimensions
@@ -27,6 +48,17 @@ export const PHYSICAL_OBJECT_DEFAULT_SPEC = PHYSICAL_OBJECT_SPEC;
  * tangible entities that can be located in space and time.
  */
 export class PhysicalObjectOperations extends DomainOperations {
+  /**
+   * Get operation context for delegating to standalone functions
+   */
+  private get operationContext(): ConnectionOperationsContext & CompositionOperationsContext {
+    return {
+      sdk: this.sdk,
+      portal: this.portal,
+      userToken: this.userToken,
+    };
+  }
+
   /**
    * Get a table entity with full dimensional data
    *
@@ -305,8 +337,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Connect two physical objects
    *
-   * Creates a symmetric connection between two physical entities using relation UID 1487.
-   * The connection is bidirectional (A connected to B implies B connected to A).
+   * Creates a connection between two physical entities using relation UID 1487.
    *
    * @param aUid - UID of the first entity
    * @param bUid - UID of the second entity
@@ -316,13 +347,13 @@ export class PhysicalObjectOperations extends DomainOperations {
    * await sdk.physicalObjects.connect(10001, 10002);
    */
   async connect(aUid: number, bUid: number): Promise<void> {
-    await this.sdk.relateEntities(aUid, 1487, bUid);
+    return connectFn(this.operationContext, aUid, bUid);
   }
 
   /**
    * Disconnect two physical objects
    *
-   * Removes the symmetric connection between two physical entities.
+   * Removes the connection between two physical entities.
    * Uses relation UID 1487 ("is connected with").
    *
    * @param aUid - UID of the first entity
@@ -333,14 +364,14 @@ export class PhysicalObjectOperations extends DomainOperations {
    * await sdk.physicalObjects.disconnect(10001, 10002);
    */
   async disconnect(aUid: number, bUid: number): Promise<void> {
-    await this.portal.unrelate(this.userToken, aUid, 1487, bUid);
+    return disconnectFn(this.operationContext, aUid, bUid);
   }
 
   /**
    * Check if two physical objects are connected
    *
    * Verifies whether a direct connection exists between two entities
-   * using relation UID 1487. Works bidirectionally.
+   * using relation UID 1487.
    *
    * @param aUid - UID of the first entity
    * @param bUid - UID of the second entity
@@ -353,12 +384,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * }
    */
   async areConnected(aUid: number, bUid: number): Promise<boolean> {
-    const entityA = await this.sdk.get(aUid, {
-      connections: { _via: 1487, _array: true },
-    });
-
-    const connections = (entityA.connections || []) as Array<{ _uid: number }>;
-    return connections.some((conn) => conn._uid === bUid);
+    return areConnectedFn(this.operationContext, aUid, bUid);
   }
 
   /**
@@ -391,70 +417,7 @@ export class PhysicalObjectOperations extends DomainOperations {
       kindUid?: number;
     }
   ): Promise<EntityData[]> {
-    const depth = options?.depth ?? 1;
-    const kindUid = options?.kindUid;
-
-    // Build recursive spec for depth traversal
-    const buildConnectionSpec = (currentDepth: number): any => {
-      const connSpec: any = {
-        _via: 1487,
-        _array: true,
-        _uid: { _field: '_uid' },
-        name: { _field: 'name' },
-        _taxonomy: { _field: '_taxonomy' },
-      };
-
-      if (currentDepth > 1) {
-        connSpec.connections = buildConnectionSpec(currentDepth - 1);
-      }
-
-      return connSpec;
-    };
-
-    const spec: EntitySpec = {
-      _uid: { _field: '_uid' },
-      name: { _field: 'name' },
-      _taxonomy: { _field: '_taxonomy' },
-      connections: buildConnectionSpec(depth),
-    };
-
-    const entity = await this.sdk.get(uid, spec);
-    let connections = (entity.connections || []) as EntityData[];
-
-    // Filter by kind if specified
-    if (kindUid) {
-      connections = connections.filter((conn) =>
-        (conn._taxonomy as number[])?.includes(kindUid)
-      );
-    }
-
-    // Flatten nested connections and remove duplicates (circular detection)
-    const visited = new Set<number>([uid]);
-    const flattenConnections = (
-      conns: EntityData[],
-      currentDepth: number
-    ): EntityData[] => {
-      const result: EntityData[] = [];
-      for (const conn of conns) {
-        const connUid = conn._uid as number;
-        if (!visited.has(connUid)) {
-          visited.add(connUid);
-          result.push(conn);
-
-          if (conn.connections && currentDepth < depth) {
-            result.push(
-              ...flattenConnections(
-                conn.connections as EntityData[],
-                currentDepth + 1
-              )
-            );
-          }
-        }
-      }
-      return result;
-    };
-
-    return flattenConnections(connections, 1);
+    return getConnectionsFn(this.operationContext, uid, options);
   }
 
   /**
@@ -476,19 +439,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     aUid: number,
     bUid: number
   ): Promise<EntityData[]> {
-    // Get connections for both entities
-    const [connectionsA, connectionsB] = await Promise.all([
-      this.getConnections(aUid, { depth: 1 }),
-      this.getConnections(bUid, { depth: 1 }),
-    ]);
-
-    // Find UIDs present in both lists
-    const uidsA = new Set(connectionsA.map((c) => c._uid));
-    const mutualConnections = connectionsB.filter((connB) =>
-      uidsA.has(connB._uid as number)
-    );
-
-    return mutualConnections;
+    return getMutualConnectionsFn(this.operationContext, aUid, bUid);
   }
 
   // ============================================================
@@ -515,8 +466,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     partUid: number,
     wholeUid: number
   ): Promise<{ factUid: number }> {
-    const factUid = await this.sdk.relateEntities(partUid, 1190, wholeUid);
-    return { factUid };
+    return makePartOfFn(this.operationContext, partUid, wholeUid);
   }
 
   /**
@@ -538,7 +488,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     wholeUid: number,
     partUid: number
   ): Promise<{ factUid: number }> {
-    return this.makePartOf(partUid, wholeUid);
+    return addPartFn(this.operationContext, wholeUid, partUid);
   }
 
   /**
@@ -554,7 +504,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * await sdk.physicalObjects.removePart(wheelUid, screwUid);
    */
   async removePart(wholeUid: number, partUid: number): Promise<void> {
-    await this.portal.unrelate(this.userToken, partUid, 1190, wholeUid);
+    return removePartFn(this.operationContext, wholeUid, partUid);
   }
 
   /**
@@ -576,14 +526,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     partUid: number,
     wholeUid: number
   ): Promise<{ isPartOf: boolean }> {
-    const entity = await this.sdk.get(partUid, {
-      wholes: { _via: 1190, _array: true },
-    });
-
-    const wholes = (entity.wholes || []) as Array<{ _uid: number }>;
-    const isPartOf = wholes.some((w) => w._uid === wholeUid);
-
-    return { isPartOf };
+    return isPartOfFn(this.operationContext, partUid, wholeUid);
   }
 
   /**
@@ -617,68 +560,7 @@ export class PhysicalObjectOperations extends DomainOperations {
       kindUid?: number;
     }
   ): Promise<EntityData[]> {
-    const depth = options?.depth ?? 1;
-    const kindUid = options?.kindUid;
-
-    // Build recursive spec for depth traversal (reverse direction)
-    const buildPartsSpec = (currentDepth: number): any => {
-      const partsSpec: any = {
-        _via: 1190,
-        _reverse: true, // Get entities where this entity is the rh_object (whole)
-        _array: true,
-        _uid: { _field: '_uid' },
-        name: { _field: 'name' },
-        _taxonomy: { _field: '_taxonomy' },
-      };
-
-      if (currentDepth > 1) {
-        partsSpec.parts = buildPartsSpec(currentDepth - 1);
-      }
-
-      return partsSpec;
-    };
-
-    const spec: EntitySpec = {
-      _uid: { _field: '_uid' },
-      name: { _field: 'name' },
-      _taxonomy: { _field: '_taxonomy' },
-      parts: buildPartsSpec(depth),
-    };
-
-    const entity = await this.sdk.get(wholeUid, spec);
-    let parts = (entity.parts || []) as EntityData[];
-
-    // Filter by kind if specified
-    if (kindUid) {
-      parts = parts.filter((part) =>
-        (part._taxonomy as number[])?.includes(kindUid)
-      );
-    }
-
-    // Flatten nested parts and remove duplicates (circular detection)
-    const visited = new Set<number>([wholeUid]);
-    const flattenParts = (
-      partsList: EntityData[],
-      currentDepth: number
-    ): EntityData[] => {
-      const result: EntityData[] = [];
-      for (const part of partsList) {
-        const partUid = part._uid as number;
-        if (!visited.has(partUid)) {
-          visited.add(partUid);
-          result.push(part);
-
-          if (part.parts && currentDepth < depth) {
-            result.push(
-              ...flattenParts(part.parts as EntityData[], currentDepth + 1)
-            );
-          }
-        }
-      }
-      return result;
-    };
-
-    return flattenParts(parts, 1);
+    return getPartsFn(this.operationContext, wholeUid, options);
   }
 
   /**
@@ -707,58 +589,6 @@ export class PhysicalObjectOperations extends DomainOperations {
       depth?: number;
     }
   ): Promise<EntityData[]> {
-    const depth = options?.depth ?? 1;
-
-    // Build recursive spec for upward traversal (forward direction)
-    const buildWholesSpec = (currentDepth: number): any => {
-      const wholesSpec: any = {
-        _via: 1190,
-        _array: true,
-        _uid: { _field: '_uid' },
-        name: { _field: 'name' },
-        _taxonomy: { _field: '_taxonomy' },
-      };
-
-      if (currentDepth > 1) {
-        wholesSpec.wholes = buildWholesSpec(currentDepth - 1);
-      }
-
-      return wholesSpec;
-    };
-
-    const spec: EntitySpec = {
-      _uid: { _field: '_uid' },
-      name: { _field: 'name' },
-      _taxonomy: { _field: '_taxonomy' },
-      wholes: buildWholesSpec(depth),
-    };
-
-    const entity = await this.sdk.get(partUid, spec);
-    const wholes = (entity.wholes || []) as EntityData[];
-
-    // Flatten nested wholes and remove duplicates (circular detection)
-    const visited = new Set<number>([partUid]);
-    const flattenWholes = (
-      wholesList: EntityData[],
-      currentDepth: number
-    ): EntityData[] => {
-      const result: EntityData[] = [];
-      for (const whole of wholesList) {
-        const wholeUid = whole._uid as number;
-        if (!visited.has(wholeUid)) {
-          visited.add(wholeUid);
-          result.push(whole);
-
-          if (whole.wholes && currentDepth < depth) {
-            result.push(
-              ...flattenWholes(whole.wholes as EntityData[], currentDepth + 1)
-            );
-          }
-        }
-      }
-      return result;
-    };
-
-    return flattenWholes(wholes, 1);
+    return getWholesFn(this.operationContext, partUid, options);
   }
 }
