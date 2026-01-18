@@ -490,4 +490,275 @@ export class PhysicalObjectOperations extends DomainOperations {
 
     return mutualConnections;
   }
+
+  // ============================================================
+  // Composition Operations (Part-Whole Relationships)
+  // Uses IS_PART_OF relation (1190) - directional: part → whole
+  // ============================================================
+
+  /**
+   * Make one entity a part of another (part → whole)
+   *
+   * Creates a directional IS_PART_OF relationship where the first entity
+   * becomes a component/part of the second entity (the whole).
+   *
+   * @param partUid - UID of the part entity
+   * @param wholeUid - UID of the whole/container entity
+   * @returns Object containing the created fact UID
+   *
+   * @example
+   * // Make screw part of wheel
+   * const result = await sdk.physicalObjects.makePartOf(screwUid, wheelUid);
+   * console.log(result.factUid); // UID of the created fact
+   */
+  async makePartOf(
+    partUid: number,
+    wholeUid: number
+  ): Promise<{ factUid: number }> {
+    const factUid = await this.sdk.relateEntities(partUid, 1190, wholeUid);
+    return { factUid };
+  }
+
+  /**
+   * Add a part to a whole (convenience wrapper for makePartOf)
+   *
+   * Creates the same IS_PART_OF relationship as makePartOf but with
+   * reversed argument order for a more intuitive API when working
+   * from the whole's perspective.
+   *
+   * @param wholeUid - UID of the whole/container entity
+   * @param partUid - UID of the part entity to add
+   * @returns Object containing the created fact UID
+   *
+   * @example
+   * // Add screw to wheel (same effect as makePartOf(screwUid, wheelUid))
+   * const result = await sdk.physicalObjects.addPart(wheelUid, screwUid);
+   */
+  async addPart(
+    wholeUid: number,
+    partUid: number
+  ): Promise<{ factUid: number }> {
+    return this.makePartOf(partUid, wholeUid);
+  }
+
+  /**
+   * Remove a part from a whole
+   *
+   * Removes the IS_PART_OF relationship between part and whole.
+   *
+   * @param wholeUid - UID of the whole/container entity
+   * @param partUid - UID of the part entity to remove
+   * @returns Promise that resolves when relationship is removed
+   *
+   * @example
+   * await sdk.physicalObjects.removePart(wheelUid, screwUid);
+   */
+  async removePart(wholeUid: number, partUid: number): Promise<void> {
+    await this.portal.unrelate(this.userToken, partUid, 1190, wholeUid);
+  }
+
+  /**
+   * Check if one entity is a part of another
+   *
+   * Verifies whether a direct IS_PART_OF relationship exists.
+   *
+   * @param partUid - UID of the potential part entity
+   * @param wholeUid - UID of the potential whole entity
+   * @returns Object with isPartOf boolean
+   *
+   * @example
+   * const result = await sdk.physicalObjects.isPartOf(screwUid, wheelUid);
+   * if (result.isPartOf) {
+   *   console.log('Screw is part of wheel');
+   * }
+   */
+  async isPartOf(
+    partUid: number,
+    wholeUid: number
+  ): Promise<{ isPartOf: boolean }> {
+    const entity = await this.sdk.get(partUid, {
+      wholes: { _via: 1190, _array: true },
+    });
+
+    const wholes = (entity.wholes || []) as Array<{ _uid: number }>;
+    const isPartOf = wholes.some((w) => w._uid === wholeUid);
+
+    return { isPartOf };
+  }
+
+  /**
+   * Get all parts of a whole entity
+   *
+   * Retrieves entities that are parts of the specified whole using reverse
+   * relation traversal. Supports depth traversal and kind filtering.
+   * Default depth is 1 (direct parts only). Automatically detects and
+   * prevents circular composition loops when depth > 1.
+   *
+   * @param wholeUid - UID of the whole/container entity
+   * @param options - Optional configuration
+   * @param options.depth - Traversal depth (default: 1, direct parts only)
+   * @param options.kindUid - Filter results by kind UID
+   * @returns Array of part entities
+   *
+   * @example
+   * // Get direct parts
+   * const parts = await sdk.physicalObjects.getParts(wheelUid);
+   *
+   * // Get all parts 2 levels deep
+   * const allParts = await sdk.physicalObjects.getParts(carUid, { depth: 2 });
+   *
+   * // Filter by kind
+   * const screws = await sdk.physicalObjects.getParts(wheelUid, { kindUid: SCREW_KIND_UID });
+   */
+  async getParts(
+    wholeUid: number,
+    options?: {
+      depth?: number;
+      kindUid?: number;
+    }
+  ): Promise<EntityData[]> {
+    const depth = options?.depth ?? 1;
+    const kindUid = options?.kindUid;
+
+    // Build recursive spec for depth traversal (reverse direction)
+    const buildPartsSpec = (currentDepth: number): any => {
+      const partsSpec: any = {
+        _via: 1190,
+        _reverse: true, // Get entities where this entity is the rh_object (whole)
+        _array: true,
+        _uid: { _field: '_uid' },
+        name: { _field: 'name' },
+        _taxonomy: { _field: '_taxonomy' },
+      };
+
+      if (currentDepth > 1) {
+        partsSpec.parts = buildPartsSpec(currentDepth - 1);
+      }
+
+      return partsSpec;
+    };
+
+    const spec: EntitySpec = {
+      _uid: { _field: '_uid' },
+      name: { _field: 'name' },
+      _taxonomy: { _field: '_taxonomy' },
+      parts: buildPartsSpec(depth),
+    };
+
+    const entity = await this.sdk.get(wholeUid, spec);
+    let parts = (entity.parts || []) as EntityData[];
+
+    // Filter by kind if specified
+    if (kindUid) {
+      parts = parts.filter((part) =>
+        (part._taxonomy as number[])?.includes(kindUid)
+      );
+    }
+
+    // Flatten nested parts and remove duplicates (circular detection)
+    const visited = new Set<number>([wholeUid]);
+    const flattenParts = (
+      partsList: EntityData[],
+      currentDepth: number
+    ): EntityData[] => {
+      const result: EntityData[] = [];
+      for (const part of partsList) {
+        const partUid = part._uid as number;
+        if (!visited.has(partUid)) {
+          visited.add(partUid);
+          result.push(part);
+
+          if (part.parts && currentDepth < depth) {
+            result.push(
+              ...flattenParts(part.parts as EntityData[], currentDepth + 1)
+            );
+          }
+        }
+      }
+      return result;
+    };
+
+    return flattenParts(parts, 1);
+  }
+
+  /**
+   * Get all wholes (containers) that contain a part
+   *
+   * Retrieves entities that the specified part belongs to using forward
+   * relation traversal. Supports depth traversal for getting the full
+   * containment chain. Default depth is 1 (direct containers only).
+   * Automatically detects and prevents circular loops when depth > 1.
+   *
+   * @param partUid - UID of the part entity
+   * @param options - Optional configuration
+   * @param options.depth - Traversal depth (default: 1, direct wholes only)
+   * @returns Array of whole/container entities
+   *
+   * @example
+   * // Get direct containers
+   * const wholes = await sdk.physicalObjects.getWholes(screwUid);
+   *
+   * // Get full containment chain
+   * const allWholes = await sdk.physicalObjects.getWholes(screwUid, { depth: 3 });
+   */
+  async getWholes(
+    partUid: number,
+    options?: {
+      depth?: number;
+    }
+  ): Promise<EntityData[]> {
+    const depth = options?.depth ?? 1;
+
+    // Build recursive spec for upward traversal (forward direction)
+    const buildWholesSpec = (currentDepth: number): any => {
+      const wholesSpec: any = {
+        _via: 1190,
+        _array: true,
+        _uid: { _field: '_uid' },
+        name: { _field: 'name' },
+        _taxonomy: { _field: '_taxonomy' },
+      };
+
+      if (currentDepth > 1) {
+        wholesSpec.wholes = buildWholesSpec(currentDepth - 1);
+      }
+
+      return wholesSpec;
+    };
+
+    const spec: EntitySpec = {
+      _uid: { _field: '_uid' },
+      name: { _field: 'name' },
+      _taxonomy: { _field: '_taxonomy' },
+      wholes: buildWholesSpec(depth),
+    };
+
+    const entity = await this.sdk.get(partUid, spec);
+    const wholes = (entity.wholes || []) as EntityData[];
+
+    // Flatten nested wholes and remove duplicates (circular detection)
+    const visited = new Set<number>([partUid]);
+    const flattenWholes = (
+      wholesList: EntityData[],
+      currentDepth: number
+    ): EntityData[] => {
+      const result: EntityData[] = [];
+      for (const whole of wholesList) {
+        const wholeUid = whole._uid as number;
+        if (!visited.has(wholeUid)) {
+          visited.add(wholeUid);
+          result.push(whole);
+
+          if (whole.wholes && currentDepth < depth) {
+            result.push(
+              ...flattenWholes(whole.wholes as EntityData[], currentDepth + 1)
+            );
+          }
+        }
+      }
+      return result;
+    };
+
+    return flattenWholes(wholes, 1);
+  }
 }
