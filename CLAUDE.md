@@ -306,6 +306,50 @@ cd packages/frontend && npm publish && cd ../..
 **Example of what goes wrong:**
 If backend@1.1.1 depends on protocol@^1.0.0 instead of @^1.1.1, yarn may install an older protocol version nested in backend's node_modules, causing type errors in consuming projects.
 
+## Versioning Strategy
+
+This project follows **Semantic Versioning** with incremental releases.
+
+### Version Number Meaning
+
+- **MAJOR** (x.0.0): Breaking API changes
+- **MINOR** (0.x.0): New features, backward compatible
+- **PATCH** (0.0.x): Bug fixes, backward compatible
+
+### Guiding Principles
+
+1. **Release features incrementally** - Each completed feature gets a MINOR bump. Don't batch features waiting for "domain completion."
+
+2. **Bug fixes use PATCH** - Fix in v1.4.0? Release as v1.4.1.
+
+3. **Milestones are editorial, not encoded in versions** - When a domain is "complete," announce it in release notes and documentation, not in the version number itself.
+
+4. **Don't hold features hostage** - A working feature should be published. Consumers benefit from incremental access.
+
+**Example pattern:**
+```
+v1.4.0 - Feature A
+v1.4.1 - Bug fix
+v1.5.0 - Feature B
+v1.6.0 - Feature C ← "Domain X complete" announced in release notes
+v1.7.0 - Start next domain
+```
+
+### Pre-release Versions
+
+For local development iteration with Verdaccio:
+- Use `-dev.x` suffix: `1.5.0-dev.1`, `1.5.0-dev.2`
+- Remove suffix when publishing to GitHub Packages
+
+### Epic Planning
+
+For multi-issue epics, create a dedicated planning document (e.g., `docs/EPIC_NAME.md`) that tracks:
+- Phases and their issues
+- Version targets per phase
+- Current progress
+
+This keeps CLAUDE.md stable while epic-specific details live in their own documents.
+
 ### Local Development Against Consuming Project
 
 Use Verdaccio for iterative local development:
