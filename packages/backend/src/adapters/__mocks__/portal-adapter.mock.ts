@@ -95,17 +95,13 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
       // Wrap entity data in Portal API response structure
       return {
-        data: {
-          result: entityData
-        }
+        result: entityData
       };
     }
 
-    // Default: return null result (not found)
+    // Default: return null (not found)
     return {
-      data: {
-        result: null
-      }
+      result: null
     };
   }
 

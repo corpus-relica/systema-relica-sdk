@@ -4,9 +4,10 @@
  * TDD tests for composition operations using relation UID 1190 ("is part of")
  * Tests directional part-whole relationships between physical entities.
  *
- * Key difference from connections:
- * - IS_CONNECTED_TO (1487) is symmetric - order doesn't matter
- * - IS_PART_OF (1190) is directional - part → whole
+ * Note: All relations are directional in expression (lh_object → rh_object).
+ * IS_PART_OF has clear semantic directionality (part is part of whole),
+ * while IS_CONNECTED_TO expresses bidirectional connectivity conceptually
+ * but is still stored with specific lh/rh ordering.
  */
 
 import { PhysicalObjectOperations } from '../physical-object-operations';
