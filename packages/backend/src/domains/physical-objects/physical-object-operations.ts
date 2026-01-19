@@ -35,6 +35,17 @@ import {
   CompositionOperationsContext,
 } from './composition';
 
+// Import containment operations
+import {
+  putIn as putInFn,
+  putInto as putIntoFn,
+  takeOut as takeOutFn,
+  contains as containsFn,
+  getContents as getContentsFn,
+  getContainers as getContainersFn,
+  ContainmentOperationsContext,
+} from './containment';
+
 /**
  * Default spec for physical object queries
  * Includes name, description, position, and dimensions
@@ -51,7 +62,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Get operation context for delegating to standalone functions
    */
-  private get operationContext(): ConnectionOperationsContext & CompositionOperationsContext {
+  private get operationContext(): ConnectionOperationsContext & CompositionOperationsContext & ContainmentOperationsContext {
     return {
       sdk: this.sdk,
       portal: this.portal,
@@ -590,5 +601,155 @@ export class PhysicalObjectOperations extends DomainOperations {
     }
   ): Promise<EntityData[]> {
     return getWholesFn(this.operationContext, partUid, options);
+  }
+
+  // ============================================================
+  // Containment Operations (Spatial Enclosure Relationships)
+  // Uses IS_CONTAINED_BY relation (4692) - directional: item → container
+  // ============================================================
+
+  /**
+   * Put an item into a container (item → container)
+   *
+   * Creates a directional IS_CONTAINED_BY relationship where the item
+   * is spatially enclosed within the container.
+   *
+   * @param containerUid - UID of the container entity
+   * @param itemUid - UID of the item entity to place inside
+   * @returns Object containing the created fact UID
+   *
+   * @example
+   * // Put tool into drawer
+   * const result = await sdk.physicalObjects.putIn(drawerUid, toolUid);
+   * console.log(result.factUid); // UID of the created fact
+   */
+  async putIn(
+    containerUid: number,
+    itemUid: number
+  ): Promise<{ factUid: number }> {
+    return putInFn(this.operationContext, containerUid, itemUid);
+  }
+
+  /**
+   * Put an item into a container (convenience wrapper)
+   *
+   * Creates the same IS_CONTAINED_BY relationship as putIn but with
+   * reversed argument order for a more intuitive API when working
+   * from the item's perspective.
+   *
+   * @param itemUid - UID of the item entity
+   * @param containerUid - UID of the container entity
+   * @returns Object containing the created fact UID
+   *
+   * @example
+   * // Put tool into drawer (same effect as putIn(drawerUid, toolUid))
+   * const result = await sdk.physicalObjects.putInto(toolUid, drawerUid);
+   */
+  async putInto(
+    itemUid: number,
+    containerUid: number
+  ): Promise<{ factUid: number }> {
+    return putIntoFn(this.operationContext, itemUid, containerUid);
+  }
+
+  /**
+   * Take an item out of a container
+   *
+   * Removes the IS_CONTAINED_BY relationship between item and container.
+   *
+   * @param containerUid - UID of the container entity
+   * @param itemUid - UID of the item entity to remove
+   * @returns Promise that resolves when relationship is removed
+   *
+   * @example
+   * await sdk.physicalObjects.takeOut(drawerUid, toolUid);
+   */
+  async takeOut(containerUid: number, itemUid: number): Promise<void> {
+    return takeOutFn(this.operationContext, containerUid, itemUid);
+  }
+
+  /**
+   * Check if a container contains a specific item
+   *
+   * Verifies whether a direct IS_CONTAINED_BY relationship exists.
+   *
+   * @param containerUid - UID of the potential container entity
+   * @param itemUid - UID of the potential contained item
+   * @returns Object with contains boolean
+   *
+   * @example
+   * const result = await sdk.physicalObjects.contains(drawerUid, toolUid);
+   * if (result.contains) {
+   *   console.log('Drawer contains tool');
+   * }
+   */
+  async contains(
+    containerUid: number,
+    itemUid: number
+  ): Promise<{ contains: boolean }> {
+    return containsFn(this.operationContext, containerUid, itemUid);
+  }
+
+  /**
+   * Get all contents of a container entity
+   *
+   * Retrieves entities that are contained within the specified container using reverse
+   * relation traversal. Supports depth traversal and kind filtering.
+   * Default depth is 1 (direct contents only). Automatically detects and
+   * prevents circular containment loops when depth > 1.
+   *
+   * @param containerUid - UID of the container entity
+   * @param options - Optional configuration
+   * @param options.depth - Traversal depth (default: 1, direct contents only)
+   * @param options.kindUid - Filter results by kind UID
+   * @returns Array of contained entities
+   *
+   * @example
+   * // Get direct contents
+   * const contents = await sdk.physicalObjects.getContents(drawerUid);
+   *
+   * // Get all contents 2 levels deep
+   * const allContents = await sdk.physicalObjects.getContents(cabinetUid, { depth: 2 });
+   *
+   * // Filter by kind
+   * const tools = await sdk.physicalObjects.getContents(drawerUid, { kindUid: TOOL_KIND_UID });
+   */
+  async getContents(
+    containerUid: number,
+    options?: {
+      depth?: number;
+      kindUid?: number;
+    }
+  ): Promise<EntityData[]> {
+    return getContentsFn(this.operationContext, containerUid, options);
+  }
+
+  /**
+   * Get all containers that contain an item
+   *
+   * Retrieves entities that the specified item is contained within using forward
+   * relation traversal. Supports depth traversal for getting the full
+   * containment chain. Default depth is 1 (direct containers only).
+   * Automatically detects and prevents circular loops when depth > 1.
+   *
+   * @param itemUid - UID of the item entity
+   * @param options - Optional configuration
+   * @param options.depth - Traversal depth (default: 1, direct containers only)
+   * @returns Array of container entities
+   *
+   * @example
+   * // Get direct containers
+   * const containers = await sdk.physicalObjects.getContainers(toolUid);
+   *
+   * // Get full containment chain
+   * const allContainers = await sdk.physicalObjects.getContainers(toolUid, { depth: 3 });
+   */
+  async getContainers(
+    itemUid: number,
+    options?: {
+      depth?: number;
+    }
+  ): Promise<EntityData[]> {
+    return getContainersFn(this.operationContext, itemUid, options);
   }
 }
