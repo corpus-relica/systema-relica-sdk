@@ -36,8 +36,8 @@ Spatial, structural, and compositional operations for physical entities.
 | #21 | [PO-1] Kind Definition Operations | ✅ Done | v1.4.0 |
 | #22 | [PO-2] Instance Creation Operations | ✅ Done | v1.4.0 |
 | #23 | [PO-3] Connection Operations | ✅ Done | v1.4.0 |
-| #24 | [PO-4] Composition Operations | 🔲 Pending | v1.5.0 |
-| #25 | [PO-5] Containment Operations | 🔲 Pending | v1.6.0 |
+| #24 | [PO-4] Composition Operations | ✅ Done | v1.5.0 |
+| #25 | [PO-5] Containment Operations | ✅ Done | v1.6.0 |
 | #26 | [PO-6] Location Operations | 🔲 Pending | v1.7.0 |
 | #27 | [PO-7] Frontend Behaviors | 🔲 Pending | v1.8.0 |
 
@@ -108,7 +108,7 @@ Core fact operations and temporal query support.
 | Phase | Domain | Issues | Completed | Target Version |
 |-------|--------|--------|-----------|----------------|
 | 0 | Foundation | 3 | 3 | v1.4.0 ✅ |
-| 1 | Physical Object | 7 | 3 | v1.4.0 → v1.8.0 |
+| 1 | Physical Object | 7 | 5 | v1.4.0 → v1.8.0 |
 | 2 | Aspect | 5 | 0 | v1.9.0 → v1.13.0 |
 | 3 | State | 4 | 0 | v1.14.0 → v1.17.0 |
 | 4 | Occurrence | 6 | 0 | v1.18.0 → v1.23.0 |
@@ -123,6 +123,8 @@ Core fact operations and temporal query support.
 | Version | Date | Milestone |
 |---------|------|-----------|
 | v1.4.0 | 2026-01-07 | Foundation complete, Physical Object partial (kinds, instances, connections) |
+| v1.5.0 | 2026-01-18 | Physical Object composition operations |
+| v1.6.0 | 2026-01-19 | Physical Object containment operations |
 
 ---
 
