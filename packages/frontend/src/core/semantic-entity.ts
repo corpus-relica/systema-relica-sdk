@@ -242,7 +242,15 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         args: { locationUid }
       };
 
-      await this._sdk.executeCommand(command);
+      const rollback = this._optimisticallyAddToArray('locations', locationUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticAdd('locations', locationUid);
+      } catch (error) {
+        rollback();
+        throw error;
+      }
     },
 
     async addPart(this: SemanticEntity, partUid: number) {
@@ -253,6 +261,136 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       };
 
       await this._sdk.executeCommand(command);
+    },
+
+    async connect(this: SemanticEntity, targetUid: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.CONNECT,
+        entityUid: this.getUid(),
+        args: { targetUid }
+      };
+
+      const rollback = this._optimisticallyAddToArray('connections', targetUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticAdd('connections', targetUid);
+      } catch (error) {
+        rollback();
+        throw error;
+      }
+    },
+
+    async disconnect(this: SemanticEntity, targetUid: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.DISCONNECT,
+        entityUid: this.getUid(),
+        args: { targetUid }
+      };
+
+      const rollback = this._optimisticallyRemoveFromArray('connections', targetUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticRemove('connections');
+      } catch (error) {
+        rollback();
+        throw error;
+      }
+    },
+
+    async putIn(this: SemanticEntity, itemUid: number) {
+      const containerUid = this.getUid();
+      const command: EntityCommand = {
+        type: EntityCommandType.PUT_IN,
+        entityUid: containerUid,
+        args: { itemUid, containerUid }
+      };
+
+      const rollback = this._optimisticallyAddToArray('contents', itemUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticAdd('contents', itemUid);
+      } catch (error) {
+        rollback();
+        throw error;
+      }
+    },
+
+    async takeOut(this: SemanticEntity, itemUid: number) {
+      const containerUid = this.getUid();
+      const command: EntityCommand = {
+        type: EntityCommandType.TAKE_OUT,
+        entityUid: containerUid,
+        args: { itemUid, containerUid }
+      };
+
+      const rollback = this._optimisticallyRemoveFromArray('contents', itemUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticRemove('contents');
+      } catch (error) {
+        rollback();
+        throw error;
+      }
+    },
+
+    async putInto(this: SemanticEntity, containerUid: number) {
+      const itemUid = this.getUid();
+      const command: EntityCommand = {
+        type: EntityCommandType.PUT_IN,
+        entityUid: itemUid,
+        args: { itemUid, containerUid }
+      };
+
+      const rollback = this._optimisticallyAddToArray('containers', containerUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticAdd('containers', containerUid);
+      } catch (error) {
+        rollback();
+        throw error;
+      }
+    },
+
+    async removeFrom(this: SemanticEntity, containerUid: number) {
+      const itemUid = this.getUid();
+      const command: EntityCommand = {
+        type: EntityCommandType.TAKE_OUT,
+        entityUid: itemUid,
+        args: { itemUid, containerUid }
+      };
+
+      const rollback = this._optimisticallyRemoveFromArray('containers', containerUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticRemove('containers');
+      } catch (error) {
+        rollback();
+        throw error;
+      }
+    },
+
+    async unlocate(this: SemanticEntity) {
+      const command: EntityCommand = {
+        type: EntityCommandType.UNLOCATE,
+        entityUid: this.getUid(),
+        args: {}
+      };
+
+      const rollback = this._optimisticallyClearArray('locations');
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticClear('locations');
+      } catch (error) {
+        rollback();
+        throw error;
+      }
     },
 
     async addAspect(this: SemanticEntity, aspectKind: number, value: any, uom?: number) {
@@ -351,6 +489,7 @@ export class SemanticEntity {
   private _methodCache: Map<string, Function> = new Map();
   public _lastFetched: number = Date.now();
   private _optimistic: boolean = false;
+  private _optimisticSnapshots: Map<string, any[]> = new Map();
 
   constructor(data: EntityData, sdk: RelicaFrontendSDK) {
     this._data = data;
@@ -510,6 +649,94 @@ export class SemanticEntity {
   }
 
   // ============ Optimistic Update Helpers ============
+  _ensureArray(key: string): any[] {
+    const data = this._data as any;
+    if (!Array.isArray(data[key])) {
+      data[key] = [];
+    }
+    return data[key];
+  }
+
+  _findByUid(items: any[], uid: number): any | undefined {
+    return items.find((item: any) => (item?._uid ?? item?.uid) === uid);
+  }
+
+  _optimisticallyAddToArray(key: string, uid: number): () => void {
+    const items = this._ensureArray(key);
+    const existing = this._findByUid(items, uid);
+
+    if (existing) {
+      existing._optimistic = true;
+      this._markOptimistic();
+      return () => {
+        delete existing._optimistic;
+        this._optimistic = false;
+      };
+    }
+
+    const entry = { _uid: uid, _optimistic: true };
+    items.push(entry);
+    this._markOptimistic();
+
+    return () => {
+      const data = this._data as any;
+      data[key] = (data[key] || []).filter((item: any) => item !== entry);
+      this._optimistic = false;
+    };
+  }
+
+  _confirmOptimisticAdd(key: string, uid: number): void {
+    const items = this._ensureArray(key);
+    const existing = this._findByUid(items, uid);
+    if (existing) {
+      delete existing._optimistic;
+    }
+    this._optimistic = false;
+  }
+
+  _optimisticallyRemoveFromArray(key: string, uid: number): () => void {
+    const items = this._ensureArray(key);
+    this._optimisticSnapshots.set(key, items.slice());
+    (this._data as any)[key] = items.filter(
+      (item: any) => (item?._uid ?? item?.uid) !== uid
+    );
+    this._markOptimistic();
+
+    return () => {
+      const snapshot = this._optimisticSnapshots.get(key);
+      if (snapshot) {
+        (this._data as any)[key] = snapshot;
+        this._optimisticSnapshots.delete(key);
+      }
+      this._optimistic = false;
+    };
+  }
+
+  _confirmOptimisticRemove(key: string): void {
+    this._optimisticSnapshots.delete(key);
+    this._optimistic = false;
+  }
+
+  _optimisticallyClearArray(key: string): () => void {
+    const items = this._ensureArray(key);
+    this._optimisticSnapshots.set(key, items.slice());
+    (this._data as any)[key] = [];
+    this._markOptimistic();
+
+    return () => {
+      const snapshot = this._optimisticSnapshots.get(key);
+      if (snapshot) {
+        (this._data as any)[key] = snapshot;
+        this._optimisticSnapshots.delete(key);
+      }
+      this._optimistic = false;
+    };
+  }
+
+  _confirmOptimisticClear(key: string): void {
+    this._optimisticSnapshots.delete(key);
+    this._optimistic = false;
+  }
 
   /**
    * Optimistically add state to entity data
