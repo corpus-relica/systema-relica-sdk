@@ -46,6 +46,15 @@ import {
   ContainmentOperationsContext,
 } from './containment';
 
+// Import location operations
+import {
+  locate as locateFn,
+  unlocate as unlocateFn,
+  isLocatedIn as isLocatedInFn,
+  getLocation as getLocationFn,
+  getLocatedIn as getLocatedInFn,
+  LocationOperationsContext,
+} from './location';
 /**
  * Default spec for physical object queries
  * Includes name, description, position, and dimensions
@@ -62,7 +71,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Get operation context for delegating to standalone functions
    */
-  private get operationContext(): ConnectionOperationsContext & CompositionOperationsContext & ContainmentOperationsContext {
+  private get operationContext(): ConnectionOperationsContext & CompositionOperationsContext & ContainmentOperationsContext & LocationOperationsContext {
     return {
       sdk: this.sdk,
       portal: this.portal,
@@ -751,5 +760,106 @@ export class PhysicalObjectOperations extends DomainOperations {
     }
   ): Promise<EntityData[]> {
     return getContainersFn(this.operationContext, itemUid, options);
+  }
+
+  // ============================================================
+  // Location Operations (Spatial Location Relationships)
+  // Uses IS_LOCATED_IN relation (5138) - directional: object → locator
+  // ============================================================
+
+  /**
+   * Relate an object to a locator (object → locator)
+   *
+   * Creates a directional IS_LOCATED_IN relationship where the object
+   * is located within the locator. This does not remove existing locations.
+   *
+   * @param objectUid - UID of the object entity
+   * @param locatorUid - UID of the locator entity
+   * @returns Object containing the created fact UID
+   *
+   * @example
+   * const result = await sdk.physicalObjects.locate(deskUid, officeUid);
+   * console.log(result.factUid); // UID of the created fact
+   */
+  async locate(
+    objectUid: number,
+    locatorUid: number
+  ): Promise<{ factUid: number }> {
+    return locateFn(this.operationContext, objectUid, locatorUid);
+  }
+
+  /**
+   * Remove all location relations for an object
+   *
+   * Removes every IS_LOCATED_IN relationship for the given object.
+   *
+   * @param objectUid - UID of the object entity
+   * @returns Promise that resolves when relationships are removed
+   *
+   * @example
+   * await sdk.physicalObjects.unlocate(deskUid);
+   */
+  async unlocate(objectUid: number): Promise<void> {
+    return unlocateFn(this.operationContext, objectUid);
+  }
+
+  /**
+   * Check if an object is located in a specific locator
+   *
+   * @param objectUid - UID of the object entity
+   * @param locatorUid - UID of the locator entity
+   * @returns Object with located boolean and optional factUids
+   *
+   * @example
+   * const result = await sdk.physicalObjects.isLocatedIn(deskUid, officeUid);
+   * if (result.located) {
+   *   console.log('Desk is located in office');
+   * }
+   */
+  async isLocatedIn(
+    objectUid: number,
+    locatorUid: number
+  ): Promise<{ located: boolean; factUids?: number[] }> {
+    return isLocatedInFn(this.operationContext, objectUid, locatorUid);
+  }
+
+  /**
+   * Get the first location for an object
+   *
+   * Returns the first located-in entity or null when none exist.
+   *
+   * @param objectUid - UID of the object entity
+   * @returns Location entity or null
+   *
+   * @example
+   * const location = await sdk.physicalObjects.getLocation(deskUid);
+   * console.log(location?.name?.value);
+   */
+  async getLocation(objectUid: number): Promise<EntityData | null> {
+    return getLocationFn(this.operationContext, objectUid);
+  }
+
+  /**
+   * Get entities located in a locator
+   *
+   * Retrieves entities that have IS_LOCATED_IN pointing to the locator.
+   * Supports optional kind filtering.
+   *
+   * @param locatorUid - UID of the locator entity
+   * @param options - Optional configuration
+   * @param options.kindUid - Filter results by kind UID
+   * @returns Array of located entities
+   *
+   * @example
+   * const contents = await sdk.physicalObjects.getLocatedIn(officeUid);
+   * const desks = await sdk.physicalObjects.getLocatedIn(officeUid, { kindUid: DESK_KIND_UID });
+   */
+  async getLocatedIn(
+    locatorUid: number,
+    options?: {
+      kindUid?: number;
+    }
+  ): Promise<EntityData[]> {
+    return getLocatedInFn(this.operationContext, locatorUid, options);
   }
 }
