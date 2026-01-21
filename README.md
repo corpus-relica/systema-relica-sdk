@@ -1,10 +1,14 @@
 # Systema Relica SDK
 
-A dual-architecture SDK for building semantic knowledge applications with Relica.
+A dual-architecture SDK for building semantic knowledge applications with Relica, grounded in Portal facts and a shared protocol.
 
 ## Overview
 
-This SDK provides a modern, scalable approach to semantic entity management with real-time collaboration. It uses a command/event pattern to separate backend data operations from frontend entity representation.
+This SDK is a thin, typed layer over Portal's fact model. The backend SDK translates domain intent (create, relate, move, connect) into Portal fact operations and broadcasts state changes; the frontend SDK consumes those events and exposes rich semantic entities with domain methods.
+
+The core idea: **facts are the source of truth**, and the SDK provides higher-level, domain-friendly operations so consumers don't hand-assemble facts.
+
+Also important: `sdk.get...` returns **semantic entities**, not plain objects. These entities are proxies with **category-specific APIs** attached (for example, physical objects can `connect`, `addPart`, `putIn`, etc.). Treat them as rich objects, not raw JSON.
 
 ## Architecture
 
@@ -27,6 +31,15 @@ This SDK provides a modern, scalable approach to semantic entity management with
    - Optimistic updates
    - Real-time WebSocket subscriptions
    - React Context and hooks ready
+
+### Mental Model
+
+- **Portal owns facts**: every domain operation reduces to "create/relate/unrelate" facts.
+- **Backend = producer**: enforces auth, talks to Portal, emits events, owns data access.
+- **Frontend = consumer**: holds local entity cache, exposes domain methods, does optimistic UI.
+- **Protocol = contract**: shared types, commands, and event shapes between producer/consumer.
+
+If something seems "extra" (like a pull spec), it usually exists to tell Portal which fields/relations to return so the SDK can hydrate rich entities.
 
 ## Installation
 
@@ -73,9 +86,12 @@ const event = await sdk.create(
   { name: 'Team Meeting' }
 );
 
-// Get entities
+// Get entities (optionally pass a pull spec to shape fields/relations)
 const events = await sdk.getByKind({
-  kindUid: QuintessentialTypes.OCCURRENCE
+  kindUid: QuintessentialTypes.OCCURRENCE,
+  spec: {
+    name: { _field: 'lh_object_name' }
+  }
 });
 ```
 
@@ -102,6 +118,24 @@ sdk.on('entity:created', (entity) => {
 // Get entity with rich methods
 const event = await sdk.getEntity(uid);
 console.log(event.name); // Property access
+// Example domain method (from frontend behaviors)
+await event.connect(otherUid);
+```
+
+### Pull Specs (EntitySpec)
+
+Portal's pull API only returns what you ask for. The SDK uses `EntitySpec` to shape fields and relations. Use this when you need related entities or non-default fields.
+
+```typescript
+const spec = {
+  name: { _field: 'lh_object_name' },
+  connections: {
+    _via: 1726,
+    _reverse: true,
+    _array: true,
+    name: { _field: 'lh_object_name' }
+  }
+};
 ```
 
 ## Development
@@ -125,6 +159,8 @@ yarn clean
 - `docs/ARCHITECTURE.md` - Comprehensive architecture specification
 - `docs/MIGRATION_GUIDE.md` - Migration guide with code comparison
 - `docs/STATUS.md` - Implementation status and known issues
+- `docs/SEMANTIC_API.md` - Portal primitives and domain operations
+- `docs/SEMANTIC_API_EPIC.md` - Domain roadmap and phase status
 
 ## License
 
