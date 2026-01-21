@@ -130,13 +130,15 @@ Portal's pull API only returns what you ask for. The SDK uses `EntitySpec` to sh
 const spec = {
   name: { _field: 'lh_object_name' },
   connections: {
-    _via: 1726,
+    _via: 1487,
     _reverse: true,
     _array: true,
     name: { _field: 'lh_object_name' }
   }
 };
 ```
+
+When `connections` are included in the pull spec, physical object entities can access them via `entity.getConnections()` (returns raw connection objects from pull data).
 
 ## Development
 

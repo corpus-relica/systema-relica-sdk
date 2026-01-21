@@ -281,6 +281,15 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
+    /**
+     * Get connected entities from pull data
+     * Requires connections to be included in the pull spec
+     */
+    getConnections(this: SemanticEntity) {
+      const data = this.getPullData() as any;
+      return data.connections || [];
+    },
+
     async disconnect(this: SemanticEntity, targetUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.DISCONNECT,
