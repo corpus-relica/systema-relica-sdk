@@ -22,6 +22,11 @@ export enum EntityCommandType {
   GET_PARTS = 'physicalObject.getParts',
   ADD_ASPECT = 'physicalObject.addAspect',
   SET_MATERIAL = 'physicalObject.setMaterial',
+  CONNECT = 'physicalObject.connect',
+  DISCONNECT = 'physicalObject.disconnect',
+  PUT_IN = 'physicalObject.putIn',
+  TAKE_OUT = 'physicalObject.takeOut',
+  UNLOCATE = 'physicalObject.unlocate',
 
   // Occurrence
   ADD_PARTICIPANT = 'occurrence.addParticipant',

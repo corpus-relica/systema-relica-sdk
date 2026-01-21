@@ -1067,6 +1067,53 @@ export class RelicaBackendSDK implements EntityProducer {
           newStateUid: command.args.newStateUid
         }];
 
+      case 'physicalObject.connect':
+        return [{
+          type: 'physicalObject.connect',
+          token,
+          entityUid: command.entityUid,
+          targetUid: command.args.targetUid
+        }];
+
+      case 'physicalObject.disconnect':
+        return [{
+          type: 'physicalObject.disconnect',
+          token,
+          entityUid: command.entityUid,
+          targetUid: command.args.targetUid
+        }];
+
+      case 'physicalObject.putIn':
+        return [{
+          type: 'physicalObject.putIn',
+          token,
+          itemUid: command.args.itemUid,
+          containerUid: command.args.containerUid
+        }];
+
+      case 'physicalObject.takeOut':
+        return [{
+          type: 'physicalObject.takeOut',
+          token,
+          itemUid: command.args.itemUid,
+          containerUid: command.args.containerUid
+        }];
+
+      case 'physicalObject.setLocation':
+        return [{
+          type: 'physicalObject.locate',
+          token,
+          objectUid: command.entityUid,
+          locatorUid: command.args.locationUid
+        }];
+
+      case 'physicalObject.unlocate':
+        return [{
+          type: 'physicalObject.unlocate',
+          token,
+          objectUid: command.entityUid
+        }];
+
       default:
         throw new Error(`Command type '${command.type}' not implemented`);
     }
@@ -1116,6 +1163,28 @@ export class RelicaBackendSDK implements EntityProducer {
 
       case 'succeedState':
         await this.succeedState(op.oldStateUid, op.newStateUid);
+        return { success: true };
+
+      case 'physicalObject.connect':
+        await this.physicalObjectOps.connect(op.entityUid, op.targetUid);
+        return { success: true };
+
+      case 'physicalObject.disconnect':
+        await this.physicalObjectOps.disconnect(op.entityUid, op.targetUid);
+        return { success: true };
+
+      case 'physicalObject.putIn':
+        return await this.physicalObjectOps.putIn(op.containerUid, op.itemUid);
+
+      case 'physicalObject.takeOut':
+        await this.physicalObjectOps.takeOut(op.containerUid, op.itemUid);
+        return { success: true };
+
+      case 'physicalObject.locate':
+        return await this.physicalObjectOps.locate(op.objectUid, op.locatorUid);
+
+      case 'physicalObject.unlocate':
+        await this.physicalObjectOps.unlocate(op.objectUid);
         return { success: true };
 
       default:
