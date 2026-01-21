@@ -91,6 +91,7 @@ describe('Frontend Physical Object Behaviors', () => {
 
       expect(typeof (physical as any).connect).toBe('function');
       expect(typeof (physical as any).disconnect).toBe('function');
+      expect(typeof (physical as any).getConnections).toBe('function');
       expect(typeof (physical as any).putIn).toBe('function');
       expect(typeof (physical as any).takeOut).toBe('function');
       expect(typeof (physical as any).putInto).toBe('function');
@@ -105,11 +106,30 @@ describe('Frontend Physical Object Behaviors', () => {
 
       expect((concept as any).connect).toBeUndefined();
       expect((concept as any).disconnect).toBeUndefined();
+      expect((concept as any).getConnections).toBeUndefined();
       expect((concept as any).putIn).toBeUndefined();
       expect((concept as any).takeOut).toBeUndefined();
       expect((concept as any).putInto).toBeUndefined();
       expect((concept as any).removeFrom).toBeUndefined();
       expect((concept as any).unlocate).toBeUndefined();
+    });
+  });
+
+  describe('entity.getConnections()', () => {
+    it('should return connections from pull data when present', () => {
+      const block = createPhysicalObject({
+        connections: [{ _uid: 200, name: { value: 'Target' } }]
+      });
+
+      const connections = (block as any).getConnections();
+      expect(connections).toEqual([{ _uid: 200, name: { value: 'Target' } }]);
+    });
+
+    it('should return empty array when connections are missing', () => {
+      const block = createPhysicalObject({ connections: undefined });
+
+      const connections = (block as any).getConnections();
+      expect(connections).toEqual([]);
     });
   });
 
