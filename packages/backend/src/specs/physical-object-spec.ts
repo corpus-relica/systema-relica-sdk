@@ -18,6 +18,14 @@ export const PHYSICAL_OBJECT_SPEC = {
       _field: "rh_object_name"
     }
   },
+  connected: {
+    _via: CONNECTED_TO,
+    _array: true,
+    _reverse: true,
+    name: {
+      _field: "lh_object_name"
+    }
+  },
   position: {
     _via: 4731, // "has position" relation
     _nested: {
