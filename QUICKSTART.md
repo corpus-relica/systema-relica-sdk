@@ -90,6 +90,67 @@ npm install
 yarn install
 ```
 
+## Usage Examples
+
+### Bidirectional Relation Traversal
+
+Query relationships in multiple directions using the `direction` parameter:
+
+**Backend SDK:**
+```typescript
+import { RelicaBackendSDK, RELATION_DIRECTIONS } from '@corpus-relica/sdk-backend';
+
+// Initialize SDK
+const backendSdk = new RelicaBackendSDK(portalClient, userToken);
+
+// Get outbound connections (default - entities this object connects to)
+const outbound = await backendSdk.physicalObjects.getConnections(tableUid);
+
+// Get inbound connections (entities connecting TO this object)
+const inbound = await backendSdk.physicalObjects.getConnections(tableUid, {
+  direction: 'inbound'
+});
+
+// Get all connections in both directions (merged and deduplicated)
+const allConnections = await backendSdk.physicalObjects.getConnections(tableUid, {
+  direction: RELATION_DIRECTIONS.BOTH
+});
+
+// Combine with depth traversal and kind filtering
+const deepInbound = await backendSdk.physicalObjects.getConnections(tableUid, {
+  direction: 'inbound',
+  depth: 2,
+  kindUid: PUMP_KIND_UID
+});
+```
+
+**Frontend SDK:**
+```typescript
+import { RelicaFrontendSDK } from '@corpus-relica/sdk-frontend';
+
+// Initialize SDK
+const frontendSdk = new RelicaFrontendSDK(apiBaseUrl);
+
+// Fetch entity with connection data
+const table = await frontendSdk.getPhysicalObject(tableUid);
+
+// Get outbound connections (default)
+const connections = table.getConnections();
+
+// Get inbound connections
+const inbound = table.getConnections('inbound');
+
+// Get all connections (both directions)
+const allConnections = table.getConnections('both');
+```
+
+**Key Points:**
+- Direction parameter is optional (defaults to `'outbound'` for backward compatibility)
+- `'outbound'`: Standard direction (entity → connected entities)
+- `'inbound'`: Reverse direction (entities → this entity)
+- `'both'`: Combines both directions with automatic deduplication
+- Use `RELATION_DIRECTIONS` constants for type-safe direction specification
+
 ## Updating SDK
 
 When you make changes:
