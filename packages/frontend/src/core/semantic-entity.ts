@@ -10,6 +10,7 @@ import {
   EntityCommand,
   EntityCommandType,
   QuintessentialTypes,
+  RelationDirection,
 } from '@corpus-relica/sdk-protocol';
 import type { RelicaFrontendSDK } from './frontend-sdk.js';
 
@@ -281,9 +282,52 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    getConnections(this: SemanticEntity) {
+    /**
+     * Get connections for this physical object
+     *
+     * Retrieves connected entities with support for directional traversal.
+     * Accesses local entity data fields populated by backend SDK.
+     *
+     * @param direction - Direction of relation traversal (default: 'outbound')
+     *   - 'outbound': Entities this object connects to (uses 'connections' field)
+     *   - 'inbound': Entities connecting to this object (uses 'connected' field)
+     *   - 'both': All connections in both directions (merged and deduplicated)
+     * @returns Array of connected SemanticEntity instances
+     *
+     * @example
+     * // Get outbound connections (default)
+     * const connections = entity.getConnections();
+     *
+     * // Get inbound connections
+     * const inbound = entity.getConnections('inbound');
+     *
+     * // Get all connections (both directions)
+     * const allConnections = entity.getConnections('both');
+     */
+    getConnections(this: SemanticEntity, direction: RelationDirection = 'outbound') {
       const data = this.getPullData() as any;
-      return data.connections || [];
+
+      if (direction === 'outbound') {
+        return data.connections || [];
+      } else if (direction === 'inbound') {
+        return data.connected || [];
+      } else if (direction === 'both') {
+        const outbound = data.connections || [];
+        const inbound = data.connected || [];
+
+        // Merge and deduplicate by _uid
+        const seenUids = new Set<number>();
+        return [...outbound, ...inbound].filter((conn: any) => {
+          const connUid = conn._uid;
+          if (seenUids.has(connUid)) {
+            return false;
+          }
+          seenUids.add(connUid);
+          return true;
+        });
+      }
+
+      return [];
     },
 
     async disconnect(this: SemanticEntity, targetUid: number) {

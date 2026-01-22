@@ -21,3 +21,6 @@ export * from './quintessential';
 
 // Relation type constants
 export * from './relations';
+
+// Relation direction constants
+export * from './constants';

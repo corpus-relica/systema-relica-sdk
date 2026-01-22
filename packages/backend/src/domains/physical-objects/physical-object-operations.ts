@@ -9,6 +9,7 @@ import {
   EntityData,
   EntitySpec,
   QuintessentialTypes,
+  RelationDirection,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { PHYSICAL_OBJECT_SPEC } from '../../specs/physical-object-spec';
@@ -410,19 +411,29 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Get all connections for a physical object
    *
-   * Retrieves connected entities with support for depth traversal and kind filtering.
-   * Default depth is 1 (direct connections only). Automatically detects and prevents
-   * circular connection loops when depth > 1.
+   * Retrieves connected entities with support for directional traversal,
+   * depth traversal, and kind filtering. Default depth is 1 (direct connections only).
+   * Automatically detects and prevents circular connection loops when depth > 1.
    *
    * @param uid - UID of the entity
    * @param options - Optional configuration
+   * @param options.direction - Direction of relation traversal (default: 'outbound')
+   *   - 'outbound': Follow relations from entity (uses 'connections' field)
+   *   - 'inbound': Follow relations to entity (uses 'connected' field with reverse)
+   *   - 'both': Combine outbound and inbound relations (merged and deduplicated)
    * @param options.depth - Traversal depth (default: 1, direct connections only)
    * @param options.kindUid - Filter results by kind UID
    * @returns Array of connected entities
    *
    * @example
-   * // Get direct connections
+   * // Get direct outbound connections (default)
    * const connections = await sdk.physicalObjects.getConnections(10001);
+   *
+   * // Get inbound connections (entities connecting TO this entity)
+   * const inbound = await sdk.physicalObjects.getConnections(10001, { direction: 'inbound' });
+   *
+   * // Get all connections (both directions)
+   * const allConnections = await sdk.physicalObjects.getConnections(10001, { direction: 'both' });
    *
    * // Get connections 2 levels deep
    * const deepConnections = await sdk.physicalObjects.getConnections(10001, { depth: 2 });
@@ -433,6 +444,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   async getConnections(
     uid: number,
     options?: {
+      direction?: RelationDirection;
       depth?: number;
       kindUid?: number;
     }

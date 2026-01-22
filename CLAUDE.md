@@ -376,6 +376,87 @@ async getEntity(
 }
 ```
 
+### Bidirectional Relation Traversal
+
+The SDK supports **bidirectional relation traversal** for querying relationships in multiple directions. This pattern is implemented for physical object connections and can be applied to other relation types.
+
+**Direction Parameter:**
+- `'outbound'` (default): Follow relations FROM the entity (standard direction)
+- `'inbound'`: Follow relations TO the entity (reverse direction)
+- `'both'`: Combine outbound and inbound (merged and deduplicated)
+
+**Backend SDK Example:**
+```typescript
+import { RELATION_DIRECTIONS } from '@corpus-relica/sdk-protocol';
+
+// Get outbound connections (default - backward compatible)
+const outbound = await backendSdk.physicalObjects.getConnections(tableUid);
+
+// Get inbound connections (entities connecting TO this table)
+const inbound = await backendSdk.physicalObjects.getConnections(tableUid, {
+  direction: 'inbound'
+});
+
+// Get all connections in both directions
+const allConnections = await backendSdk.physicalObjects.getConnections(tableUid, {
+  direction: RELATION_DIRECTIONS.BOTH
+});
+
+// Combine with other options (depth, kindUid filtering)
+const deepInbound = await backendSdk.physicalObjects.getConnections(tableUid, {
+  direction: 'inbound',
+  depth: 2,
+  kindUid: PUMP_KIND_UID
+});
+```
+
+**Frontend SDK Example:**
+```typescript
+// Frontend entities use the same direction parameter
+const table = await frontendSdk.getPhysicalObject(tableUid);
+
+// Get outbound connections (default)
+const connections = table.getConnections();
+
+// Get inbound connections
+const inbound = table.getConnections('inbound');
+
+// Get all connections
+const allConnections = table.getConnections('both');
+```
+
+**How It Works:**
+
+**Backend:**
+- `'outbound'` uses the `connections` field from PHYSICAL_OBJECT_SPEC
+- `'inbound'` uses the `connected` field (with `_reverse: true` in spec)
+- `'both'` fetches both fields, merges arrays, and deduplicates by UID
+
+**Frontend:**
+- Accesses local entity data fields populated by backend SDK
+- No additional API calls required for direction changes
+- Same deduplication logic for `'both'` direction
+
+**Backward Compatibility:**
+- Direction parameter is optional and defaults to `'outbound'`
+- Existing code continues to work without modification
+- New consumers can opt into bidirectional traversal as needed
+
+**Applying to Other Relation Types:**
+
+This pattern can be extended to other relations by:
+1. Adding inbound field to spec with `_reverse: true`
+2. Adding direction parameter to relation methods
+3. Implementing the same field-access logic
+
+Example for composition (part-whole):
+```typescript
+// getParts() could support:
+// - 'outbound': parts of this whole
+// - 'inbound': wholes containing this part
+// - 'both': all composition relationships
+```
+
 ### Updating Versions
 
 **IMPORTANT**: All three packages must always be kept at the same version number to avoid dependency mismatches.
