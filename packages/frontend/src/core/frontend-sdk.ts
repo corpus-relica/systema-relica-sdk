@@ -123,6 +123,303 @@ export class RelicaFrontendSDK implements EntityConsumer {
   }
 
   /**
+   * Get a physical object entity with PHYSICAL_OBJECT_SPEC by default
+   * 
+   * Convenience method that fetches entity with appropriate spec for
+   * physical objects (position, dimensions, connections).
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default)
+   * @returns Semantic entity with physical object data
+   * 
+   * @example
+   * ```typescript
+   * const table = await sdk.getPhysicalObject(123);
+   * const tableCustom = await sdk.getPhysicalObject(123, customSpec);
+   * ```
+   */
+  async getPhysicalObject(uid: number, spec?: EntitySpec | string): Promise<SemanticEntity> {
+    const specParam = spec || 'PHYSICAL_OBJECT_SPEC';
+    const encodedSpec = encodeURIComponent(
+      typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
+    );
+    
+    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+      headers: this.getHeaders()
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch physical object ${uid}: ${response.statusText}`);
+    }
+
+    const data: EntityData = await response.json();
+    const entity = new SemanticEntity(data, this);
+    
+    this.cache.set(uid, entity);
+    this.subscribeToEntity(uid);
+    
+    return entity;
+  }
+
+  /**
+   * Get an occurrence/event entity with EVENT_SPEC by default
+   * 
+   * Convenience method that fetches entity with appropriate spec for
+   * occurrences (period, participants, information).
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default)
+   * @returns Semantic entity with occurrence data
+   * 
+   * @example
+   * ```typescript
+   * const meeting = await sdk.getOccurrence(456);
+   * const meetingCustom = await sdk.getOccurrence(456, customSpec);
+   * ```
+   */
+  /**
+   * Get an occurrence/event entity with OCCURRENCE_SPEC by default
+   * 
+   * Convenience method that fetches entity with appropriate spec for
+   * occurrences (period and temporal context).
+   * 
+   * Note: For EVENT-specific entities (meetings, etc.), pass EVENT_SPEC
+   * for richer structure including participants and information.
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default)
+   * @returns Semantic entity with occurrence data
+   * 
+   * @example
+   * ```typescript
+   * const occurrence = await sdk.getOccurrence(456);
+   * const event = await sdk.getOccurrence(456, 'EVENT_SPEC'); // For events
+   * ```
+   */
+  async getOccurrence(uid: number, spec?: EntitySpec | string): Promise<SemanticEntity> {
+    const specParam = spec || 'OCCURRENCE_SPEC';
+    const encodedSpec = encodeURIComponent(
+      typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
+    );
+    
+    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+      headers: this.getHeaders()
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch occurrence ${uid}: ${response.statusText}`);
+    }
+
+    const data: EntityData = await response.json();
+    const entity = new SemanticEntity(data, this);
+    
+    this.cache.set(uid, entity);
+    this.subscribeToEntity(uid);
+    
+    return entity;
+  }
+
+  /**
+   * Get an aspect entity with QUANTIFIED_ASPECT_SPEC by default
+   * 
+   * Convenience method that fetches entity with appropriate spec for
+   * aspects (value, unit of measure, classification).
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default)
+   * @returns Semantic entity with aspect data
+   * 
+   * @example
+   * ```typescript
+   * const width = await sdk.getAspect(789);
+   * const color = await sdk.getAspect(790, 'QUALIFIED_ASPECT_SPEC');
+   * ```
+   */
+  async getAspect(uid: number, spec?: EntitySpec | string): Promise<SemanticEntity> {
+    const specParam = spec || 'QUANTIFIED_ASPECT_SPEC';
+    const encodedSpec = encodeURIComponent(
+      typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
+    );
+    
+    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+      headers: this.getHeaders()
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch aspect ${uid}: ${response.statusText}`);
+    }
+
+    const data: EntityData = await response.json();
+    const entity = new SemanticEntity(data, this);
+    
+    this.cache.set(uid, entity);
+    this.subscribeToEntity(uid);
+    
+    return entity;
+  }
+
+  /**
+   * Get a role entity with ROLE_SPEC by default
+   * 
+   * Convenience method that fetches entity with appropriate spec for
+   * roles (participation types in relationships).
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default)
+   * @returns Semantic entity with role data
+   * 
+   * @example
+   * ```typescript
+   * const authorRole = await sdk.getRole(111);
+   * const roleCustom = await sdk.getRole(111, customSpec);
+   * ```
+   */
+  async getRole(uid: number, spec?: EntitySpec | string): Promise<SemanticEntity> {
+    const specParam = spec || 'ROLE_SPEC';
+    const encodedSpec = encodeURIComponent(
+      typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
+    );
+    
+    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+      headers: this.getHeaders()
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch role ${uid}: ${response.statusText}`);
+    }
+
+    const data: EntityData = await response.json();
+    const entity = new SemanticEntity(data, this);
+    
+    this.cache.set(uid, entity);
+    this.subscribeToEntity(uid);
+    
+    return entity;
+  }
+
+  /**
+   * Get a relation entity with RELATION_SPEC by default
+   * 
+   * Convenience method that fetches entity with appropriate spec for
+   * relations (connection types between entities).
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default)
+   * @returns Semantic entity with relation data
+   * 
+   * @example
+   * ```typescript
+   * const partOfRelation = await sdk.getRelation(222);
+   * const relationCustom = await sdk.getRelation(222, customSpec);
+   * ```
+   */
+  async getRelation(uid: number, spec?: EntitySpec | string): Promise<SemanticEntity> {
+    const specParam = spec || 'RELATION_SPEC';
+    const encodedSpec = encodeURIComponent(
+      typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
+    );
+    
+    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+      headers: this.getHeaders()
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch relation ${uid}: ${response.statusText}`);
+    }
+
+    const data: EntityData = await response.json();
+    const entity = new SemanticEntity(data, this);
+    
+    this.cache.set(uid, entity);
+    this.subscribeToEntity(uid);
+    
+    return entity;
+  }
+
+  /**
+   * Get a state entity with STATE_SPEC by default
+   * 
+   * Convenience method that fetches entity with appropriate spec for
+   * states (aspects and succession/transitions).
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default)
+   * @returns Semantic entity with state data
+   * 
+   * @example
+   * ```typescript
+   * const activeState = await sdk.getState(333);
+   * const stateCustom = await sdk.getState(333, customSpec);
+   * ```
+   */
+  async getState(uid: number, spec?: EntitySpec | string): Promise<SemanticEntity> {
+    const specParam = spec || 'STATE_SPEC';
+    const encodedSpec = encodeURIComponent(
+      typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
+    );
+    
+    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+      headers: this.getHeaders()
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch state ${uid}: ${response.statusText}`);
+    }
+
+    const data: EntityData = await response.json();
+    const entity = new SemanticEntity(data, this);
+    
+    this.cache.set(uid, entity);
+    this.subscribeToEntity(uid);
+    
+    return entity;
+  }
+
+  /**
+   * Get entity with automatically inferred spec based on taxonomy
+   * 
+   * Delegates to backend's getWithInferredSpec() method via ?infer=true.
+   * Backend performs two-phase fetch to determine appropriate spec.
+   * 
+   * Useful for dynamic contexts where entity type is unknown
+   * (e.g., search results, generic entity browsers).
+   * 
+   * **Note:** Consuming app must route `?infer=true` to backend SDK's
+   * `getWithInferredSpec()` method.
+   * 
+   * @param uid - Entity UID
+   * @returns Semantic entity with inferred spec structure
+   * 
+   * @example
+   * ```typescript
+   * // Automatically applies correct spec based on entity's taxonomy
+   * const entity = await sdk.getWithInferredSpec(123);
+   * 
+   * // Backend determines if entity is physical object, event, aspect, etc.
+   * // and returns with appropriate spec
+   * ```
+   */
+  async getWithInferredSpec(uid: number): Promise<SemanticEntity> {
+    this.debug('Fetching entity with inferred spec:', uid);
+    
+    const response = await fetch(`${this.backendUrl}/entities/${uid}?infer=true`, {
+      headers: this.getHeaders()
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch entity with inferred spec ${uid}: ${response.statusText}`);
+    }
+
+    const data: EntityData = await response.json();
+    const entity = new SemanticEntity(data, this);
+    
+    this.cache.set(uid, entity);
+    this.subscribeToEntity(uid);
+    
+    return entity;
+  }
+
+  /**
    * Create new entity
    */
   async create(kindUid: number, data: any, spec?: EntitySpec): Promise<SemanticEntity> {

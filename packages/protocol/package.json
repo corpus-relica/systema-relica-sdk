@@ -1,6 +1,6 @@
 {
   "name": "@corpus-relica/sdk-protocol",
-  "version": "1.8.2",
+  "version": "1.8.3",
   "description": "Shared protocol and types for Relica dual-SDK architecture",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

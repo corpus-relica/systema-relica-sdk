@@ -23,7 +23,12 @@ import {
   IS_IN_STATE,
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
+import { OCCURRENCE_SPEC } from '../specs/occurrence-spec';
+import { PHYSICAL_OBJECT_SPEC } from '../specs/physical-object-spec';
 import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../specs/aspect-spec';
+import { ROLE_SPEC } from '../specs/role-spec';
+import { RELATION_SPEC } from '../specs/relation-spec';
+import { STATE_SPEC } from '../specs/state-spec';
 import {
   PhysicalObjectOperations,
   OccurrenceOperations,
@@ -195,6 +200,16 @@ export class RelicaBackendSDK implements EntityProducer {
       switch (specName) {
         case 'EVENT_SPEC':
           return EVENT_SPEC;
+        case 'OCCURRENCE_SPEC':
+          return OCCURRENCE_SPEC;
+        case 'PHYSICAL_OBJECT_SPEC':
+          return PHYSICAL_OBJECT_SPEC;
+        case 'ROLE_SPEC':
+          return ROLE_SPEC;
+        case 'RELATION_SPEC':
+          return RELATION_SPEC;
+        case 'STATE_SPEC':
+          return STATE_SPEC;
         default:
           throw new Error(`Unknown spec name: ${specName}`);
       }
@@ -220,7 +235,7 @@ export class RelicaBackendSDK implements EntityProducer {
     }
 
     // Fetch from Portal
-    this.debug('Fetching from Portal:', uid);
+    this.debug('Fetching from Portal:', uid, 'spec:', resolvedSpec);
     const response = await this.portalClient.modelPull(token, uid, resolvedSpec);
 
     const entityData = response.result;
@@ -262,6 +277,251 @@ export class RelicaBackendSDK implements EntityProducer {
     );
 
     return entities;
+  }
+
+  /**
+   * Get a physical object entity with PHYSICAL_OBJECT_SPEC by default
+   * 
+   * Convenience method that applies PHYSICAL_OBJECT_SPEC automatically,
+   * including position, dimensions, and connections.
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default PHYSICAL_OBJECT_SPEC)
+   * @returns Entity data with physical object structure
+   * 
+   * @example
+   * ```typescript
+   * const table = await sdk.getPhysicalObject(123);
+   * const tableCustom = await sdk.getPhysicalObject(123, CUSTOM_SPEC);
+   * ```
+   */
+  async getPhysicalObject(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
+    return this.get(uid, spec || PHYSICAL_OBJECT_SPEC);
+  }
+
+  /**
+   * Get an occurrence/event entity with EVENT_SPEC by default
+   * 
+   * Convenience method that applies EVENT_SPEC automatically,
+   * including period, participants, and information aspects.
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default EVENT_SPEC)
+   * @returns Entity data with occurrence structure
+   * 
+   * @example
+   * ```typescript
+   * const meeting = await sdk.getOccurrence(456);
+   * const meetingCustom = await sdk.getOccurrence(456, CUSTOM_SPEC);
+   * ```
+   */
+  /**
+   * Get an occurrence/event entity with OCCURRENCE_SPEC by default
+   * 
+   * Convenience method that applies OCCURRENCE_SPEC automatically,
+   * including period and basic temporal context.
+   * 
+   * Note: For EVENT-specific entities (meetings, etc.), consider using
+   * EVENT_SPEC directly via get(uid, EVENT_SPEC) for richer structure.
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default OCCURRENCE_SPEC)
+   * @returns Entity data with occurrence structure
+   * 
+   * @example
+   * ```typescript
+   * const occurrence = await sdk.getOccurrence(456);
+   * const event = await sdk.getOccurrence(456, EVENT_SPEC); // Use EVENT_SPEC for events
+   * ```
+   */
+  async getOccurrence(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
+    return this.get(uid, spec || OCCURRENCE_SPEC);
+  }
+
+  /**
+   * Get an aspect entity with QUANTIFIED_ASPECT_SPEC by default
+   * 
+   * Convenience method that applies QUANTIFIED_ASPECT_SPEC automatically,
+   * including value, unit of measure, and classification.
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default QUANTIFIED_ASPECT_SPEC)
+   * @returns Entity data with aspect structure
+   * 
+   * @example
+   * ```typescript
+   * const width = await sdk.getAspect(789);
+   * const widthCustom = await sdk.getAspect(789, QUALIFIED_ASPECT_SPEC);
+   * ```
+   */
+  async getAspect(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
+    return this.get(uid, spec || QUANTIFIED_ASPECT_SPEC);
+  }
+
+  /**
+   * Get a role entity with ROLE_SPEC by default
+   * 
+   * Convenience method that applies ROLE_SPEC automatically.
+   * Roles represent participation types in relationships.
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default ROLE_SPEC)
+   * @returns Entity data with role structure
+   * 
+   * @example
+   * ```typescript
+   * const authorRole = await sdk.getRole(111);
+   * const roleCustom = await sdk.getRole(111, CUSTOM_SPEC);
+   * ```
+   */
+  async getRole(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
+    return this.get(uid, spec || ROLE_SPEC);
+  }
+
+  /**
+   * Get a relation entity with RELATION_SPEC by default
+   * 
+   * Convenience method that applies RELATION_SPEC automatically.
+   * Relations are connection types between entities.
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default RELATION_SPEC)
+   * @returns Entity data with relation structure
+   * 
+   * @example
+   * ```typescript
+   * const partOfRelation = await sdk.getRelation(222);
+   * const relationCustom = await sdk.getRelation(222, CUSTOM_SPEC);
+   * ```
+   */
+  async getRelation(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
+    return this.get(uid, spec || RELATION_SPEC);
+  }
+
+  /**
+   * Get a state entity with STATE_SPEC by default
+   * 
+   * Convenience method that applies STATE_SPEC automatically,
+   * including aspects and state succession/transitions.
+   * 
+   * @param uid - Entity UID
+   * @param spec - Optional custom spec (overrides default STATE_SPEC)
+   * @returns Entity data with state structure
+   * 
+   * @example
+   * ```typescript
+   * const activeState = await sdk.getState(333);
+   * const stateCustom = await sdk.getState(333, CUSTOM_SPEC);
+   * ```
+   */
+  async getState(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
+    return this.get(uid, spec || STATE_SPEC);
+  }
+
+  /**
+   * Infer the appropriate spec from an entity's taxonomy
+   * 
+   * Walks the taxonomy array (most specific to general) to find the first
+   * quintessential type match and returns the corresponding spec.
+   * 
+   * Priority order (most specific to general):
+   * 1. PHYSICAL_OBJECT (730044) → PHYSICAL_OBJECT_SPEC
+   * 2. OCCURRENCE (193671) → EVENT_SPEC
+   * 3. ASPECT (790229) → QUANTIFIED_ASPECT_SPEC
+   * 4. ROLE (160170) → ROLE_SPEC
+   * 5. RELATION (2850) → RELATION_SPEC
+   * 6. STATE (790123) → STATE_SPEC
+   * 
+   * @param taxonomy - Array of kind UIDs from entity's _taxonomy field
+   * @returns Appropriate spec for the entity, or undefined if no match
+   */
+  private inferSpecFromTaxonomy(taxonomy: number[]): EntitySpec | undefined {
+    if (!taxonomy || taxonomy.length === 0) {
+      this.debug('No taxonomy provided for inference');
+      return undefined;
+    }
+
+    this.debug('Inferring spec from taxonomy:', taxonomy);
+
+    // Check for quintessential types in priority order
+    const QUINTESSENTIAL_TYPES = {
+      PHYSICAL_OBJECT: { uid: 730044, spec: PHYSICAL_OBJECT_SPEC, name: 'PHYSICAL_OBJECT' },
+      OCCURRENCE: { uid: 193671, spec: OCCURRENCE_SPEC, name: 'OCCURRENCE' },
+      ASPECT: { uid: 790229, spec: QUANTIFIED_ASPECT_SPEC, name: 'ASPECT' },
+      ROLE: { uid: 160170, spec: ROLE_SPEC, name: 'ROLE' },
+      RELATION: { uid: 2850, spec: RELATION_SPEC, name: 'RELATION' },
+      STATE: { uid: 790123, spec: STATE_SPEC, name: 'STATE' },
+    };
+
+    // Walk taxonomy to find first quintessential match
+    for (const typeUid of taxonomy) {
+      for (const [key, value] of Object.entries(QUINTESSENTIAL_TYPES)) {
+        if (typeUid === value.uid) {
+          this.debug(`Matched quintessential type: ${value.name} (UID ${value.uid})`);
+          return value.spec;
+        }
+      }
+    }
+
+    this.debug('No quintessential type match found in taxonomy');
+    return undefined;
+  }
+
+  /**
+   * Get entity with automatically inferred spec based on taxonomy
+   * 
+   * Two-phase fetch:
+   * 1. Fetch minimal entity to get _taxonomy
+   * 2. Infer appropriate spec from taxonomy
+   * 3. Refetch with full spec (or return minimal if no match)
+   * 
+   * Useful for dynamic contexts where entity type is unknown
+   * (e.g., search results, generic entity browsers).
+   * 
+   * @param uid - Entity UID
+   * @returns Entity data with inferred spec structure
+   * 
+   * @example
+   * ```typescript
+   * // Automatically applies correct spec based on entity's taxonomy
+   * const entity = await sdk.getWithInferredSpec(123);
+   * 
+   * // If entity is a physical object, returns with PHYSICAL_OBJECT_SPEC
+   * // If entity is an event, returns with EVENT_SPEC
+   * // etc.
+   * ```
+   */
+  async getWithInferredSpec(uid: number): Promise<EntityData> {
+    const token = this.ensureToken();
+
+    this.debug('Starting inferred spec fetch for UID:', uid);
+
+    // Phase 1: Fetch minimal entity with just taxonomy
+    const minimalSpec = {
+      _taxonomy: { _field: '_taxonomy' },
+      name: { _field: 'lh_object_name' },
+    };
+
+    this.debug('Fetching minimal entity for taxonomy extraction');
+    const minimalResponse = await this.portalClient.modelPull(token, uid, minimalSpec);
+    const minimalData = minimalResponse.result;
+
+    if (!minimalData) {
+      throw new Error(`Entity ${uid} not found`);
+    }
+
+    // Phase 2: Infer spec from taxonomy
+    const taxonomy = minimalData._taxonomy;
+    const inferredSpec = this.inferSpecFromTaxonomy(taxonomy);
+
+    if (!inferredSpec) {
+      this.debug('No spec inferred, returning minimal data');
+      return minimalData;
+    }
+
+    // Phase 3: Refetch with full inferred spec
+    this.debug('Refetching with inferred spec');
+    return this.get(uid, inferredSpec);
   }
 
   /**
