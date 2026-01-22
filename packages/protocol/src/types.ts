@@ -54,6 +54,15 @@ export interface EntityQuery {
 }
 
 /**
+ * Direction for relation traversal
+ *
+ * - 'outbound': Follow relations from entity (default)
+ * - 'inbound': Follow relations to entity (reverse direction)
+ * - 'both': Combine outbound and inbound relations
+ */
+export type RelationDirection = 'outbound' | 'inbound' | 'both';
+
+/**
  * Protocol message wrapper
  */
 export interface ProtocolMessage {
