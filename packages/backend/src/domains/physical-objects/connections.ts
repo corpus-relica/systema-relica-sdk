@@ -6,7 +6,7 @@
  * IS_CONNECTED_TO expresses bidirectional connectivity conceptually.
  */
 
-import { EntityData, EntitySpec } from '@corpus-relica/sdk-protocol';
+import { EntityData, EntitySpec, RelationDirection } from '@corpus-relica/sdk-protocol';
 import { RelicaBackendSDK } from '../../core/backend-sdk';
 import { PortalAPIClient } from '../../core/backend-sdk';
 
@@ -151,20 +151,30 @@ function flattenConnections(
 /**
  * Get all connections for a physical object
  *
- * Retrieves connected entities with support for depth traversal and kind filtering.
- * Default depth is 1 (direct connections only). Automatically detects and prevents
- * circular connection loops when depth > 1.
+ * Retrieves connected entities with support for directional traversal,
+ * depth traversal, and kind filtering. Default depth is 1 (direct connections only).
+ * Automatically detects and prevents circular connection loops when depth > 1.
  *
  * @param ctx - Operation context with SDK, Portal, and userToken
  * @param uid - UID of the entity
  * @param options - Optional configuration
+ * @param options.direction - Direction of relation traversal (default: 'outbound')
+ *   - 'outbound': Follow relations from entity (uses 'connections' field)
+ *   - 'inbound': Follow relations to entity (uses 'connected' field with reverse)
+ *   - 'both': Combine outbound and inbound relations (merged and deduplicated)
  * @param options.depth - Traversal depth (default: 1, direct connections only)
  * @param options.kindUid - Filter results by kind UID
  * @returns Array of connected entities
  *
  * @example
- * // Get direct connections
+ * // Get direct outbound connections (default)
  * const connections = await getConnections(ctx, 10001);
+ *
+ * // Get inbound connections (entities connecting TO this entity)
+ * const inbound = await getConnections(ctx, 10001, { direction: 'inbound' });
+ *
+ * // Get all connections (both directions)
+ * const allConnections = await getConnections(ctx, 10001, { direction: 'both' });
  *
  * // Get connections 2 levels deep
  * const deepConnections = await getConnections(ctx, 10001, { depth: 2 });
@@ -176,10 +186,12 @@ export async function getConnections(
   ctx: ConnectionOperationsContext,
   uid: number,
   options?: {
+    direction?: RelationDirection;
     depth?: number;
     kindUid?: number;
   }
 ): Promise<EntityData[]> {
+  const direction = options?.direction ?? 'outbound';
   const depth = options?.depth ?? 1;
   const kindUid = options?.kindUid;
 
@@ -187,11 +199,40 @@ export async function getConnections(
     _uid: { _field: '_uid' },
     name: { _field: 'name' },
     _taxonomy: { _field: '_taxonomy' },
-    connections: buildConnectionSpec(depth),
   };
 
+  // Add connection fields based on direction
+  if (direction === 'outbound' || direction === 'both') {
+    spec.connections = buildConnectionSpec(depth);
+  }
+  if (direction === 'inbound' || direction === 'both') {
+    spec.connected = buildConnectionSpec(depth);
+  }
+
   const entity = await ctx.sdk.get(uid, spec);
-  let connections = (entity.connections || []) as EntityData[];
+
+  let connections: EntityData[] = [];
+
+  // Collect connections based on direction
+  if (direction === 'outbound') {
+    connections = (entity.connections || []) as EntityData[];
+  } else if (direction === 'inbound') {
+    connections = (entity.connected || []) as EntityData[];
+  } else if (direction === 'both') {
+    const outbound = (entity.connections || []) as EntityData[];
+    const inbound = (entity.connected || []) as EntityData[];
+
+    // Merge and deduplicate by UID
+    const seenUids = new Set<number>();
+    connections = [...outbound, ...inbound].filter((conn) => {
+      const connUid = conn._uid as number;
+      if (seenUids.has(connUid)) {
+        return false;
+      }
+      seenUids.add(connUid);
+      return true;
+    });
+  }
 
   // Filter by kind if specified
   if (kindUid) {
