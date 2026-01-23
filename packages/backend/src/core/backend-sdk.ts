@@ -21,6 +21,7 @@ import {
   FactBatchResult,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_IN_STATE,
+  HAS_AS_ASPECT,
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 import { OCCURRENCE_SPEC } from '../specs/occurrence-spec';
@@ -1372,6 +1373,15 @@ export class RelicaBackendSDK implements EntityProducer {
           type: 'physicalObject.unlocate',
           token,
           objectUid: command.entityUid
+        }];
+
+      case 'physicalObject.removeAspect':
+        return [{
+          type: 'unrelate',
+          token,
+          lhUid: command.entityUid,
+          relTypeUid: HAS_AS_ASPECT, // 1727
+          rhUid: command.args.aspectUid
         }];
 
       default:
