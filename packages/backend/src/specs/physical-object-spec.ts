@@ -6,7 +6,7 @@
  * (position, dimensions).
  */
 
-import { HAS_ON_SCALE_AS_VALUE, CONNECTED_TO, IS_CONTAINED_BY } from '@corpus-relica/sdk-protocol';
+import { HAS_ON_SCALE_AS_VALUE, CONNECTED_TO, IS_CONTAINED_BY, IS_LOCATED_IN } from '@corpus-relica/sdk-protocol';
 
 export const PHYSICAL_OBJECT_SPEC = {
   name: { _field: 'lh_object_name' },
@@ -41,6 +41,23 @@ export const PHYSICAL_OBJECT_SPEC = {
     _array: true,
     name: {
       _field: "rh_object_name"
+    }
+  },
+  // Where this entity is located (outbound direction)
+  location: {
+    _via: IS_LOCATED_IN, // 5138 - "is located in" relation
+    _array: true,
+    name: {
+      _field: "rh_object_name"
+    }
+  },
+  // Things located IN this entity (inbound direction)
+  located: {
+    _via: IS_LOCATED_IN, // 5138 - "is located in" relation (reversed)
+    _array: true,
+    _reverse: true, // Location perspective: things located IN this
+    name: {
+      _field: "lh_object_name"
     }
   },
   position: {

@@ -236,6 +236,53 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
    * PHYSICAL_OBJECT - Physical entity methods
    */
   [QuintessentialTypes.PHYSICAL_OBJECT]: {
+    /**
+     * Get location(s) where this entity is located or things located in this entity
+     *
+     * Supports bidirectional location traversal:
+     * - 'outbound' (default): Where is this entity located?
+     * - 'inbound': What things are located IN this entity?
+     * - 'both': All location relationships (merged and deduplicated)
+     *
+     * @param direction - Direction to traverse location relationships
+     * @returns Array of entities (location or located things)
+     *
+     * @example
+     * // Get where this entity is located (default)
+     * const locations = entity.getLocation();
+     *
+     * // Get things located in this entity
+     * const located = entity.getLocation('inbound');
+     *
+     * // Get all location relationships
+     * const allLocations = entity.getLocation('both');
+     */
+    getLocation(this: SemanticEntity, direction: RelationDirection = 'outbound') {
+      const data = this.getPullData() as any;
+
+      if (direction === 'outbound') {
+        return data.location || [];
+      } else if (direction === 'inbound') {
+        return data.located || [];
+      } else if (direction === 'both') {
+        const outbound = data.location || [];
+        const inbound = data.located || [];
+
+        // Merge and deduplicate by _uid
+        const seenUids = new Set<number>();
+        return [...outbound, ...inbound].filter((loc: any) => {
+          const locUid = loc._uid;
+          if (seenUids.has(locUid)) {
+            return false;
+          }
+          seenUids.add(locUid);
+          return true;
+        });
+      }
+
+      return [];
+    },
+
     async setLocation(this: SemanticEntity, locationUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.SET_LOCATION,
