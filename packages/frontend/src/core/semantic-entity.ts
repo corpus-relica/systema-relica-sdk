@@ -311,6 +311,24 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
+    async removePart(this: SemanticEntity, partUid: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.REMOVE_PART,
+        entityUid: this.getUid(),
+        args: { partUid }
+      };
+
+      const rollback = this._optimisticallyRemoveFromArray('parts', partUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticRemove('parts');
+      } catch (error) {
+        rollback();
+        throw error;
+      }
+    },
+
     async connect(this: SemanticEntity, targetUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.CONNECT,
@@ -411,6 +429,24 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
     getContainers(this: SemanticEntity): SemanticEntity[] {
       const data = this.getPullData() as any;
       return data.containers || [];
+    },
+
+    /**
+     * Get parts that make up this whole
+     * Returns empty array if this entity has no parts
+     */
+    getParts(this: SemanticEntity): SemanticEntity[] {
+      const data = this.getPullData() as any;
+      return data.parts || [];
+    },
+
+    /**
+     * Get the whole entity that this is a part of
+     * Returns null if this entity is not part of anything
+     */
+    getWhole(this: SemanticEntity): SemanticEntity | null {
+      const data = this.getPullData() as any;
+      return data.whole || null;
     },
 
     async putIn(this: SemanticEntity, itemUid: number) {
