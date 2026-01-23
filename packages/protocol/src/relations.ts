@@ -80,16 +80,18 @@ export const IS_PART_OF = 1190 as const;
 export const IS_LOCATED_IN = 5138 as const;
 
 /**
- * IS_CONTAINED_IN (4692)
+ * IS_CONTAINED_BY (4692)
  *
  * Indicates physical containment where one object is enclosed by another.
  * Implies a containment volume but not necessarily a structural part-whole relationship.
  *
+ * Official Gellish term: "is contained by" (synonym of "containment of an individual physical object")
+ *
  * @example
- * "document-bundle" IS_CONTAINED_IN "filing-cabinet"
- * "sample-A" IS_CONTAINED_IN "test-tube-5"
+ * "document-bundle" IS_CONTAINED_BY "filing-cabinet"
+ * "sample-A" IS_CONTAINED_BY "test-tube-5"
  */
-export const IS_CONTAINED_IN = 4692 as const;
+export const IS_CONTAINED_BY = 4692 as const;
 
 /**
  * CONNECTED_TO (1487)
