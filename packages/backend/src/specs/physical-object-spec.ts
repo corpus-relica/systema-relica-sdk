@@ -6,7 +6,7 @@
  * (position, dimensions).
  */
 
-import { HAS_ON_SCALE_AS_VALUE, CONNECTED_TO } from '@corpus-relica/sdk-protocol';
+import { HAS_ON_SCALE_AS_VALUE, CONNECTED_TO, IS_CONTAINED_BY } from '@corpus-relica/sdk-protocol';
 
 export const PHYSICAL_OBJECT_SPEC = {
   name: { _field: 'lh_object_name' },
@@ -24,6 +24,23 @@ export const PHYSICAL_OBJECT_SPEC = {
     _reverse: true,
     name: {
       _field: "lh_object_name"
+    }
+  },
+  // Items contained inside this container (container perspective)
+  contained: {
+    _via: IS_CONTAINED_BY, // 4692 - "is contained by" relation (reversed)
+    _array: true,
+    _reverse: true, // Container perspective: items contained BY this
+    name: {
+      _field: "lh_object_name"
+    }
+  },
+  // Containers that hold this item (item perspective)
+  containers: {
+    _via: IS_CONTAINED_BY, // 4692 - "is contained by" relation
+    _array: true,
+    name: {
+      _field: "rh_object_name"
     }
   },
   position: {

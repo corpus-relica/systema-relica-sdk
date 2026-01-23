@@ -348,6 +348,24 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
+    /**
+     * Get items contained inside this container
+     * Returns empty array if container is empty
+     */
+    getContained(this: SemanticEntity): SemanticEntity[] {
+      const data = this.getPullData() as any;
+      return data.contained || [];
+    },
+
+    /**
+     * Get containers holding this item
+     * Returns empty array if not contained in anything
+     */
+    getContainers(this: SemanticEntity): SemanticEntity[] {
+      const data = this.getPullData() as any;
+      return data.containers || [];
+    },
+
     async putIn(this: SemanticEntity, itemUid: number) {
       const containerUid = this.getUid();
       const command: EntityCommand = {
@@ -356,11 +374,11 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         args: { itemUid, containerUid }
       };
 
-      const rollback = this._optimisticallyAddToArray('contents', itemUid);
+      const rollback = this._optimisticallyAddToArray('contained', itemUid);
 
       try {
         await this._sdk.executeCommand(command);
-        this._confirmOptimisticAdd('contents', itemUid);
+        this._confirmOptimisticAdd('contained', itemUid);
       } catch (error) {
         rollback();
         throw error;
@@ -375,11 +393,11 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         args: { itemUid, containerUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArray('contents', itemUid);
+      const rollback = this._optimisticallyRemoveFromArray('contained', itemUid);
 
       try {
         await this._sdk.executeCommand(command);
-        this._confirmOptimisticRemove('contents');
+        this._confirmOptimisticRemove('contained');
       } catch (error) {
         rollback();
         throw error;
