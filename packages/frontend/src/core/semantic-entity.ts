@@ -459,6 +459,16 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       return data.aspects || [];
     },
 
+    /**
+     * Get state snapshots for this entity
+     * Each state includes: { uid, name?, aspects? }
+     * Returns empty array if no snapshots
+     */
+    getStates(this: SemanticEntity): any[] {
+      const data = this.getPullData() as any;
+      return data.states || [];
+    },
+
     async putIn(this: SemanticEntity, itemUid: number) {
       const containerUid = this.getUid();
       const command: EntityCommand = {
