@@ -6,7 +6,7 @@
  * (position, dimensions).
  */
 
-import { HAS_ON_SCALE_AS_VALUE, CONNECTED_TO, IS_CONTAINED_BY, IS_LOCATED_IN, IS_PART_OF, HAS_AS_ASPECT } from '@corpus-relica/sdk-protocol';
+import { HAS_ON_SCALE_AS_VALUE, CONNECTED_TO, IS_CONTAINED_BY, IS_LOCATED_IN, IS_PART_OF, HAS_AS_ASPECT, IS_IN_STATE } from '@corpus-relica/sdk-protocol';
 
 export const PHYSICAL_OBJECT_SPEC = {
   name: { _field: 'lh_object_name' },
@@ -121,6 +121,17 @@ export const PHYSICAL_OBJECT_SPEC = {
     uom: {
       _via: HAS_ON_SCALE_AS_VALUE,
       _field: 'uom_name'
+    }
+  },
+  states: {
+    _via: IS_IN_STATE, // 5448 - "is in state" relation (reversed to get states OF this entity)
+    _array: true,
+    _reverse: true, // Entity perspective: states OF this entity
+    name: { _field: 'lh_object_name' },
+    aspects: {
+      _via: HAS_AS_ASPECT, // 1727 - aspects captured in the state
+      _array: true,
+      aspectKind: { _field: 'rh_object_name' }
     }
   },
 } as const;
