@@ -21,6 +21,7 @@ export enum EntityCommandType {
   REMOVE_PART = 'physicalObject.removePart',
   GET_PARTS = 'physicalObject.getParts',
   ADD_ASPECT = 'physicalObject.addAspect',
+  REMOVE_ASPECT = 'physicalObject.removeAspect',
   SET_MATERIAL = 'physicalObject.setMaterial',
   CONNECT = 'physicalObject.connect',
   DISCONNECT = 'physicalObject.disconnect',

@@ -449,6 +449,16 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       return data.whole || null;
     },
 
+    /**
+     * Get aspects/properties of this entity
+     * Each aspect includes: { uid, aspectKind, value, uom? }
+     * Returns empty array if no aspects
+     */
+    getAspects(this: SemanticEntity): any[] {
+      const data = this.getPullData() as any;
+      return data.aspects || [];
+    },
+
     async putIn(this: SemanticEntity, itemUid: number) {
       const containerUid = this.getUid();
       const command: EntityCommand = {
@@ -551,6 +561,24 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       };
 
       await this._sdk.executeCommand(command);
+    },
+
+    async removeAspect(this: SemanticEntity, aspectUid: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.REMOVE_ASPECT,
+        entityUid: this.getUid(),
+        args: { aspectUid }
+      };
+
+      const rollback = this._optimisticallyRemoveFromArray('aspects', aspectUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticRemove('aspects');
+      } catch (error) {
+        rollback();
+        throw error;
+      }
     },
 
     /**
