@@ -1,16 +1,18 @@
-import { RelicaBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
-import { createMockPortalClient } from '../../__tests__/mocks/portal-client.mock';
+import { RelicaBackendSDK } from '../../core/backend-sdk';
+import { createPortalWithFixtures } from '../../__tests__/fixtures';
 import { BLOCK_SPEC } from '../block-spec';
 import { CacheAdapter, PubSubAdapter } from '@corpus-relica/sdk-protocol';
+import { MockPortalAPIClient } from '../../adapters/__mocks__/portal-adapter.mock';
 
 describe('BLOCK_SPEC with temporal states', () => {
   let sdk: RelicaBackendSDK;
-  let mockPortal: jest.Mocked<PortalAPIClient>;
+  let mockPortal: MockPortalAPIClient;
   let mockCache: CacheAdapter;
   let mockPubSub: PubSubAdapter;
 
   beforeEach(() => {
-    mockPortal = createMockPortalClient();
+    // Use fixture-based mock with pre-configured entities
+    mockPortal = createPortalWithFixtures();
 
     // Mock cache adapter
     mockCache = {
@@ -31,31 +33,7 @@ describe('BLOCK_SPEC with temporal states', () => {
   });
 
   it('should fetch block with multiple states as array', async () => {
-    mockPortal.modelPull.mockResolvedValue({
-      data: {
-        result: {
-          uid: 73,
-          name: 'block-001',
-          states: [
-            {
-              uid: 87,
-              _metadata: {
-                effective_from: '2024-01-15T10:00:00Z',
-                created_at: '2024-01-15T10:00:00Z',
-              },
-            },
-            {
-              uid: 91,
-              _metadata: {
-                effective_from: '2024-01-15T11:00:00Z',
-                created_at: '2024-01-15T11:00:00Z',
-              },
-            },
-          ],
-        },
-      },
-    });
-
+    // BLOCK_73_WITH_STATES fixture already includes both STATE_87 and STATE_91
     const block = await sdk.get(73, BLOCK_SPEC);
 
     expect(block.states).toBeInstanceOf(Array);
@@ -65,48 +43,15 @@ describe('BLOCK_SPEC with temporal states', () => {
   });
 
   it('should include state succession via 1199 relation', async () => {
-    mockPortal.modelPull.mockResolvedValue({
-      data: {
-        result: {
-          uid: 73,
-          states: [
-            {
-              uid: 87,
-              successor: { uid: 91 }, // 1199 "is changed into"
-            },
-            {
-              uid: 91,
-              successor: null, // No successor (current state)
-            },
-          ],
-        },
-      },
-    });
-
+    // BLOCK_73_WITH_STATES fixture includes successor relations
     const block = await sdk.get(73, BLOCK_SPEC);
 
-    expect(block.states[0].successor.uid).toBe(91);
+    expect(block.states[0].successor._uid).toBe(91);
     expect(block.states[1].successor).toBeNull();
   });
 
   it('should fetch all temporal metadata fields', async () => {
-    mockPortal.modelPull.mockResolvedValue({
-      data: {
-        result: {
-          states: [
-            {
-              _metadata: {
-                effective_from: '2024-01-15T10:00:00Z',
-                latest_update: '2024-01-15T10:30:00Z',
-                created_at: '2024-01-15T10:00:00Z',
-                updated_at: '2024-01-15T10:30:00Z',
-              },
-            },
-          ],
-        },
-      },
-    });
-
+    // BLOCK_73_WITH_STATES fixture includes complete metadata
     const block = await sdk.get(73, BLOCK_SPEC);
     const state = block.states[0];
 
@@ -117,21 +62,7 @@ describe('BLOCK_SPEC with temporal states', () => {
   });
 
   it('should include state aspects (displacement)', async () => {
-    mockPortal.modelPull.mockResolvedValue({
-      data: {
-        result: {
-          states: [
-            {
-              uid: 87,
-              displacement: {
-                value: '30,0,20',
-              },
-            },
-          ],
-        },
-      },
-    });
-
+    // STATE_87 fixture includes displacement aspect
     const block = await sdk.get(73, BLOCK_SPEC);
 
     expect(block.states[0].displacement.value).toBe('30,0,20');
