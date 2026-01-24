@@ -2,6 +2,7 @@ import { RelicaBackendSDK } from '../core/backend-sdk';
 import { createMockPortalClient } from './mocks/portal-client.mock';
 import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
 import { Fact, FactBatchResult } from '@corpus-relica/sdk-protocol';
+import { STATE_KIND } from './fixtures/kinds';
 
 // Simple in-memory cache adapter for testing
 class MockCacheAdapter implements CacheAdapter {
@@ -70,15 +71,9 @@ describe('Core Primitive Operations', () => {
 
   describe('instantiateKind', () => {
     it('should create entity classified as kind with complete fact structure', async () => {
-      // Mock kind lookup to get kind name
+      // Mock kind lookup to get kind name (using STATE_KIND fixture)
       mockPortal.modelPull.mockResolvedValue({
-        success: true,
-        data: {
-          result: {
-            _uid: 790123,
-            name: { value: 'state' }
-          }
-        }
+        result: STATE_KIND
       });
 
       // Mock batch submission
@@ -138,8 +133,7 @@ describe('Core Primitive Operations', () => {
 
     it('should use temp UID in range 1-99', async () => {
       mockPortal.modelPull.mockResolvedValue({
-        success: true,
-        data: { result: { _uid: 790123, name: { value: 'state' } } }
+        result: STATE_KIND
       });
 
       mockPortal.submitBatch.mockResolvedValue({
@@ -160,8 +154,7 @@ describe('Core Primitive Operations', () => {
 
     it('should set effective_from to current ISO timestamp', async () => {
       mockPortal.modelPull.mockResolvedValue({
-        success: true,
-        data: { result: { _uid: 790123, name: { value: 'state' } } }
+        result: STATE_KIND
       });
 
       mockPortal.submitBatch.mockResolvedValue({
