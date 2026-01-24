@@ -187,12 +187,15 @@ describe('Core Primitive Operations', () => {
     it('should create relation between entities', async () => {
       mockPortal.relate.mockResolvedValue({
         success: true,
-        fact: {
-          fact_uid: 2001,
-          lh_object_uid: 73,
-          rel_type_uid: 5448,
-          rh_object_uid: 87,
-          effective_from: expect.any(String)
+        data: {
+          success: true,
+          fact: {
+            fact_uid: 2001,
+            lh_object_uid: 73,
+            rel_type_uid: 5448,
+            rh_object_uid: 87,
+            effective_from: expect.any(String)
+          }
         }
       });
 
@@ -217,7 +220,7 @@ describe('Core Primitive Operations', () => {
 
       mockPortal.relate.mockResolvedValue({
         success: true,
-        fact: { fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 }
+        data: { success: true, fact: { fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 } }
       });
 
       await sdk.relateEntities(73, 5448, 87, metadata);
@@ -231,7 +234,7 @@ describe('Core Primitive Operations', () => {
     it('should auto-set effective_from to now if not provided', async () => {
       mockPortal.relate.mockResolvedValue({
         success: true,
-        fact: { fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 }
+        data: { success: true, fact: { fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 } }
       });
 
       const beforeCall = new Date();
@@ -251,7 +254,7 @@ describe('Core Primitive Operations', () => {
 
       mockPortal.relate.mockResolvedValue({
         success: true,
-        fact: { fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 }
+        data: { success: true, fact: { fact_uid: 2001, lh_object_uid: 73, rel_type_uid: 5448, rh_object_uid: 87 } }
       });
 
       await sdk.relateEntities(73, 5448, 87, { effective_from: pastDate });

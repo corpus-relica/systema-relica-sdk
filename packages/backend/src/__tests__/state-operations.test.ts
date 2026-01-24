@@ -335,12 +335,12 @@ describe('State Management Operations', () => {
     it('should create 1727 relation (has as aspect)', async () => {
       mockPortal.relate.mockResolvedValue({
         success: true,
-        fact: {
+        data: { success: true, fact: {
           fact_uid: 2001,
           lh_object_uid: 87,
           rel_type_uid: 1727,
           rh_object_uid: 553729
-        }
+        } }
       });
 
       const factUid = await sdk.addAspectToEntity(87, 553729);
@@ -360,12 +360,12 @@ describe('State Management Operations', () => {
     it('should work with any entity, not just states', async () => {
       mockPortal.relate.mockResolvedValue({
         success: true,
-        fact: {
+        data: { success: true, fact: {
           fact_uid: 2002,
           lh_object_uid: 73,
           rel_type_uid: 1727,
           rh_object_uid: 550464
-        }
+        } }
       });
 
       // Generic operation - can add aspect to any entity
@@ -385,12 +385,12 @@ describe('State Management Operations', () => {
     it('should create 1199 relation (is changed into)', async () => {
       mockPortal.relate.mockResolvedValue({
         success: true,
-        fact: {
+        data: { success: true, fact: {
           fact_uid: 3001,
           lh_object_uid: 87,
           rel_type_uid: 1199,
           rh_object_uid: 91
-        }
+        } }
       });
 
       const factUid = await sdk.succeedState(87, 91);

@@ -62,7 +62,7 @@ export interface PortalAPIClient {
     relTypeUid: number,
     rhUid: number,
     additionalFields?: Record<string, any>
-  ): Promise<{ success: boolean; fact?: Fact }>;
+  ): Promise<{ success: boolean; data?: { success: boolean; fact?: Fact }; error?: string }>;
 
   unrelate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
 
@@ -1007,13 +1007,13 @@ export class RelicaBackendSDK implements EntityProducer {
       enrichedMetadata
     );
 
-    if (!response.success || !response.fact?.fact_uid) {
-      const details = JSON.stringify({ success: response.success, fact: response.fact }, null, 2);
+    if (!response.success || !response.data?.fact?.fact_uid) {
+      const details = JSON.stringify({ success: response.success, data: response.data, error: response.error }, null, 2);
       throw new Error(`Failed to create relation - Portal response: ${details}`);
     }
 
-    this.debug('Relation created with fact UID:', response.fact.fact_uid);
-    return response.fact.fact_uid;
+    this.debug('Relation created with fact UID:', response.data.fact.fact_uid);
+    return response.data.fact.fact_uid;
   }
 
   /**
