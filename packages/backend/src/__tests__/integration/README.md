@@ -286,6 +286,119 @@ expect(eventCollector.events).toHaveLength(0);
 - **IS_LOCATED_IN:** 5138
 - **IS_PART_OF:** 1190
 
+## Test Scenarios Covered
+
+### Connection Operations (`physical-object-connection.integration.test.ts`)
+
+**Basic Operations:**
+- Create connection between two entities (`connect`)
+- Retrieve connections for an entity (`getConnections`)
+- Remove connection between entities (`disconnect`)
+
+**Bidirectional Traversal:**
+- Get outbound connections (default direction)
+- Get inbound connections (entities connecting TO this entity)
+- Get all connections (both directions with deduplication)
+
+**Depth Traversal:**
+- Get direct connections (depth 1)
+- Get chained connections (depth 2+)
+- Circular connection detection and prevention
+
+**Kind Filtering:**
+- Filter connections by kind UID
+
+### Containment Operations (`physical-object-containment.integration.test.ts`)
+
+**Basic Operations:**
+- Put item into container (`putIn`)
+- Get contents of container (`getContents`)
+- Get containers of item (`getContainers`)
+- Take item out of container (`takeOut`)
+- Alternative API: `putInto` (reversed argument order)
+
+**Nested Containment:**
+- Depth traversal for nested containers (box in box)
+- Recursive retrieval of all contained items
+
+**Multiple Containers:**
+- Item in multiple containers simultaneously
+
+### Composition Operations (`physical-object-composition.integration.test.ts`)
+
+**Basic Operations:**
+- Add part to whole (`addPart`)
+- Get parts of whole (`getParts`)
+- Get wholes containing part (`getWholes`)
+- Remove part from whole (`removePart`)
+- Alternative API: `makePartOf` (part first, whole second)
+
+**Hierarchical Composition:**
+- Depth traversal for complex assemblies
+- Recursive retrieval of all parts
+
+**Kind Filtering:**
+- Filter parts by kind UID
+
+### Location Operations (`physical-object-location.integration.test.ts`)
+
+**Basic Operations:**
+- Locate object in location (`locate`)
+- Get location of object (`getLocation`)
+- Get objects located in location (`getLocatedIn`)
+- Unlocate object from all locations (`unlocate`)
+- Check if object is in location (`isLocatedIn` predicate)
+
+**Multiple Locations:**
+- Object in multiple locations simultaneously
+
+**Kind Filtering:**
+- Filter located objects by kind UID
+
+### State and Aspect Accessors (`physical-object-accessors.integration.test.ts`)
+
+**Position Accessor:**
+- Retrieve position aspect (`getPosition`)
+- Verify position value structure
+
+**Dimensional Accessors:**
+- Retrieve width aspect (`getWidth`)
+- Retrieve depth aspect (`getDepth`)
+- Retrieve height aspect (`getHeight`)
+- Verify aspect structure (value + unit of measure)
+
+**State Accessor:**
+- Retrieve states array (`getStates`)
+
+**Spec Integration:**
+- Fetch physical object with PHYSICAL_OBJECT_SPEC
+- Fetch table with TABLE_SPEC
+- Verify all aspects persisted correctly
+
+### Error Handling (`physical-object-error-handling.integration.test.ts`)
+
+**Invalid UID Errors:**
+- Connection to non-existent entity
+- Operations on deleted entity
+
+**Duplicate Relation Handling:**
+- Connecting already-connected entities
+- Portal idempotency behavior
+
+**Missing Entity Errors:**
+- 404/not found for missing entity
+
+**Portal API Failures:**
+- Network timeout handling
+- Proper error structure on failure
+
+**Permission Errors:**
+- Operations without auth token (401/403)
+
+**Cache and Event Integrity:**
+- No events published on failed operations
+- Cache unchanged on failed operations
+
 ## Troubleshooting
 
 ### "Portal API not available"
