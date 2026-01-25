@@ -6,13 +6,14 @@
  */
 
 import { RelicaBackendSDK } from '../../core/backend-sdk';
-import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
+import { EntityEvent } from '@corpus-relica/sdk-protocol';
 import {
   PortalAPITestClient,
   createPortalTestClient,
-  ScaffoldSpec,
-  ScaffoldPayload,
 } from './portal-test-client';
+
+// Re-export Portal client types for convenience
+export { PortalAPITestClient, createPortalTestClient } from './portal-test-client';
 
 const TEST_USERNAME = process.env.TEST_USER_USERNAME || 'HugoEbris';
 const TEST_PASSWORD = process.env.TEST_USER_PASSWORD || '***REMOVED***';
