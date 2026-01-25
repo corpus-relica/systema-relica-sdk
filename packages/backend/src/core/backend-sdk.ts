@@ -1172,10 +1172,10 @@ export class RelicaBackendSDK implements EntityProducer {
 
     console.log('Scaffold response:', JSON.stringify(scaffoldResponse, null, 2));
 
-    this.debug('Scaffold facts count:', scaffoldResponse.facts?.length);
+    this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
 
     // Persist - Portal assigns real UIDs and stores facts
-    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.facts);
+    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
 
     this.debug('Persist response:', JSON.stringify(persistResponse, null, 2));
 
@@ -1184,7 +1184,7 @@ export class RelicaBackendSDK implements EntityProducer {
     }
 
     // Return aspect UID from created entities (coerce to number - Portal may return string)
-    const rawAspectUid = persistResponse.created?.[0]?.lh_object_uid;
+    const rawAspectUid = persistResponse.data?.created?.[0]?.lh_object_uid;
     if (!rawAspectUid) {
       throw new Error('Failed to get aspect UID after creation');
     }

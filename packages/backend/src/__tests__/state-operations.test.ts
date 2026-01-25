@@ -1,7 +1,8 @@
 import { RelicaBackendSDK } from '../core/backend-sdk';
 import { createMockPortalClient } from './mocks/portal-client.mock';
 import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
-import { Fact, FactBatchResult } from '@corpus-relica/sdk-protocol';
+import { Fact } from '@corpus-relica/sdk-protocol';
+import { STATE_KIND } from './fixtures/kinds';
 
 // Simple in-memory cache adapter for testing
 class MockCacheAdapter implements CacheAdapter {
@@ -70,15 +71,9 @@ describe('State Management Operations', () => {
 
   describe('createState', () => {
     it('should create empty state entity', async () => {
-      // Mock kind lookup to get state kind name
+      // Mock kind lookup to get state kind name (using STATE_KIND fixture)
       mockPortal.modelPull.mockResolvedValue({
-        success: true,
-        data: {
-          result: {
-            _uid: 790123,
-            name: { value: 'state' }
-          }
-        }
+        result: STATE_KIND
       });
 
       // Mock batch submission
@@ -149,11 +144,9 @@ describe('State Management Operations', () => {
       // Mock persist response
       mockPortal.modelPersist.mockResolvedValue({
         success: true,
-        data: {
-          created: [
-            { lh_object_uid: 1000086 }
-          ]
-        }
+        created: [
+          { lh_object_uid: 1000086 }
+        ]
       });
 
       const aspectUid = await sdk.createAspect(550464, {

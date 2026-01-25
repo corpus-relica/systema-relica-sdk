@@ -21,8 +21,8 @@ export interface MockPortalConfig {
   /** Mock result for submitBatch() */
   submitBatchResult?: FactBatchResult;
 
-  /** Mock result for relate() */
-  relateResult?: { success: boolean; fact?: Fact };
+  /** Mock result for relate() - matches Portal's nested response structure */
+  relateResult?: { success: boolean; data?: { success: boolean; fact?: Fact }; error?: string };
 
   /** Mock data to return from subtypes() queries */
   subtypesData?: Record<number, any[]>;
@@ -156,23 +156,26 @@ export class MockPortalAPIClient implements PortalAPIClient {
     relTypeUid: number,
     rhUid: number,
     additionalFields?: Record<string, any>
-  ): Promise<{ success: boolean; fact?: Fact }> {
+  ): Promise<{ success: boolean; data?: { success: boolean; fact?: Fact }; error?: string }> {
     this.recordCall('relate', [userToken, lhUid, relTypeUid, rhUid, additionalFields]);
 
     if (this.config.relateResult) {
       return this.config.relateResult;
     }
 
-    // Default: return success with mock fact
+    // Default: return success with mock fact (matches Portal's nested response structure)
     return {
       success: true,
-      fact: {
-        fact_uid: Math.floor(Math.random() * 1000000),
-        lh_object_uid: lhUid,
-        rel_type_uid: relTypeUid,
-        rh_object_uid: rhUid,
-        ...additionalFields,
-      } as Fact,
+      data: {
+        success: true,
+        fact: {
+          fact_uid: Math.floor(Math.random() * 1000000),
+          lh_object_uid: lhUid,
+          rel_type_uid: relTypeUid,
+          rh_object_uid: rhUid,
+          ...additionalFields,
+        } as Fact,
+      },
     };
   }
 
