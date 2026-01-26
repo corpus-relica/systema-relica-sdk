@@ -3,18 +3,74 @@
  *
  * Tests getPosition, getWidth, getDepth, getHeight, and getStates operations
  * with REAL Portal database. Verifies aspect accessor methods.
+ *
+ * Uses TABLE_SPEC-style aspect definitions with proper _via relations.
+ * Aspects are incrementally enabled as implementation progresses.
  */
 
 import {
   PortalAPITestClient,
   createPortalTestClient,
   cleanupTestEntities,
-  TestEntitySpec,
 } from './test-setup';
 
 import {
   IS_CLASSIFIED_AS,
+  HAS_AS_ASPECT,
+  HAS_ON_SCALE_AS_VALUE,
 } from '@corpus-relica/sdk-protocol';
+
+// Start with width aspect only, uncomment others as implementation progresses
+const TABLE_WITH_ASPECTS_SPEC = {
+  _type: [IS_CLASSIFIED_AS, 1000000143], // table kind
+  name: { _field: 'lh_object_name' },
+
+  // Width aspect - simple dimensional value
+  width: {
+    _via: HAS_AS_ASPECT,
+    _type: [IS_CLASSIFIED_AS, 550464], // width kind
+    value: {
+      _via: HAS_ON_SCALE_AS_VALUE,
+      _field: 'rh_object_name',
+      _type: [1726, 920245], // quantification
+    }
+  },
+
+  // TODO: Uncomment as implementation progresses
+  // depth: {
+  //   _via: HAS_AS_ASPECT,
+  //   _type: [IS_CLASSIFIED_AS, 550095],
+  //   value: {
+  //     _via: HAS_ON_SCALE_AS_VALUE,
+  //     _field: 'rh_object_name',
+  //     _type: [1726, 920245],
+  //   }
+  // },
+
+  // height: {
+  //   _via: HAS_AS_ASPECT,
+  //   _type: [IS_CLASSIFIED_AS, 550126],
+  //   value: {
+  //     _via: HAS_ON_SCALE_AS_VALUE,
+  //     _field: 'rh_object_name',
+  //     _type: [1726, 920245],
+  //   }
+  // },
+
+  // pos: {
+  //   _via: HAS_AS_ASPECT,
+  //   _type: [IS_CLASSIFIED_AS, 5718],
+  //   disp: {
+  //     _via: 1777,
+  //     _type: [IS_CLASSIFIED_AS, 553729],
+  //     value: {
+  //       _via: HAS_ON_SCALE_AS_VALUE,
+  //       _field: 'rh_object_name',
+  //       _type: [IS_CLASSIFIED_AS, 928370],
+  //     }
+  //   }
+  // },
+};
 
 describe('Physical Object Accessor Integration Tests', () => {
   let portalClient: PortalAPITestClient;
@@ -32,28 +88,14 @@ describe('Physical Object Accessor Integration Tests', () => {
     expect(loginResponse.success).toBe(true);
     expect(loginResponse.token).toBeDefined();
 
-    // 2. Create table entity with position and dimensional aspects
-    // Using scaffold with nested aspects
+    // 2. Create table entity with width aspect using proper spec format
     const tableScaffold = await portalClient.scaffold({
-      spec: {
-        //_kind: 730044, // PHYSICAL_OBJECT
-        _type: [IS_CLASSIFIED_AS, 1000000143],
-        name: { _field: 'lh_object_name' },
-        _aspects: {
-          position: { _field: 'value' },
-          width: { _field: 'value' },
-          depth: { _field: 'value' },
-          height: { _field: 'value' },
-        },
-      },
+      spec: TABLE_WITH_ASPECTS_SPEC,
       payload: {
-        _uid: 1, // Temp UID for scaffold
-        name: 'test-table-with-aspects',
-        _aspects: {
-          position: { value: '10,20,30' },
-          width: { value: 100, uom: 'cm' },
-          depth: { value: 60, uom: 'cm' },
-          height: { value: 75, uom: 'cm' },
+        _uid: 1,
+        name: 'test-table-with-width',
+        width: {
+          value: '100', // Width value (as string per rh_object_name field)
         },
       },
     });
@@ -62,10 +104,10 @@ describe('Physical Object Accessor Integration Tests', () => {
       drafts: tableScaffold.facts,
     });
 
-    tableUid = persistResult.data.created[0]?.lh_object_uid;
+    tableUid = persistResult.created[0]?.lh_object_uid;
     testEntityUids.push(tableUid);
 
-    console.log('Created table with aspects:', { table: tableUid });
+    console.log('Created table with width aspect:', { table: tableUid });
   }, 30000);
 
   afterAll(async () => {
@@ -73,9 +115,40 @@ describe('Physical Object Accessor Integration Tests', () => {
     await cleanupTestEntities(portalClient, testEntityUids);
   }, 30000);
 
+  describe('Width Accessor', () => {
+    test('should retrieve width aspect from Portal', async () => {
+      // Pull the table entity with the width aspect spec
+      const result = await portalClient.pull(tableUid, TABLE_WITH_ASPECTS_SPEC);
+
+      // Verify pull succeeded and returned data
+      expect(result).toBeDefined();
+      expect(result.success).toBe(true);
+      expect(result.result).toBeDefined();
+
+      // Verify width aspect exists
+      const table = result.result;
+      expect(table.width).toBeDefined();
+
+      console.log('Retrieved table with width:', JSON.stringify(table, null, 2));
+    });
+
+    test('width should have correct value structure', async () => {
+      // Pull the table entity
+      const result = await portalClient.pull(tableUid, TABLE_WITH_ASPECTS_SPEC);
+      const table = result.result;
+
+      // Verify width aspect structure:
+      // width: { _uid, _factUid, value: { _factUid, value: "100" } }
+      expect(table.width).toBeDefined();
+      expect(table.width._uid).toBeGreaterThan(0); // width aspect entity
+      expect(table.width.value).toBeDefined();
+      expect(table.width.value.value).toBe('100'); // actual value is nested
+    });
+  });
+
   describe('Position Accessor', () => {
     test('should retrieve position aspect from Portal', async () => {
-      // TODO: Implement getPosition accessor
+      // TODO: Implement getPosition accessor (requires pos in spec)
       expect(tableUid).toBeGreaterThan(0);
     });
 
@@ -86,18 +159,13 @@ describe('Physical Object Accessor Integration Tests', () => {
   });
 
   describe('Dimensional Accessors', () => {
-    test('should retrieve width aspect', async () => {
-      // TODO: Implement getWidth accessor
-      expect(tableUid).toBeGreaterThan(0);
-    });
-
     test('should retrieve depth aspect', async () => {
-      // TODO: Implement getDepth accessor
+      // TODO: Implement getDepth accessor (requires depth in spec)
       expect(tableUid).toBeGreaterThan(0);
     });
 
     test('should retrieve height aspect', async () => {
-      // TODO: Implement getHeight accessor
+      // TODO: Implement getHeight accessor (requires height in spec)
       expect(tableUid).toBeGreaterThan(0);
     });
 
@@ -114,7 +182,7 @@ describe('Physical Object Accessor Integration Tests', () => {
     });
   });
 
-  describe('Integration with PHYSICAL_OBJECT_SPEC', () => {
+  describe('Integration with TABLE_SPEC', () => {
     test('should fetch table with all aspects via TABLE_SPEC', async () => {
       // TODO: Test getPhysicalObject with TABLE_SPEC
       expect(tableUid).toBeGreaterThan(0);

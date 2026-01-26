@@ -117,6 +117,24 @@ export class IntegrationTestClient {
   }
 
   /**
+   * Pull entity model with specification
+   *
+   * Fetches an entity and its related data according to the spec.
+   */
+  async pull(rootUid: number, spec?: any): Promise<any> {
+    this.ensureAuthenticated();
+
+    const response = await this.client.modelPull(this.token!, rootUid, spec);
+
+    if (!response.success || !response.data) {
+      throw new Error(`Pull failed: ${response.error}`);
+    }
+
+    // Portal's pull response is in response.data
+    return response.data;
+  }
+
+  /**
    * Get current auth token
    */
   getToken(): string | null {
