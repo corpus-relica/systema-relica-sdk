@@ -36,26 +36,27 @@ const TABLE_WITH_ASPECTS_SPEC = {
     }
   },
 
-  // TODO: Uncomment as implementation progresses
-  // depth: {
-  //   _via: HAS_AS_ASPECT,
-  //   _type: [IS_CLASSIFIED_AS, 550095],
-  //   value: {
-  //     _via: HAS_ON_SCALE_AS_VALUE,
-  //     _field: 'rh_object_name',
-  //     _type: [1726, 920245],
-  //   }
-  // },
+  // Depth aspect
+  depth: {
+    _via: HAS_AS_ASPECT,
+    _type: [IS_CLASSIFIED_AS, 550095],
+    value: {
+      _via: HAS_ON_SCALE_AS_VALUE,
+      _field: 'rh_object_name',
+      _type: [1726, 920245],
+    }
+  },
 
-  // height: {
-  //   _via: HAS_AS_ASPECT,
-  //   _type: [IS_CLASSIFIED_AS, 550126],
-  //   value: {
-  //     _via: HAS_ON_SCALE_AS_VALUE,
-  //     _field: 'rh_object_name',
-  //     _type: [1726, 920245],
-  //   }
-  // },
+  // Height aspect
+  height: {
+    _via: HAS_AS_ASPECT,
+    _type: [IS_CLASSIFIED_AS, 550126],
+    value: {
+      _via: HAS_ON_SCALE_AS_VALUE,
+      _field: 'rh_object_name',
+      _type: [1726, 920245],
+    }
+  },
 
   // pos: {
   //   _via: HAS_AS_ASPECT,
@@ -93,9 +94,15 @@ describe('Physical Object Accessor Integration Tests', () => {
       spec: TABLE_WITH_ASPECTS_SPEC,
       payload: {
         _uid: 1,
-        name: 'test-table-with-width',
+        name: 'test-table-with-dimensions',
         width: {
           value: '100', // Width value (as string per rh_object_name field)
+        },
+        depth: {
+          value: '60',
+        },
+        height: {
+          value: '75',
         },
       },
     });
@@ -107,7 +114,7 @@ describe('Physical Object Accessor Integration Tests', () => {
     tableUid = persistResult.created[0]?.lh_object_uid;
     testEntityUids.push(tableUid);
 
-    console.log('Created table with width aspect:', { table: tableUid });
+    console.log('Created table with dimensions:', { table: tableUid });
   }, 30000);
 
   afterAll(async () => {
@@ -160,17 +167,48 @@ describe('Physical Object Accessor Integration Tests', () => {
 
   describe('Dimensional Accessors', () => {
     test('should retrieve depth aspect', async () => {
-      // TODO: Implement getDepth accessor (requires depth in spec)
-      expect(tableUid).toBeGreaterThan(0);
+      // Pull the table entity
+      const result = await portalClient.pull(tableUid, TABLE_WITH_ASPECTS_SPEC);
+      const table = result.result;
+
+      // Verify depth aspect exists and has correct structure
+      expect(table.depth).toBeDefined();
+      expect(table.depth._uid).toBeGreaterThan(0);
+      expect(table.depth.value).toBeDefined();
+      expect(table.depth.value.value).toBe('60');
     });
 
     test('should retrieve height aspect', async () => {
-      // TODO: Implement getHeight accessor (requires height in spec)
-      expect(tableUid).toBeGreaterThan(0);
+      // Pull the table entity
+      const result = await portalClient.pull(tableUid, TABLE_WITH_ASPECTS_SPEC);
+      const table = result.result;
+
+      // Verify height aspect exists and has correct structure
+      expect(table.height).toBeDefined();
+      expect(table.height._uid).toBeGreaterThan(0);
+      expect(table.height.value).toBeDefined();
+      expect(table.height.value.value).toBe('75');
     });
 
     test('dimensional aspects should include value and uom', async () => {
-      // TODO: Verify aspect structure { value: number, uom: string }
+      // Pull the table entity
+      // const result = await portalClient.pull(tableUid, TABLE_WITH_ASPECTS_SPEC);
+      // const table = result.result;
+
+      // Verify all dimensional aspects have consistent structure
+      // Current structure: aspect._uid, aspect.value.value
+      // TODO: Add UOM support when spec includes unit of measure relation
+      // for (const dim of ['width', 'depth', 'height'] as const) {
+      //   expect(table[dim]).toBeDefined();
+      //   expect(table[dim]._uid).toBeGreaterThan(0);
+      //   expect(table[dim].value).toBeDefined();
+      //   expect(typeof table[dim].value.value).toBe('string');
+      // }
+
+      // // Verify specific values
+      // expect(table.width.value.value).toBe('100');
+      // expect(table.depth.value.value).toBe('60');
+      // expect(table.height.value.value).toBe('75');
       expect(tableUid).toBeGreaterThan(0);
     });
   });
