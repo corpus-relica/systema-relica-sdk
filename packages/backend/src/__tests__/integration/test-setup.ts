@@ -12,6 +12,10 @@ import {
   createPortalTestClient,
 } from './portal-test-client';
 
+import {
+  IS_CLASSIFIED_AS,
+} from '@corpus-relica/sdk-protocol';
+
 // Re-export Portal client types for convenience
 export { PortalAPITestClient, createPortalTestClient } from './portal-test-client';
 
@@ -65,11 +69,12 @@ export async function createTestEntities(
     // Scaffold domain object to fact drafts
     const scaffoldResponse = await portalClient.scaffold({
       spec: {
-        _kind: spec.kind,
+        _type: [IS_CLASSIFIED_AS, spec.kind],
         name: { _field: 'lh_object_name' },
         ...(spec.aspects && { _aspects: spec.aspects }),
       },
       payload: {
+        _uid: 1, // Temp UID for scaffold
         name: spec.name,
         ...(spec.aspects && { _aspects: spec.aspects }),
       },
@@ -77,11 +82,11 @@ export async function createTestEntities(
 
     // Persist fact drafts to database
     const persistResponse = await portalClient.persist({
-      drafts: scaffoldResponse.data.facts,
+      drafts: scaffoldResponse.facts,
     });
 
     // Extract created entity UID
-    const createdUid = persistResponse.data.created[0]?.lh_object_uid;
+    const createdUid = persistResponse.created[0]?.lh_object_uid;
 
     if (!createdUid) {
       throw new Error(`Failed to create entity: ${spec.name}`);

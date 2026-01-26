@@ -27,7 +27,7 @@ export interface LoginResponse {
 }
 
 export interface ScaffoldSpec {
-  _kind: number;
+  _type: [number, number],
   [key: string]: any; // Additional spec fields like name: { _field: 'lh_object_name' }
 }
 
@@ -43,9 +43,8 @@ export interface ScaffoldRequest {
 
 export interface ScaffoldResponse {
   success: boolean;
-  data: {
-    facts: any[]; // Fact drafts to persist
-  };
+  object: any; // Domain object with temp UID and fact references
+  facts: any[]; // Fact drafts to persist
 }
 
 export interface PersistRequest {
@@ -54,9 +53,7 @@ export interface PersistRequest {
 
 export interface PersistResponse {
   success: boolean;
-  data: {
-    created: Array<{ lh_object_uid: number }>;
-  };
+  created: Array<{ lh_object_uid: number }>;
 }
 
 export interface DeleteEntitiesRequest {
@@ -65,7 +62,7 @@ export interface DeleteEntitiesRequest {
 
 export interface DeleteEntitiesResponse {
   success: boolean;
-  deletedCount: number;
+  deletedUids: number[];
 }
 
 /**

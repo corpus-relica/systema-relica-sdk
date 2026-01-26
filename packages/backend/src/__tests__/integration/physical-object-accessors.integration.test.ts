@@ -12,6 +12,10 @@ import {
   TestEntitySpec,
 } from './test-setup';
 
+import {
+  IS_CLASSIFIED_AS,
+} from '@corpus-relica/sdk-protocol';
+
 describe('Physical Object Accessor Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let testEntityUids: number[] = [];
@@ -32,7 +36,8 @@ describe('Physical Object Accessor Integration Tests', () => {
     // Using scaffold with nested aspects
     const tableScaffold = await portalClient.scaffold({
       spec: {
-        _kind: 730044, // PHYSICAL_OBJECT
+        //_kind: 730044, // PHYSICAL_OBJECT
+        _type: [IS_CLASSIFIED_AS, 1000000143],
         name: { _field: 'lh_object_name' },
         _aspects: {
           position: { _field: 'value' },
@@ -42,6 +47,7 @@ describe('Physical Object Accessor Integration Tests', () => {
         },
       },
       payload: {
+        _uid: 1, // Temp UID for scaffold
         name: 'test-table-with-aspects',
         _aspects: {
           position: { value: '10,20,30' },
@@ -53,7 +59,7 @@ describe('Physical Object Accessor Integration Tests', () => {
     });
 
     const persistResult = await portalClient.persist({
-      drafts: tableScaffold.data.facts,
+      drafts: tableScaffold.facts,
     });
 
     tableUid = persistResult.data.created[0]?.lh_object_uid;
