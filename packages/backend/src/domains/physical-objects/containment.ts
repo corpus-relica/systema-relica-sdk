@@ -133,9 +133,9 @@ export async function contains(
 function buildContentsSpec(depth: number): any {
   const contentsSpec: any = {
     _via: IS_CONTAINED_BY,
-    _reverse: true, // Get entities where this entity is the rh_object (container)
+    _reverse: true,
     _array: true,
-    name: { _field: 'lh_object_name' }, // reverse: lh is the contained item
+    name: { _field: 'lh_object_name' },
   };
 
   if (depth > 1) {
@@ -238,7 +238,7 @@ function buildContainersSpec(depth: number): any {
   const containersSpec: any = {
     _via: IS_CONTAINED_BY,
     _array: true,
-    name: { _field: 'rh_object_name' }, // forward: rh is the container
+    name: { _field: 'rh_object_name' },
   };
 
   if (depth > 1) {

@@ -117,7 +117,7 @@ export async function getLocation(
     locations: {
       _via: IS_LOCATED_IN,
       _array: true,
-      name: { _field: 'rh_object_name' }, // forward: rh is the location
+      name: { _field: 'rh_object_name' },
     },
   };
 
@@ -153,7 +153,7 @@ export async function getLocatedIn(
       _via: IS_LOCATED_IN,
       _reverse: true,
       _array: true,
-      name: { _field: 'lh_object_name' }, // reverse: lh is the located object
+      name: { _field: 'lh_object_name' },
     },
   };
 

@@ -236,7 +236,7 @@ function buildWholesSpec(depth: number): any {
   const wholesSpec: any = {
     _via: IS_PART_OF,
     _array: true,
-    name: { _field: 'rh_object_name' }, // forward: rh is the whole
+    name: { _field: 'rh_object_name' },
   };
 
   if (depth > 1) {
