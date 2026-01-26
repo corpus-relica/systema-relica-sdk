@@ -6,12 +6,12 @@
  */
 
 import {
-  PortalAPITestClient,
+  IntegrationTestClient,
   createPortalTestClient,
 } from './test-setup';
 
 describe('Physical Object Integration Smoke Test', () => {
-  let portalClient: PortalAPITestClient;
+  let portalClient: IntegrationTestClient;
   let createdEntityUid: number | null = null;
 
   afterAll(async () => {

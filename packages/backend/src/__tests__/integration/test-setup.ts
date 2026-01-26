@@ -7,20 +7,141 @@
 
 import { RelicaBackendSDK } from '../../core/backend-sdk';
 import { EntityEvent } from '@corpus-relica/sdk-protocol';
-import {
-  PortalAPITestClient,
-  createPortalTestClient,
-} from './portal-test-client';
+import { PortalClient } from '../../adapters/portal-client';
 
 import {
   IS_CLASSIFIED_AS,
 } from '@corpus-relica/sdk-protocol';
 
-// Re-export Portal client types for convenience
-export { PortalAPITestClient, createPortalTestClient } from './portal-test-client';
-
+const PORTAL_API_URL = process.env.PORTAL_API_URL || 'http://localhost:2204';
 const TEST_USERNAME = process.env.TEST_USER_USERNAME || 'HugoEbris';
 const TEST_PASSWORD = process.env.TEST_USER_PASSWORD || '***REMOVED***';
+
+/**
+ * Integration test Portal client wrapper
+ *
+ * Wraps PortalClient with token management for test convenience.
+ */
+export class IntegrationTestClient {
+  private client: PortalClient;
+  private token: string | null = null;
+
+  constructor(baseUrl: string = PORTAL_API_URL) {
+    this.client = new PortalClient({ baseUrl });
+  }
+
+  /**
+   * Login to Portal and store JWT token
+   */
+  async login(credentials: { username: string; password: string }): Promise<{
+    success: boolean;
+    token: string;
+    user: { id: number; username: string; email: string; is_admin: boolean };
+  }> {
+    const response = await this.client.authenticateUser(
+      credentials.username,
+      credentials.password
+    );
+
+    if (!response.success || !response.data) {
+      throw new Error(`Login failed: ${response.error}`);
+    }
+
+    // Portal's login response is in response.data
+    const loginData = response.data;
+    this.token = loginData.token;
+
+    return loginData;
+  }
+
+  /**
+   * Scaffold domain object to fact drafts
+   */
+  async scaffold(request: { spec: any; payload: any }): Promise<{
+    success: boolean;
+    object: any;
+    facts: any[];
+  }> {
+    this.ensureAuthenticated();
+
+    const response = await this.client.modelScaffold(
+      this.token!,
+      request.spec,
+      request.payload
+    );
+
+    if (!response.success || !response.data) {
+      throw new Error(`Scaffold failed: ${response.error}`);
+    }
+
+    // Portal's scaffold response is in response.data
+    return response.data;
+  }
+
+  /**
+   * Persist fact drafts to Portal database
+   */
+  async persist(request: { drafts: any[] }): Promise<{
+    success: boolean;
+    created: Array<{ lh_object_uid: number }>;
+  }> {
+    this.ensureAuthenticated();
+
+    const response = await this.client.modelPersist(this.token!, request.drafts);
+
+    if (!response.success || !response.data) {
+      throw new Error(`Persist failed: ${response.error}`);
+    }
+
+    // Portal's persist response is in response.data
+    return response.data;
+  }
+
+  /**
+   * Delete entities by UIDs
+   */
+  async deleteEntities(request: { uids: number[] }): Promise<{
+    success: boolean;
+    deletedUids: number[];
+  }> {
+    this.ensureAuthenticated();
+
+    const response = await this.client.deleteEntities(this.token!, request.uids);
+
+    if (!response.success || !response.data) {
+      throw new Error(`Delete failed: ${response.error}`);
+    }
+
+    // Portal's delete response is in response.data
+    return response.data;
+  }
+
+  /**
+   * Get current auth token
+   */
+  getToken(): string | null {
+    return this.token;
+  }
+
+  private ensureAuthenticated(): void {
+    if (!this.token) {
+      throw new Error('Not authenticated - call login() first');
+    }
+  }
+}
+
+// Re-export for convenience
+export { PortalClient } from '../../adapters/portal-client';
+
+/**
+ * Create an integration test client
+ */
+export function createPortalTestClient(): IntegrationTestClient {
+  return new IntegrationTestClient();
+}
+
+// Legacy type alias for backward compatibility with existing tests
+export type PortalAPITestClient = IntegrationTestClient;
 
 /**
  * Entity creation specification
@@ -60,7 +181,7 @@ export interface CreatedEntity {
  * ```
  */
 export async function createTestEntities(
-  portalClient: PortalAPITestClient,
+  portalClient: IntegrationTestClient,
   specs: TestEntitySpec[]
 ): Promise<CreatedEntity[]> {
   const createdEntities: CreatedEntity[] = [];
@@ -116,7 +237,7 @@ export async function createTestEntities(
  * ```
  */
 export async function cleanupTestEntities(
-  portalClient: PortalAPITestClient,
+  portalClient: IntegrationTestClient,
   uids: number[]
 ): Promise<void> {
   if (uids.length === 0) {
@@ -145,12 +266,12 @@ export async function cleanupTestEntities(
  * ```
  */
 export async function createIntegrationTestSdk(
-  portalClient: PortalAPITestClient,
+  portalClient: IntegrationTestClient,
   token: string
 ): Promise<RelicaBackendSDK> {
   // For integration tests, we need a Portal adapter that uses the test client
   // The SDK expects a PortalAPIClient interface, but we're using the real HTTP client
-  // We'll need to create an adapter that wraps PortalAPITestClient
+  // We'll need to create an adapter that wraps IntegrationTestClient
 
   // TODO: This requires creating a PortalAPIClient adapter for the test client
   // For now, this is a placeholder structure showing the intended pattern
@@ -230,7 +351,7 @@ export function createEventCollector() {
  * // portalClient is now authenticated and ready to use
  * ```
  */
-export async function loginToPortal(): Promise<PortalAPITestClient> {
+export async function loginToPortal(): Promise<IntegrationTestClient> {
   const portalClient = createPortalTestClient();
 
   await portalClient.login({
