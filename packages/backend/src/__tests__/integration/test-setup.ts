@@ -328,7 +328,13 @@ class TestCacheAdapter {
   }
 
   async invalidate(entityUid: number): Promise<void> {
-    this.cache.delete(`entity:${entityUid}`);
+    // Cache keys are `entity:${uid}:${specHash}`, so clear all entries for this UID
+    const prefix = `entity:${entityUid}:`;
+    for (const key of this.cache.keys()) {
+      if (key.startsWith(prefix)) {
+        this.cache.delete(key);
+      }
+    }
   }
 
   async clear(): Promise<void> {

@@ -63,7 +63,8 @@ export async function disconnect(
   aUid: number,
   bUid: number
 ): Promise<void> {
-  await ctx.portal.unrelate(ctx.userToken, aUid, IS_CONNECTED_TO, bUid);
+  // Use SDK's unrelateEntities which invalidates cache
+  await ctx.sdk.unrelateEntities(aUid, IS_CONNECTED_TO, bUid);
 }
 
 /**
@@ -100,12 +101,11 @@ export async function areConnected(
  * Build recursive spec for connection depth traversal
  */
 function buildConnectionSpec(depth: number): any {
+  // Portal Pull API doesn't support _field notation for intrinsic fields
+  // Use simple relation traversal spec instead
   const connSpec: any = {
     _via: IS_CONNECTED_TO,
     _array: true,
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
   };
 
   if (depth > 1) {
@@ -195,11 +195,9 @@ export async function getConnections(
   const depth = options?.depth ?? 1;
   const kindUid = options?.kindUid;
 
-  const spec: EntitySpec = {
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
-  };
+  // Portal Pull API doesn't support _field notation for intrinsic fields
+  // Use simple relation traversal spec - intrinsic fields are auto-included
+  const spec: EntitySpec = {};
 
   // Add connection fields based on direction
   if (direction === 'outbound' || direction === 'both') {
