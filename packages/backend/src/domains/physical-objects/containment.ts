@@ -92,7 +92,8 @@ export async function takeOut(
   containerUid: number,
   itemUid: number
 ): Promise<void> {
-  await ctx.portal.unrelate(ctx.userToken, itemUid, IS_CONTAINED_BY, containerUid);
+  // Use SDK's unrelateEntities which invalidates cache
+  await ctx.sdk.unrelateEntities(itemUid, IS_CONTAINED_BY, containerUid);
 }
 
 /**
@@ -130,13 +131,12 @@ export async function contains(
  * Build recursive spec for contents depth traversal (reverse direction)
  */
 function buildContentsSpec(depth: number): any {
+  // Portal Pull API doesn't support _field notation for intrinsic fields
+  // Use simple relation traversal spec instead
   const contentsSpec: any = {
     _via: IS_CONTAINED_BY,
     _reverse: true, // Get entities where this entity is the rh_object (container)
     _array: true,
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
   };
 
   if (depth > 1) {
@@ -213,10 +213,9 @@ export async function getContents(
   const depth = options?.depth ?? 1;
   const kindUid = options?.kindUid;
 
+  // Portal Pull API doesn't support _field notation for intrinsic fields
+  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
     contents: buildContentsSpec(depth),
   };
 
@@ -239,12 +238,11 @@ export async function getContents(
  * Build recursive spec for containers depth traversal (forward direction)
  */
 function buildContainersSpec(depth: number): any {
+  // Portal Pull API doesn't support _field notation for intrinsic fields
+  // Use simple relation traversal spec instead
   const containersSpec: any = {
     _via: IS_CONTAINED_BY,
     _array: true,
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
   };
 
   if (depth > 1) {
@@ -315,10 +313,9 @@ export async function getContainers(
 ): Promise<EntityData[]> {
   const depth = options?.depth ?? 1;
 
+  // Portal Pull API doesn't support _field notation for intrinsic fields
+  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
     containers: buildContainersSpec(depth),
   };
 

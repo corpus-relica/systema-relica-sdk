@@ -63,7 +63,8 @@ export async function unlocate(
   const locations = (entity.locations || []) as Array<{ _uid: number }>;
 
   for (const location of locations) {
-    await ctx.portal.unrelate(ctx.userToken, objectUid, IS_LOCATED_IN, location._uid);
+    // Use SDK's unrelateEntities which invalidates cache
+    await ctx.sdk.unrelateEntities(objectUid, IS_LOCATED_IN, location._uid);
   }
 }
 
@@ -112,13 +113,12 @@ export async function getLocation(
   ctx: LocationOperationsContext,
   objectUid: number
 ): Promise<EntityData | null> {
+  // Portal Pull API doesn't support _field notation for intrinsic fields
+  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {
     locations: {
       _via: IS_LOCATED_IN,
       _array: true,
-      _uid: { _field: '_uid' },
-      name: { _field: 'name' },
-      _taxonomy: { _field: '_taxonomy' },
     },
   };
 
@@ -149,17 +149,13 @@ export async function getLocatedIn(
 ): Promise<EntityData[]> {
   const kindUid = options?.kindUid;
 
+  // Portal Pull API doesn't support _field notation for intrinsic fields
+  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
     locatedIn: {
       _via: IS_LOCATED_IN,
       _reverse: true,
       _array: true,
-      _uid: { _field: '_uid' },
-      name: { _field: 'name' },
-      _taxonomy: { _field: '_taxonomy' },
     },
   };
 
