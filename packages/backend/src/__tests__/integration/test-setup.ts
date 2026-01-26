@@ -6,7 +6,7 @@
  */
 
 import { RelicaBackendSDK } from '../../core/backend-sdk';
-import { EntityEvent } from '@corpus-relica/sdk-protocol';
+import { EntityEvent, EntityData } from '@corpus-relica/sdk-protocol';
 import { PortalClient } from '../../adapters/portal-client';
 
 import {
@@ -131,6 +131,54 @@ export class IntegrationTestClient {
     }
 
     // Portal's pull response is in response.data
+    return response.data;
+  }
+
+  /**
+   * Create a relationship between two entities
+   */
+  async relate(
+    lhUid: number,
+    relTypeUid: number,
+    rhUid: number
+  ): Promise<any> {
+    this.ensureAuthenticated();
+
+    const response = await this.client.relate(
+      this.token!,
+      lhUid,
+      relTypeUid,
+      rhUid
+    );
+
+    if (!response.success) {
+      throw new Error(`Relate failed: ${response.error}`);
+    }
+
+    return response.data;
+  }
+
+  /**
+   * Remove a relationship between two entities
+   */
+  async unrelate(
+    lhUid: number,
+    relTypeUid: number,
+    rhUid: number
+  ): Promise<any> {
+    this.ensureAuthenticated();
+
+    const response = await this.client.unrelate(
+      this.token!,
+      lhUid,
+      relTypeUid,
+      rhUid
+    );
+
+    if (!response.success) {
+      throw new Error(`Unrelate failed: ${response.error}`);
+    }
+
     return response.data;
   }
 
@@ -266,35 +314,100 @@ export async function cleanupTestEntities(
 }
 
 /**
- * Create integration test SDK with real Portal client adapter
+ * Simple in-memory cache adapter for integration tests
+ */
+class TestCacheAdapter {
+  private cache = new Map<string, EntityData>();
+
+  async get(key: string): Promise<EntityData | null> {
+    return this.cache.get(key) || null;
+  }
+
+  async set(key: string, value: EntityData): Promise<void> {
+    this.cache.set(key, value);
+  }
+
+  async invalidate(entityUid: number): Promise<void> {
+    this.cache.delete(`entity:${entityUid}`);
+  }
+
+  async clear(): Promise<void> {
+    this.cache.clear();
+  }
+}
+
+/**
+ * Simple mock PubSub adapter for integration tests
+ * Collects published events for assertion
+ */
+class TestPubSubAdapter {
+  public publishedEvents: EntityEvent[] = [];
+  private subscribers = new Map<string, Array<(event: EntityEvent) => void>>();
+
+  async publish(channel: string, event: EntityEvent): Promise<void> {
+    this.publishedEvents.push(event);
+    const handlers = this.subscribers.get(channel) || [];
+    handlers.forEach(handler => handler(event));
+  }
+
+  subscribe(channel: string, callback: (event: EntityEvent) => void): () => void {
+    if (!this.subscribers.has(channel)) {
+      this.subscribers.set(channel, []);
+    }
+    this.subscribers.get(channel)!.push(callback);
+    return () => {
+      const handlers = this.subscribers.get(channel);
+      if (handlers) {
+        const index = handlers.indexOf(callback);
+        if (index > -1) handlers.splice(index, 1);
+      }
+    };
+  }
+
+  clearEvents(): void {
+    this.publishedEvents = [];
+  }
+}
+
+/**
+ * Create integration test SDK with real Portal client
  *
  * Sets up a RelicaBackendSDK instance configured for integration testing:
  * - Real Portal API client (authenticated)
  * - In-memory cache adapter
  * - Mock PubSub adapter for event collection
  *
- * @param portalClient - Authenticated Portal API client
  * @param token - JWT token from login
- * @returns Configured RelicaBackendSDK instance
+ * @returns Configured RelicaBackendSDK instance and test adapters
  *
  * @example
  * ```typescript
  * const loginResponse = await portalClient.login({ username, password });
- * const sdk = createIntegrationTestSdk(portalClient, loginResponse.token);
+ * const { sdk, pubsub } = createIntegrationTestSdk(loginResponse.token);
+ * await sdk.physicalObjectOps.connect(aUid, bUid);
+ * expect(pubsub.publishedEvents).toHaveLength(1);
  * ```
  */
-export async function createIntegrationTestSdk(
-  portalClient: IntegrationTestClient,
-  token: string
-): Promise<RelicaBackendSDK> {
-  // For integration tests, we need a Portal adapter that uses the test client
-  // The SDK expects a PortalAPIClient interface, but we're using the real HTTP client
-  // We'll need to create an adapter that wraps IntegrationTestClient
+export function createIntegrationTestSdk(token: string): {
+  sdk: RelicaBackendSDK;
+  cache: TestCacheAdapter;
+  pubsub: TestPubSubAdapter;
+} {
+  const portalClient = new PortalClient({
+    baseUrl: PORTAL_API_URL,
+  });
 
-  // TODO: This requires creating a PortalAPIClient adapter for the test client
-  // For now, this is a placeholder structure showing the intended pattern
+  const cache = new TestCacheAdapter();
+  const pubsub = new TestPubSubAdapter();
 
-  throw new Error('createIntegrationTestSdk not yet implemented - requires Portal adapter');
+  const sdk = new RelicaBackendSDK(
+    portalClient,
+    cache,
+    pubsub,
+    { userToken: token }
+  );
+
+  return { sdk, cache, pubsub };
 }
 
 /**
