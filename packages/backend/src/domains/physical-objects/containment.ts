@@ -131,12 +131,11 @@ export async function contains(
  * Build recursive spec for contents depth traversal (reverse direction)
  */
 function buildContentsSpec(depth: number): any {
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec instead
   const contentsSpec: any = {
     _via: IS_CONTAINED_BY,
     _reverse: true, // Get entities where this entity is the rh_object (container)
     _array: true,
+    name: { _field: 'lh_object_name' }, // reverse: lh is the contained item
   };
 
   if (depth > 1) {
@@ -213,8 +212,6 @@ export async function getContents(
   const depth = options?.depth ?? 1;
   const kindUid = options?.kindUid;
 
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {
     contents: buildContentsSpec(depth),
   };
@@ -238,11 +235,10 @@ export async function getContents(
  * Build recursive spec for containers depth traversal (forward direction)
  */
 function buildContainersSpec(depth: number): any {
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec instead
   const containersSpec: any = {
     _via: IS_CONTAINED_BY,
     _array: true,
+    name: { _field: 'rh_object_name' }, // forward: rh is the container
   };
 
   if (depth > 1) {
@@ -313,8 +309,6 @@ export async function getContainers(
 ): Promise<EntityData[]> {
   const depth = options?.depth ?? 1;
 
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {
     containers: buildContainersSpec(depth),
   };

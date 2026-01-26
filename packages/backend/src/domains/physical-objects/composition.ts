@@ -129,12 +129,11 @@ export async function isPartOf(
  * Build recursive spec for parts depth traversal (reverse direction)
  */
 function buildPartsSpec(depth: number): any {
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec instead
   const partsSpec: any = {
     _via: IS_PART_OF,
     _reverse: true, // Get entities where this entity is the rh_object (whole)
     _array: true,
+    name: { _field: 'lh_object_name' }, // reverse: lh is the part
   };
 
   if (depth > 1) {
@@ -211,8 +210,6 @@ export async function getParts(
   const depth = options?.depth ?? 1;
   const kindUid = options?.kindUid;
 
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {
     parts: buildPartsSpec(depth),
   };
@@ -236,11 +233,10 @@ export async function getParts(
  * Build recursive spec for wholes depth traversal (forward direction)
  */
 function buildWholesSpec(depth: number): any {
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec instead
   const wholesSpec: any = {
     _via: IS_PART_OF,
     _array: true,
+    name: { _field: 'rh_object_name' }, // forward: rh is the whole
   };
 
   if (depth > 1) {
@@ -311,8 +307,6 @@ export async function getWholes(
 ): Promise<EntityData[]> {
   const depth = options?.depth ?? 1;
 
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {
     wholes: buildWholesSpec(depth),
   };

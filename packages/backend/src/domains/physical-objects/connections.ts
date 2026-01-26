@@ -101,11 +101,10 @@ export async function areConnected(
  * Build recursive spec for connection depth traversal
  */
 function buildConnectionSpec(depth: number): any {
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec instead
   const connSpec: any = {
     _via: IS_CONNECTED_TO,
     _array: true,
+    name: { _field: 'rh_object_name' },
   };
 
   if (depth > 1) {
@@ -195,8 +194,6 @@ export async function getConnections(
   const depth = options?.depth ?? 1;
   const kindUid = options?.kindUid;
 
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {};
 
   // Add connection fields based on direction

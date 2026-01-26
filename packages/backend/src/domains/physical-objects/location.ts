@@ -113,12 +113,11 @@ export async function getLocation(
   ctx: LocationOperationsContext,
   objectUid: number
 ): Promise<EntityData | null> {
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {
     locations: {
       _via: IS_LOCATED_IN,
       _array: true,
+      name: { _field: 'rh_object_name' }, // forward: rh is the location
     },
   };
 
@@ -149,13 +148,12 @@ export async function getLocatedIn(
 ): Promise<EntityData[]> {
   const kindUid = options?.kindUid;
 
-  // Portal Pull API doesn't support _field notation for intrinsic fields
-  // Use simple relation traversal spec - intrinsic fields are auto-included
   const spec: EntitySpec = {
     locatedIn: {
       _via: IS_LOCATED_IN,
       _reverse: true,
       _array: true,
+      name: { _field: 'lh_object_name' }, // reverse: lh is the located object
     },
   };
 
