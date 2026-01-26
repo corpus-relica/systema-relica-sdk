@@ -239,7 +239,8 @@ export class RelicaBackendSDK implements EntityProducer {
     this.debug('Fetching from Portal:', uid, 'spec:', resolvedSpec);
     const response = await this.portalClient.modelPull(token, uid, resolvedSpec);
 
-    const entityData = response.result;
+    // Portal response is wrapped: { success, data: { success, result } }
+    const entityData = response.data?.result;
 
     if (!entityData) {
       throw new Error(`Entity ${uid} not found`);
@@ -1012,8 +1013,62 @@ export class RelicaBackendSDK implements EntityProducer {
       throw new Error(`Failed to create relation - Portal response: ${details}`);
     }
 
+    // Invalidate cache for both entities since their relations changed
+    await this.cache.invalidate(lh);
+    await this.cache.invalidate(rh);
+
     this.debug('Relation created with fact UID:', response.data.fact.fact_uid);
     return response.data.fact.fact_uid;
+  }
+
+
+  /**
+   * Remove a relationship between two entities
+   *
+   * Removes an existing relation and invalidates cache for both entities.
+   *
+   * @param lhUid - Left-hand object UID (subject)
+   * @param relTypeUid - Relation type UID (predicate)
+   * @param rhUid - Right-hand object UID (object)
+   * @returns Promise that resolves when relation is removed
+   */
+  async unrelateEntities(
+    lhUid: number,
+    relTypeUid: number,
+    rhUid: number
+  ): Promise<void> {
+    const token = this.ensureToken();
+
+    // Defensive: coerce UIDs to numbers
+    const lh = Number(lhUid);
+    const rel = Number(relTypeUid);
+    const rh = Number(rhUid);
+
+    this.debug('Removing relation:', { lhUid: lh, relTypeUid: rel, rhUid: rh });
+
+    const response = await this.portalClient.unrelate(token, lh, rel, rh);
+
+    if (!response.success) {
+      throw new Error(`Failed to remove relation: ${response.error}`);
+    }
+
+    // Invalidate cache for both entities
+    await this.cache.invalidate(lh);
+    await this.cache.invalidate(rh);
+
+    this.debug('Relation removed and cache invalidated');
+  }
+
+  /**
+   * Invalidate cache for a specific entity
+   *
+   * Clears all cached data for the given entity UID.
+   *
+   * @param entityUid - UID of the entity to invalidate
+   */
+  async invalidateCache(entityUid: number): Promise<void> {
+    await this.cache.invalidate(entityUid);
+    this.debug('Cache invalidated for entity:', entityUid);
   }
 
   /**

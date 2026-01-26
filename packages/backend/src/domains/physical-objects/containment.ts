@@ -92,7 +92,8 @@ export async function takeOut(
   containerUid: number,
   itemUid: number
 ): Promise<void> {
-  await ctx.portal.unrelate(ctx.userToken, itemUid, IS_CONTAINED_BY, containerUid);
+  // Use SDK's unrelateEntities which invalidates cache
+  await ctx.sdk.unrelateEntities(itemUid, IS_CONTAINED_BY, containerUid);
 }
 
 /**
@@ -132,11 +133,9 @@ export async function contains(
 function buildContentsSpec(depth: number): any {
   const contentsSpec: any = {
     _via: IS_CONTAINED_BY,
-    _reverse: true, // Get entities where this entity is the rh_object (container)
+    _reverse: true,
     _array: true,
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
+    name: { _field: 'lh_object_name' },
   };
 
   if (depth > 1) {
@@ -214,9 +213,6 @@ export async function getContents(
   const kindUid = options?.kindUid;
 
   const spec: EntitySpec = {
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
     contents: buildContentsSpec(depth),
   };
 
@@ -242,9 +238,7 @@ function buildContainersSpec(depth: number): any {
   const containersSpec: any = {
     _via: IS_CONTAINED_BY,
     _array: true,
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
+    name: { _field: 'rh_object_name' },
   };
 
   if (depth > 1) {
@@ -316,9 +310,6 @@ export async function getContainers(
   const depth = options?.depth ?? 1;
 
   const spec: EntitySpec = {
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
     containers: buildContainersSpec(depth),
   };
 

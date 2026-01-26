@@ -1,0 +1,215 @@
+/**
+ * Integration Tests: Physical Object Location Operations
+ *
+ * Tests locate/unlocate operations with REAL Portal database.
+ * Uses the actual SDK's physicalObjectOps methods to verify end-to-end flow.
+ */
+
+import { RelicaBackendSDK } from '../../core/backend-sdk';
+import {
+  PortalAPITestClient,
+  createPortalTestClient,
+  createTestEntities,
+  cleanupTestEntities,
+  createIntegrationTestSdk,
+  TestEntitySpec,
+} from './test-setup';
+
+describe('Physical Object Location Integration Tests', () => {
+  let portalClient: PortalAPITestClient;
+  let sdk: RelicaBackendSDK;
+  let testEntityUids: number[] = [];
+  let roomUid: number;
+  let tableUid: number;
+  let chairUid: number;
+  let room2Uid: number;
+
+  beforeAll(async () => {
+    // 1. Login to Portal
+    portalClient = createPortalTestClient();
+    const loginResponse = await portalClient.login({
+      username: 'HugoEbris',
+      password: '***REMOVED***',
+    });
+
+    expect(loginResponse.success).toBe(true);
+    expect(loginResponse.token).toBeDefined();
+
+    // 2. Create SDK instance with the token
+    const testSdk = createIntegrationTestSdk(loginResponse.token);
+    sdk = testSdk.sdk;
+
+    // 3. Create test entities (rooms and furniture)
+    const entitySpecs: TestEntitySpec[] = [
+      { kind: 730044, name: 'test-room-001' },
+      { kind: 730044, name: 'test-table-001' },
+      { kind: 730044, name: 'test-chair-001' },
+      { kind: 730044, name: 'test-room-002' },
+    ];
+
+    const entities = await createTestEntities(portalClient, entitySpecs);
+    testEntityUids = entities.map((e) => e.uid);
+    [roomUid, tableUid, chairUid, room2Uid] = testEntityUids;
+
+    console.log('Created test entities:', {
+      room: roomUid,
+      table: tableUid,
+      chair: chairUid,
+      room2: room2Uid,
+    });
+  }, 30000);
+
+  afterAll(async () => {
+    // Cleanup - delete test entities (relations auto-cleanup)
+    await cleanupTestEntities(portalClient, testEntityUids);
+  }, 30000);
+
+  describe('Basic Location Operations', () => {
+    test('should locate object in location', async () => {
+      // Use SDK to locate table in room
+      const result = await sdk.physicalObjectOps.locate(tableUid, roomUid);
+
+      expect(result).toBeDefined();
+      expect(result.factUid).toBeGreaterThan(0);
+
+      // Verify location relationship exists
+      const isLocatedResult = await sdk.physicalObjectOps.isLocatedIn(tableUid, roomUid);
+      expect(isLocatedResult.located).toBe(true);
+    });
+
+    test('should retrieve location of object', async () => {
+      // Get location of table (should be room from previous test)
+      const location = await sdk.physicalObjectOps.getLocation(tableUid);
+
+      expect(location).toBeDefined();
+      expect(location?._uid).toBe(roomUid);
+    });
+
+    test('should retrieve objects located in location', async () => {
+      // Get objects located in room (should include table)
+      const locatedObjects = await sdk.physicalObjectOps.getLocatedIn(roomUid);
+
+      expect(locatedObjects).toBeDefined();
+      expect(Array.isArray(locatedObjects)).toBe(true);
+      expect(locatedObjects.length).toBeGreaterThanOrEqual(1);
+
+      // Should include table
+      const tableObject = locatedObjects.find(o => o._uid === tableUid);
+      expect(tableObject).toBeDefined();
+    });
+
+    test('should unlocate object from all locations', async () => {
+      // Unlocate table from all locations
+      await sdk.physicalObjectOps.unlocate(tableUid);
+
+      // Verify relationship no longer exists
+      const isLocatedResult = await sdk.physicalObjectOps.isLocatedIn(tableUid, roomUid);
+      expect(isLocatedResult.located).toBe(false);
+    });
+
+    test('should check if object is located in specific location', async () => {
+      // Locate table in room
+      await sdk.physicalObjectOps.locate(tableUid, roomUid);
+
+      // Check if table is in room
+      const isInRoom = await sdk.physicalObjectOps.isLocatedIn(tableUid, roomUid);
+      expect(isInRoom.located).toBe(true);
+
+      // Check if table is in room2 (should be false)
+      const isInRoom2 = await sdk.physicalObjectOps.isLocatedIn(tableUid, room2Uid);
+      expect(isInRoom2.located).toBe(false);
+
+      // Clean up
+      await sdk.physicalObjectOps.unlocate(tableUid);
+    });
+  });
+
+  describe('Multiple Locations', () => {
+    test('should support object in multiple locations', async () => {
+      // Locate table in both rooms (e.g., virtual locations or multi-presence)
+      await sdk.physicalObjectOps.locate(tableUid, roomUid);
+      await sdk.physicalObjectOps.locate(tableUid, room2Uid);
+
+      // Verify table is in both rooms
+      const isInRoom1 = await sdk.physicalObjectOps.isLocatedIn(tableUid, roomUid);
+      const isInRoom2 = await sdk.physicalObjectOps.isLocatedIn(tableUid, room2Uid);
+
+      expect(isInRoom1.located).toBe(true);
+      expect(isInRoom2.located).toBe(true);
+
+      // Clean up
+      await sdk.physicalObjectOps.unlocate(tableUid);
+    });
+  });
+
+  describe('Multiple Objects in Location', () => {
+    beforeAll(async () => {
+      // Locate both table and chair in room
+      await sdk.physicalObjectOps.locate(tableUid, roomUid);
+      await sdk.physicalObjectOps.locate(chairUid, roomUid);
+    });
+
+    afterAll(async () => {
+      // Clean up
+      try {
+        await sdk.physicalObjectOps.unlocate(tableUid);
+        await sdk.physicalObjectOps.unlocate(chairUid);
+      } catch (e) {
+        // Ignore if already removed
+      }
+    });
+
+    test('should retrieve all objects in location', async () => {
+      const locatedObjects = await sdk.physicalObjectOps.getLocatedIn(roomUid);
+
+      expect(locatedObjects).toBeDefined();
+      expect(locatedObjects.length).toBeGreaterThanOrEqual(2);
+
+      // Both table and chair should be in room
+      const tableObj = locatedObjects.find(o => o._uid === tableUid);
+      const chairObj = locatedObjects.find(o => o._uid === chairUid);
+
+      expect(tableObj).toBeDefined();
+      expect(chairObj).toBeDefined();
+    });
+  });
+
+  describe('Kind Filtering', () => {
+    test.skip('should filter located objects by kind UID', async () => {
+      // LIMITATION: Portal Pull API doesn't return _taxonomy for nested relation objects
+      // Kind filtering requires _taxonomy to be present on located objects.
+      // TODO: Implement when Portal supports _taxonomy in nested pull specs
+
+      // Setup: locate chair in room
+      await sdk.physicalObjectOps.locate(chairUid, roomUid);
+
+      const locatedObjects = await sdk.physicalObjectOps.getLocatedIn(roomUid, {
+        kindUid: 730044, // PHYSICAL_OBJECT
+      });
+
+      expect(locatedObjects).toBeDefined();
+      expect(Array.isArray(locatedObjects)).toBe(true);
+
+      // All our entities are PHYSICAL_OBJECT, so chair should be included
+      const chairObj = locatedObjects.find(o => o._uid === chairUid);
+      expect(chairObj).toBeDefined();
+
+      // Clean up
+      await sdk.physicalObjectOps.unlocate(chairUid);
+    });
+  });
+
+  describe('Entity Creation Validation', () => {
+    test('entities should exist in Portal', () => {
+      expect(roomUid).toBeGreaterThan(0);
+      expect(tableUid).toBeGreaterThan(0);
+      expect(chairUid).toBeGreaterThan(0);
+      expect(room2Uid).toBeGreaterThan(0);
+    });
+
+    test('test entities should have unique UIDs', () => {
+      const uniqueUids = new Set(testEntityUids);
+      expect(uniqueUids.size).toBe(testEntityUids.length);
+    });
+  });
+});

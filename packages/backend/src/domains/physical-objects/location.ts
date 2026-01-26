@@ -63,7 +63,8 @@ export async function unlocate(
   const locations = (entity.locations || []) as Array<{ _uid: number }>;
 
   for (const location of locations) {
-    await ctx.portal.unrelate(ctx.userToken, objectUid, IS_LOCATED_IN, location._uid);
+    // Use SDK's unrelateEntities which invalidates cache
+    await ctx.sdk.unrelateEntities(objectUid, IS_LOCATED_IN, location._uid);
   }
 }
 
@@ -116,9 +117,7 @@ export async function getLocation(
     locations: {
       _via: IS_LOCATED_IN,
       _array: true,
-      _uid: { _field: '_uid' },
-      name: { _field: 'name' },
-      _taxonomy: { _field: '_taxonomy' },
+      name: { _field: 'rh_object_name' },
     },
   };
 
@@ -150,16 +149,11 @@ export async function getLocatedIn(
   const kindUid = options?.kindUid;
 
   const spec: EntitySpec = {
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
     locatedIn: {
       _via: IS_LOCATED_IN,
       _reverse: true,
       _array: true,
-      _uid: { _field: '_uid' },
-      name: { _field: 'name' },
-      _taxonomy: { _field: '_taxonomy' },
+      name: { _field: 'lh_object_name' },
     },
   };
 

@@ -90,7 +90,8 @@ export async function removePart(
   wholeUid: number,
   partUid: number
 ): Promise<void> {
-  await ctx.portal.unrelate(ctx.userToken, partUid, IS_PART_OF, wholeUid);
+  // Use SDK's unrelateEntities which invalidates cache
+  await ctx.sdk.unrelateEntities(partUid, IS_PART_OF, wholeUid);
 }
 
 /**
@@ -132,9 +133,7 @@ function buildPartsSpec(depth: number): any {
     _via: IS_PART_OF,
     _reverse: true, // Get entities where this entity is the rh_object (whole)
     _array: true,
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
+    name: { _field: 'lh_object_name' }, // reverse: lh is the part
   };
 
   if (depth > 1) {
@@ -212,9 +211,6 @@ export async function getParts(
   const kindUid = options?.kindUid;
 
   const spec: EntitySpec = {
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
     parts: buildPartsSpec(depth),
   };
 
@@ -240,9 +236,7 @@ function buildWholesSpec(depth: number): any {
   const wholesSpec: any = {
     _via: IS_PART_OF,
     _array: true,
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
+    name: { _field: 'rh_object_name' },
   };
 
   if (depth > 1) {
@@ -314,9 +308,6 @@ export async function getWholes(
   const depth = options?.depth ?? 1;
 
   const spec: EntitySpec = {
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
     wholes: buildWholesSpec(depth),
   };
 

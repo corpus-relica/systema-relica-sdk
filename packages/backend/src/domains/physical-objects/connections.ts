@@ -63,7 +63,8 @@ export async function disconnect(
   aUid: number,
   bUid: number
 ): Promise<void> {
-  await ctx.portal.unrelate(ctx.userToken, aUid, IS_CONNECTED_TO, bUid);
+  // Use SDK's unrelateEntities which invalidates cache
+  await ctx.sdk.unrelateEntities(aUid, IS_CONNECTED_TO, bUid);
 }
 
 /**
@@ -103,9 +104,7 @@ function buildConnectionSpec(depth: number): any {
   const connSpec: any = {
     _via: IS_CONNECTED_TO,
     _array: true,
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
+    name: { _field: 'rh_object_name' },
   };
 
   if (depth > 1) {
@@ -195,11 +194,7 @@ export async function getConnections(
   const depth = options?.depth ?? 1;
   const kindUid = options?.kindUid;
 
-  const spec: EntitySpec = {
-    _uid: { _field: '_uid' },
-    name: { _field: 'name' },
-    _taxonomy: { _field: '_taxonomy' },
-  };
+  const spec: EntitySpec = {};
 
   // Add connection fields based on direction
   if (direction === 'outbound' || direction === 'both') {
