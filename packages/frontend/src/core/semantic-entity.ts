@@ -290,11 +290,12 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         args: { locationUid }
       };
 
-      const rollback = this._optimisticallyAddToArray('locations', locationUid);
+      // setLocation replaces existing locations, not adds to them
+      const rollback = this._optimisticallyReplaceArray('locations', locationUid);
 
       try {
         await this._sdk.executeCommand(command);
-        this._confirmOptimisticAdd('locations', locationUid);
+        this._confirmOptimisticReplace('locations', locationUid);
       } catch (error) {
         rollback();
         throw error;
@@ -919,6 +920,32 @@ export class SemanticEntity {
       }
       this._optimistic = false;
     };
+  }
+
+  _optimisticallyReplaceArray(key: string, uid: number): () => void {
+    const items = this._ensureArray(key);
+    this._optimisticSnapshots.set(key, items.slice());
+    (this._data as any)[key] = [{ _uid: uid, _optimistic: true }];
+    this._markOptimistic();
+
+    return () => {
+      const snapshot = this._optimisticSnapshots.get(key);
+      if (snapshot) {
+        (this._data as any)[key] = snapshot;
+        this._optimisticSnapshots.delete(key);
+      }
+      this._optimistic = false;
+    };
+  }
+
+  _confirmOptimisticReplace(key: string, uid: number): void {
+    const items = this._ensureArray(key);
+    const existing = this._findByUid(items, uid);
+    if (existing) {
+      delete existing._optimistic;
+    }
+    this._optimisticSnapshots.delete(key);
+    this._optimistic = false;
   }
 
   _confirmOptimisticClear(key: string): void {

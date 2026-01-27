@@ -1416,12 +1416,20 @@ export class RelicaBackendSDK implements EntityProducer {
         }];
 
       case 'physicalObject.setLocation':
-        return [{
-          type: 'physicalObject.locate',
-          token,
-          objectUid: command.entityUid,
-          locatorUid: command.args.locationUid
-        }];
+        // setLocation replaces existing locations: first unlocate, then locate
+        return [
+          {
+            type: 'physicalObject.unlocate',
+            token,
+            objectUid: command.entityUid
+          },
+          {
+            type: 'physicalObject.locate',
+            token,
+            objectUid: command.entityUid,
+            locatorUid: command.args.locationUid
+          }
+        ];
 
       case 'physicalObject.unlocate':
         return [{
