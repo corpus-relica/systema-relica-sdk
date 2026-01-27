@@ -21,7 +21,6 @@ import {
   FactBatchResult,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_IN_STATE,
-  HAS_AS_ASPECT,
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 import { OCCURRENCE_SPEC } from '../specs/occurrence-spec';
@@ -1454,13 +1453,21 @@ export class RelicaBackendSDK implements EntityProducer {
           partUid: command.args.partUid
         }];
 
+      case 'physicalObject.addAspect':
+        return [{
+          type: 'physicalObject.addAspect',
+          token,
+          objectUid: command.entityUid,
+          aspectKindUid: command.args.aspectKindUid,
+          data: command.args.data
+        }];
+
       case 'physicalObject.removeAspect':
         return [{
-          type: 'unrelate',
+          type: 'physicalObject.removeAspect',
           token,
-          lhUid: command.entityUid,
-          relTypeUid: HAS_AS_ASPECT, // 1727
-          rhUid: command.args.aspectUid
+          objectUid: command.entityUid,
+          aspectUid: command.args.aspectUid
         }];
 
       default:
@@ -1541,6 +1548,17 @@ export class RelicaBackendSDK implements EntityProducer {
 
       case 'physicalObject.removePart':
         await this.physicalObjectOps.removePart(op.wholeUid, op.partUid);
+        return { success: true };
+
+      case 'physicalObject.addAspect':
+        return await this.physicalObjectOps.addAspect(
+          op.objectUid,
+          op.aspectKindUid,
+          op.data
+        );
+
+      case 'physicalObject.removeAspect':
+        await this.physicalObjectOps.removeAspect(op.objectUid, op.aspectUid);
         return { success: true };
 
       default:
