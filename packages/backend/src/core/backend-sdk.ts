@@ -1438,6 +1438,22 @@ export class RelicaBackendSDK implements EntityProducer {
           objectUid: command.entityUid
         }];
 
+      case 'physicalObject.addPart':
+        return [{
+          type: 'physicalObject.addPart',
+          token,
+          wholeUid: command.entityUid,
+          partUid: command.args.partUid
+        }];
+
+      case 'physicalObject.removePart':
+        return [{
+          type: 'physicalObject.removePart',
+          token,
+          wholeUid: command.entityUid,
+          partUid: command.args.partUid
+        }];
+
       case 'physicalObject.removeAspect':
         return [{
           type: 'unrelate',
@@ -1518,6 +1534,13 @@ export class RelicaBackendSDK implements EntityProducer {
 
       case 'physicalObject.unlocate':
         await this.physicalObjectOps.unlocate(op.objectUid);
+        return { success: true };
+
+      case 'physicalObject.addPart':
+        return await this.physicalObjectOps.addPart(op.wholeUid, op.partUid);
+
+      case 'physicalObject.removePart':
+        await this.physicalObjectOps.removePart(op.wholeUid, op.partUid);
         return { success: true };
 
       default:
