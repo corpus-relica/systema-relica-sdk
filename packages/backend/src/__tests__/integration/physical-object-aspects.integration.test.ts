@@ -94,6 +94,36 @@ describe('Physical Object Aspect Integration Tests', () => {
       expect(hasResult.hasAspect).toBe(true);
     });
 
+    test('should have correct UOM on aspect value relation', async () => {
+      // Fetch aspect using QUANTIFIED_ASPECT_SPEC (includes uom_uid/uom_name)
+      const aspect = await sdk.getAspect(createdAspectUid);
+
+      console.log('ASPECT WITH UOM:', JSON.stringify(aspect, null, 2));
+
+      expect(aspect).toBeDefined();
+      expect(aspect._uid).toBe(createdAspectUid);
+
+      // Verify value structure exists
+      expect(aspect.value).toBeDefined();
+
+      // Verify UOM is correctly set on the value relation
+      // Pull API returns fields as { _factUid, value } objects
+      const value = aspect.value as {
+        uom_uid?: { _factUid: number; value: number };
+        uom_name?: { _factUid: number; value: string };
+        name?: { _factUid: number; value: string };
+      };
+
+      // uom_uid should be CM_UNIT (920245) as passed in addAspect
+      expect(value.uom_uid).toBeDefined();
+      expect(value.uom_uid?.value).toBe(CM_UNIT);
+
+      console.log('UOM verification:', {
+        uom_uid: value.uom_uid?.value,
+        uom_name: value.uom_name?.value
+      });
+    });
+
     test('should retrieve aspects of physical object', async () => {
       // Get aspects of table
       const aspects = await sdk.physicalObjectOps.getAspects(tableUid);
@@ -101,6 +131,8 @@ describe('Physical Object Aspect Integration Tests', () => {
       expect(aspects).toBeDefined();
       expect(Array.isArray(aspects)).toBe(true);
       expect(aspects.length).toBeGreaterThanOrEqual(1);
+
+      console.log("ASPECTS:", JSON.stringify(aspects, null, 2))
 
       // Should include the width aspect we created
       const widthAspect = aspects.find((a) => a._uid === createdAspectUid);
