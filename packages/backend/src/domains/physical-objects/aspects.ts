@@ -155,6 +155,8 @@ export async function getAspects(
       value: {
         _via: HAS_ON_SCALE_AS_VALUE,
         name: { _field: 'rh_object_name' },
+        uom_uid: { _field: 'uom_uid' },
+        uom_name: { _field: 'uom_name' },
       },
     },
   };

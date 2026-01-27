@@ -137,6 +137,13 @@ describe('Physical Object Aspect Integration Tests', () => {
       // Should include the width aspect we created
       const widthAspect = aspects.find((a) => a._uid === createdAspectUid);
       expect(widthAspect).toBeDefined();
+
+      // Verify UOM is included in getAspects results
+      const value = widthAspect?.value as {
+        uom_uid?: { _factUid: number; value: number };
+        uom_name?: { _factUid: number; value: string };
+      };
+      expect(value?.uom_uid?.value).toBe(CM_UNIT);
     });
 
     test('should remove aspect with cascade delete', async () => {
