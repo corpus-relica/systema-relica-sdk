@@ -5,3 +5,4 @@
  */
 
 export { PhysicalObjectOperations, PHYSICAL_OBJECT_DEFAULT_SPEC } from './physical-object-operations';
+export * from './aspects';

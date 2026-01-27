@@ -56,6 +56,15 @@ import {
   getLocatedIn as getLocatedInFn,
   LocationOperationsContext,
 } from './location';
+
+// Import aspect operations
+import {
+  addAspect as addAspectFn,
+  removeAspect as removeAspectFn,
+  getAspects as getAspectsFn,
+  hasAspect as hasAspectFn,
+  AspectOperationsContext,
+} from './aspects';
 /**
  * Default spec for physical object queries
  * Includes name, description, position, and dimensions
@@ -72,7 +81,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Get operation context for delegating to standalone functions
    */
-  private get operationContext(): ConnectionOperationsContext & CompositionOperationsContext & ContainmentOperationsContext & LocationOperationsContext {
+  private get operationContext(): ConnectionOperationsContext & CompositionOperationsContext & ContainmentOperationsContext & LocationOperationsContext & AspectOperationsContext {
     return {
       sdk: this.sdk,
       portal: this.portal,
@@ -873,5 +882,118 @@ export class PhysicalObjectOperations extends DomainOperations {
     }
   ): Promise<EntityData[]> {
     return getLocatedInFn(this.operationContext, locatorUid, options);
+  }
+
+  // ============================================================
+  // Aspect Operations (Property/Characteristic Relationships)
+  // Uses HAS_AS_ASPECT relation (1727) - creates and deletes aspects
+  // Unlike parts/connections, aspects are created/deleted with the relation
+  // ============================================================
+
+  /**
+   * Add an aspect to a physical object
+   *
+   * Creates a new aspect entity (quantified or qualified) and relates it
+   * to this physical object via HAS_AS_ASPECT (1727).
+   *
+   * This differs from addPart/connect which relate EXISTING entities.
+   * Here we CREATE a new aspect entity, then relate it.
+   *
+   * @param objectUid - UID of the physical object
+   * @param aspectKindUid - UID of the aspect kind (e.g., 550464 for width)
+   * @param data - Aspect data
+   * @param data.value - Value for quantified aspects
+   * @param data.scalarKind - Scalar kind UID (rational number, integer, etc.)
+   * @param data.unit - Unit of measure UID
+   * @param data.qualification - Qualification UID for qualified aspects
+   * @param data.name - Optional aspect name
+   * @returns Created aspect UID and relation fact UID
+   *
+   * @example
+   * // Add width aspect with value and unit
+   * const result = await sdk.physicalObjects.addAspect(tableUid, 550464, {
+   *   value: 120,
+   *   scalarKind: 928234,
+   *   unit: 920245, // cm
+   *   name: 'width'
+   * });
+   * console.log(result.aspectUid, result.factUid);
+   */
+  async addAspect(
+    objectUid: number,
+    aspectKindUid: number,
+    data: {
+      value?: any;
+      scalarKind?: number;
+      unit?: number;
+      qualification?: number;
+      name?: string;
+    }
+  ): Promise<{ aspectUid: number; factUid: number }> {
+    return addAspectFn(this.operationContext, objectUid, aspectKindUid, data);
+  }
+
+  /**
+   * Remove an aspect from a physical object with cascade delete
+   *
+   * Performs cascade delete because aspects have no independent existence:
+   * 1. Queries aspect to get its value UID
+   * 2. Unrelates aspect from physical object
+   * 3. Deletes both the aspect entity AND its value entity
+   *
+   * This differs from removePart/disconnect which only remove relationships.
+   * Here we DELETE the aspect entity entirely.
+   *
+   * @param objectUid - UID of the physical object
+   * @param aspectUid - UID of the aspect to remove
+   *
+   * @example
+   * await sdk.physicalObjects.removeAspect(tableUid, widthAspectUid);
+   * // Both the aspect and its value entity are now deleted
+   */
+  async removeAspect(objectUid: number, aspectUid: number): Promise<void> {
+    return removeAspectFn(this.operationContext, objectUid, aspectUid);
+  }
+
+  /**
+   * Get all aspects of a physical object
+   *
+   * Retrieves all aspects attached to this physical object via HAS_AS_ASPECT.
+   * Each aspect includes its value if available.
+   *
+   * @param objectUid - UID of the physical object
+   * @param options - Optional configuration
+   * @param options.kindUid - Filter by aspect kind UID
+   * @returns Array of aspect entities with values
+   *
+   * @example
+   * const aspects = await sdk.physicalObjects.getAspects(tableUid);
+   * const widthAspects = await sdk.physicalObjects.getAspects(tableUid, { kindUid: 550464 });
+   */
+  async getAspects(
+    objectUid: number,
+    options?: { kindUid?: number }
+  ): Promise<EntityData[]> {
+    return getAspectsFn(this.operationContext, objectUid, options);
+  }
+
+  /**
+   * Check if a physical object has a specific aspect
+   *
+   * @param objectUid - UID of the physical object
+   * @param aspectUid - UID of the aspect to check
+   * @returns Object with hasAspect boolean
+   *
+   * @example
+   * const result = await sdk.physicalObjects.hasAspect(tableUid, widthUid);
+   * if (result.hasAspect) {
+   *   console.log('Table has width aspect');
+   * }
+   */
+  async hasAspect(
+    objectUid: number,
+    aspectUid: number
+  ): Promise<{ hasAspect: boolean }> {
+    return hasAspectFn(this.operationContext, objectUid, aspectUid);
   }
 }
