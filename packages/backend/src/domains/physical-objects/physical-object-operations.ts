@@ -10,6 +10,7 @@ import {
   EntitySpec,
   QuintessentialTypes,
   RelationDirection,
+  IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { PHYSICAL_OBJECT_SPEC } from '../../specs/physical-object-spec';
@@ -65,11 +66,24 @@ import {
   hasAspect as hasAspectFn,
   AspectOperationsContext,
 } from './aspects';
+
 /**
  * Default spec for physical object queries
  * Includes name, description, position, and dimensions
  */
 export const PHYSICAL_OBJECT_DEFAULT_SPEC = PHYSICAL_OBJECT_SPEC;
+
+/**
+ * Search mode for kind queries
+ */
+export type SearchMode = 'contains' | 'prefix' | 'fuzzy';
+
+/**
+ * Search options for searchKinds
+ */
+export interface SearchKindsOptions {
+  mode?: SearchMode;
+}
 
 /**
  * Physical Object domain operation class
@@ -194,6 +208,59 @@ export class PhysicalObjectOperations extends DomainOperations {
 
     // Portal returns { data: { success: boolean, subtypes: [...] } }
     return response.data?.subtypes || [];
+  }
+
+  /**
+   * Search physical object kinds by name
+   *
+   * Uses GEL query with text filtering to find physical object kinds matching the search term.
+   * Complements getKinds() by enabling efficient typeahead/autocomplete without
+   * loading the full kind list.
+   *
+   * @param term - Search term to match against kind names
+   * @param options - Optional search options (mode: 'contains' | 'prefix' | 'fuzzy')
+   * @returns Array of matching physical object kinds
+   *
+   * @example
+   * ```typescript
+   * // Default contains search
+   * const results = await sdk.physicalObjectOps.searchKinds('pump');
+   * // [{ lh_object_uid: 123, lh_object_name: 'centrifugal pump', ... }]
+   *
+   * // Prefix search
+   * const prefixResults = await sdk.physicalObjectOps.searchKinds('cent', { mode: 'prefix' });
+   * ```
+   */
+  async searchKinds(term: string, options?: SearchKindsOptions): Promise<any[]> {
+    // GEL query: "? > IS_SPECIALIZATION_OF > PHYSICAL_OBJECT"
+    // This finds all specializations of PHYSICAL_OBJECT
+    const query = `? > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.PHYSICAL_OBJECT}`;
+
+    const response = await this.portal.queryExecute(
+      this.userToken,
+      query,
+      {
+        page: 1,
+        pageSize: 5000,
+        filterOptions: {
+          search: {
+            field: 'lh_object_name',
+            term: term,
+            mode: options?.mode || 'contains',
+          },
+        },
+      }
+    );
+
+    // Portal response structure: { success, data: { success, data: { facts } } }
+    // or { success, data: { success, facts } } depending on endpoint
+    const facts = response.data?.data?.facts || response.data?.facts || [];
+
+    if (!response.success || !Array.isArray(facts)) {
+      return [];
+    }
+
+    return facts;
   }
 
   /**
