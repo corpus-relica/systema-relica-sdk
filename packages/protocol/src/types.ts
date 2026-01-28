@@ -163,6 +163,23 @@ export interface FactBatchResult {
 }
 
 /**
+ * Unit of Measure for quantified aspects
+ *
+ * UOMs are qualifications of Scale in Gellish methodology.
+ * They characterize measurement scales (distinct from specialization/subtyping).
+ */
+export interface UnitOfMeasure {
+  /** Unique identifier for the unit of measure */
+  uid: number;
+
+  /** Display name of the unit (e.g., "meter", "kilogram") */
+  name: string;
+
+  /** Optional description or definition */
+  description?: string;
+}
+
+/**
  * Protocol version constant
  */
 export const PROTOCOL_VERSION = '1.0.0';
