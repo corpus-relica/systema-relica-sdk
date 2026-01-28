@@ -22,6 +22,18 @@ const IS_A_QUALIFICATION_OF = 1726;
 const SCALE = 1733;
 
 /**
+ * Search mode for UOM queries
+ */
+export type SearchMode = 'contains' | 'prefix' | 'fuzzy';
+
+/**
+ * Search options for searchUOMs
+ */
+export interface SearchUOMsOptions {
+  mode?: SearchMode;
+}
+
+/**
  * Scale domain operation class
  *
  * Handles operations on Scales and units of measure.
@@ -56,6 +68,65 @@ export class ScaleOperations extends DomainOperations {
     const facts = response.data?.data?.facts;
 
     if (!response.success || !facts || !Array.isArray(facts)) {
+      return [];
+    }
+
+    // Transform Portal facts to UnitOfMeasure format
+    return facts.map((fact: any) => ({
+      uid: fact.lh_object_uid,
+      name: fact.lh_object_name,
+      description: fact.partial_definition || undefined,
+    }));
+  }
+
+  /**
+   * Search units of measure by name
+   *
+   * Uses GEL query with text filtering to find UOMs matching the search term.
+   * Complements getUOMs() by enabling efficient typeahead/autocomplete without
+   * loading the full ~1400 UOM list.
+   *
+   * @param term - Search term to match against UOM names
+   * @param options - Optional search options (mode: 'contains' | 'prefix' | 'fuzzy')
+   * @returns Array of matching UnitOfMeasure objects
+   *
+   * @example
+   * ```typescript
+   * // Default contains search
+   * const results = await sdk.scales.searchUOMs('meter');
+   * // [{ uid: 920245, name: 'meter' }, { uid: 920246, name: 'centimeter' }, ...]
+   *
+   * // Prefix search
+   * const prefixResults = await sdk.scales.searchUOMs('kilo', { mode: 'prefix' });
+   * // [{ uid: ..., name: 'kilogram' }, { uid: ..., name: 'kilometer' }, ...]
+   * ```
+   */
+  async searchUOMs(term: string, options?: SearchUOMsOptions): Promise<UnitOfMeasure[]> {
+    // GEL query: "? > IS_A_QUALIFICATION_OF > SCALE"
+    // This finds all qualifications of Scale (i.e., UOMs)
+    const query = `? > ${IS_A_QUALIFICATION_OF} > ${SCALE}`;
+
+    const response = await this.portal.queryExecute(
+      this.userToken,
+      query,
+      {
+        page: 1,
+        pageSize: 5000,
+        filterOptions: {
+          search: {
+            field: 'lh_object_name',
+            term: term,
+            mode: options?.mode || 'contains',
+          },
+        },
+      }
+    );
+
+    // Portal response structure: { success, data: { success, data: { facts } } }
+    // or { success, data: { success, facts } } depending on endpoint
+    const facts = response.data?.data?.facts || response.data?.facts || [];
+
+    if (!response.success || !Array.isArray(facts)) {
       return [];
     }
 
