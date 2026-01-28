@@ -7,16 +7,28 @@
 
 import {
   EntityData,
-  EntitySpec,
   QuintessentialTypes,
+  IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
-import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../../specs/aspect-spec';
+import { QUANTIFIED_ASPECT_SPEC } from '../../specs/aspect-spec';
 
 /**
  * Default spec for aspect queries
  */
 export const ASPECT_DEFAULT_SPEC = QUANTIFIED_ASPECT_SPEC;
+
+/**
+ * Search mode for kind queries
+ */
+export type SearchMode = 'contains' | 'prefix' | 'fuzzy';
+
+/**
+ * Search options for searchKinds
+ */
+export interface SearchKindsOptions {
+  mode?: SearchMode;
+}
 
 /**
  * Aspect domain operation class
@@ -25,10 +37,165 @@ export const ASPECT_DEFAULT_SPEC = QUANTIFIED_ASPECT_SPEC;
  * properties, qualities, and characteristics of entities.
  */
 export class AspectOperations extends DomainOperations {
-  // TODO: Implement aspect-specific methods
-  // - getAspect(uid, spec?)
-  // - createQuantifiedAspect(data)
-  // - createQualifiedAspect(data)
-  // - getAspectValue(aspectUid)
-  // - etc.
+  /**
+   * Get all subtypes (kinds) of ASPECT
+   *
+   * Returns all user-defined aspect types (specializations of ASPECT).
+   *
+   * @returns Array of aspect kinds
+   *
+   * @example
+   * ```typescript
+   * const kinds = await sdk.aspects.getKinds();
+   * // [{ lh_object_uid: 123, lh_object_name: 'temperature', ... }, ...]
+   * ```
+   */
+  async getKinds(): Promise<any[]> {
+    const response = await this.portal.subtypes(
+      this.userToken,
+      QuintessentialTypes.ASPECT
+    );
+
+    // Portal returns { data: { success: boolean, subtypes: [...] } }
+    return response.data?.subtypes || [];
+  }
+
+  /**
+   * Get a single aspect kind by UID
+   *
+   * Fetches an aspect kind and validates it is actually an ASPECT subtype.
+   *
+   * @param kindUid - UID of the aspect kind to fetch
+   * @returns The aspect kind entity data
+   * @throws Error if kind not found or not an ASPECT subtype
+   *
+   * @example
+   * ```typescript
+   * const temperatureKind = await sdk.aspects.getKind(12345);
+   * console.log(temperatureKind.name); // 'temperature'
+   * ```
+   */
+  async getKind(kindUid: number): Promise<EntityData> {
+    // Basic spec for fetching kind data
+    const spec = {
+      name: { _field: 'lh_object_name' },
+    };
+
+    const response = await this.portal.modelPull(
+      this.userToken,
+      kindUid,
+      spec
+    );
+    const result = response.data?.result;
+
+    if (!result) {
+      throw new Error('Aspect kind not found');
+    }
+
+    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.ASPECT)) {
+      throw new Error('Entity is not an Aspect kind');
+    }
+
+    return result;
+  }
+
+  /**
+   * Create a new aspect kind (subtype of ASPECT)
+   *
+   * Creates a specialization relationship from new kind to ASPECT.
+   *
+   * @param data - Kind data with name and optional description
+   * @returns The created aspect kind entity data
+   * @throws Error if name is empty or creation fails
+   *
+   * @example
+   * ```typescript
+   * const pressureKind = await sdk.aspects.createKind({
+   *   name: 'pressure',
+   *   description: 'Force per unit area'
+   * });
+   * console.log(pressureKind._uid); // New UID
+   * ```
+   */
+  async createKind(data: { name: string; description?: string }): Promise<EntityData> {
+    // Validate required fields
+    if (!data.name || data.name.trim() === '') {
+      throw new Error('Name is required');
+    }
+
+    // Use specializeKind primitive to create the kind atomically
+    const newKindUid = await this.sdk.specializeKind(
+      QuintessentialTypes.ASPECT,
+      data.name,
+      data.description
+    );
+
+    // Pull back full entity data with basic spec
+    const spec = {
+      name: { _field: 'lh_object_name' },
+    };
+
+    const result = await this.portal.modelPull(
+      this.userToken,
+      newKindUid,
+      spec
+    );
+
+    if (!result || !result.data?.result) {
+      throw new Error('Failed to retrieve created kind');
+    }
+
+    return result.data.result;
+  }
+
+  /**
+   * Search aspect kinds by name
+   *
+   * Uses GEL query with text filtering to find aspect kinds matching the search term.
+   *
+   * @param term - Search term to match against kind names
+   * @param options - Optional search options (mode: 'contains' | 'prefix' | 'fuzzy')
+   * @returns Array of matching aspect kinds
+   *
+   * @example
+   * ```typescript
+   * // Default contains search
+   * const results = await sdk.aspects.searchKinds('temp');
+   * // [{ lh_object_uid: 123, lh_object_name: 'temperature', ... }]
+   *
+   * // Prefix search
+   * const prefixResults = await sdk.aspects.searchKinds('press', { mode: 'prefix' });
+   * ```
+   */
+  async searchKinds(term: string, options?: SearchKindsOptions): Promise<any[]> {
+    // GEL query: "? > IS_SPECIALIZATION_OF > ASPECT"
+    // This finds all specializations of ASPECT
+    const query = `? > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.ASPECT}`;
+
+    const response = await this.portal.queryExecute(
+      this.userToken,
+      query,
+      {
+        page: 1,
+        pageSize: 5000,
+        filterOptions: {
+          search: {
+            field: 'lh_object_name',
+            term: term,
+            mode: options?.mode || 'contains',
+          },
+        },
+      }
+    );
+
+    // Portal response structure: { success, data: { success, data: { facts } } }
+    // or { success, data: { success, facts } } depending on endpoint
+    const facts = response.data?.data?.facts || response.data?.facts || [];
+
+    if (!response.success || !Array.isArray(facts)) {
+      return [];
+    }
+
+    return facts;
+  }
 }
