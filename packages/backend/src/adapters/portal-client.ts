@@ -387,11 +387,22 @@ export class PortalClient {
     return this.makeRequest('POST', '/model/preview', model, userToken);
   }
 
+  /**
+   * Execute a Gellish query
+   * Maps to POST /query/execute
+   *
+   * @param userToken - JWT token
+   * @param query - Gellish query string (e.g., "1.? > 1726 > 1733")
+   * @param page - Page number (default 1)
+   * @param pageSize - Results per page (default 5000)
+   */
   async queryExecute(
-    querySpec: object,
-    userToken: string
-  ): Promise<PortalResponse<any>> {
-    return this.makeRequest('POST', '/query/execute', querySpec, userToken);
+    userToken: string,
+    query: string,
+    page: number = 1,
+    pageSize: number = 5000
+  ): Promise<PortalResponse<{ success: boolean; facts?: any[] }>> {
+    return this.makeRequest('POST', '/query/execute', { query, page, pageSize }, userToken);
   }
 
   /**

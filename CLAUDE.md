@@ -457,6 +457,45 @@ Example for composition (part-whole):
 // - 'both': all composition relationships
 ```
 
+### Retrieving Units of Measure
+
+The SDK provides a method to retrieve all units of measure (UOMs) from the database. UOMs are qualifications of Scale in Gellish methodology - they characterize measurement scales (distinct from specialization/subtyping).
+
+**Backend SDK Example:**
+```typescript
+import { RelicaBackendSDK, UnitOfMeasure } from '@corpus-relica/sdk-backend';
+
+// Get all UOMs (first call fetches from Portal)
+const uoms: UnitOfMeasure[] = await sdk.getUOMs();
+// Returns ~1400 UOMs like:
+// [{ uid: 920245, name: 'cm', description: 'centimeter' }, ...]
+
+// Subsequent calls return cached data (no Portal call)
+const uomsCached = await sdk.getUOMs();
+
+// Force refresh to get latest data from Portal
+const uomsFresh = await sdk.getUOMs({ refresh: true });
+
+// Also accessible via domain operations (no caching)
+const uomsDirect = await sdk.scales.getUOMs();
+```
+
+**UnitOfMeasure Interface:**
+```typescript
+interface UnitOfMeasure {
+  uid: number;       // Unique identifier
+  name: string;      // Display name (e.g., "meter", "kilogram")
+  description?: string; // Optional description/definition
+}
+```
+
+**Use Case:** Present UOM selection interfaces (dropdowns, autocomplete) when creating quantified aspects.
+
+**Caching Strategy:**
+- SDK-level cache (separate from entity cache)
+- No automatic TTL expiration - UOMs are relatively static
+- Manual refresh via `{ refresh: true }` option
+
 ### Updating Versions
 
 **IMPORTANT**: All three packages must always be kept at the same version number to avoid dependency mismatches.

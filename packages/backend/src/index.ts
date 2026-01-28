@@ -7,6 +7,9 @@
 // Core
 export * from './core/backend-sdk';
 
+// Re-export UnitOfMeasure type for convenience
+export { UnitOfMeasure } from '@corpus-relica/sdk-protocol';
+
 // Domains
 export * from './domains';
 

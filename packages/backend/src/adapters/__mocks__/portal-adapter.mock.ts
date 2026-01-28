@@ -250,6 +250,21 @@ export class MockPortalAPIClient implements PortalAPIClient {
       },
     };
   }
+
+  async queryExecute(
+    userToken: string,
+    query: string,
+    page?: number,
+    pageSize?: number
+  ): Promise<{ success: boolean; facts?: Fact[] }> {
+    this.recordCall('queryExecute', [userToken, query, page, pageSize]);
+
+    // Default: return empty facts array
+    return {
+      success: true,
+      facts: [],
+    };
+  }
 }
 
 /**
