@@ -94,14 +94,23 @@ export class MockPortalAPIClient implements PortalAPIClient {
       const entityData = this.config.pullData[rootUid];
 
       // Wrap entity data in Portal API response structure
+      // PortalClient returns { success, data: { success, result: entityData } }
       return {
-        result: entityData
+        success: true,
+        data: {
+          success: true,
+          result: entityData
+        }
       };
     }
 
     // Default: return null (not found)
     return {
-      result: null
+      success: true,
+      data: {
+        success: true,
+        result: null
+      }
     };
   }
 
@@ -254,10 +263,19 @@ export class MockPortalAPIClient implements PortalAPIClient {
   async queryExecute(
     userToken: string,
     query: string,
-    page?: number,
-    pageSize?: number
+    options?: {
+      page?: number;
+      pageSize?: number;
+      filterOptions?: {
+        search?: {
+          field: string;
+          term: string;
+          mode?: 'contains' | 'prefix' | 'fuzzy';
+        };
+      };
+    }
   ): Promise<{ success: boolean; facts?: Fact[] }> {
-    this.recordCall('queryExecute', [userToken, query, page, pageSize]);
+    this.recordCall('queryExecute', [userToken, query, options]);
 
     // Default: return empty facts array
     return {

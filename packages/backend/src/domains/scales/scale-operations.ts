@@ -49,8 +49,7 @@ export class ScaleOperations extends DomainOperations {
     const response = await this.portal.queryExecute(
       this.userToken,
       query,
-      1,      // page
-      5000    // pageSize - UOMs are ~1400, this gets them all
+      { page: 1, pageSize: 5000 }  // UOMs are ~1400, this gets them all
     );
 
     // Portal response is double-wrapped: { success, data: { success, data: { facts } } }

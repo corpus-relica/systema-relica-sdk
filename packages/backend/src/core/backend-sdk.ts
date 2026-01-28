@@ -91,8 +91,17 @@ export interface PortalAPIClient {
   queryExecute(
     userToken: string,
     query: string,
-    page?: number,
-    pageSize?: number
+    options?: {
+      page?: number;
+      pageSize?: number;
+      filterOptions?: {
+        search?: {
+          field: string;
+          term: string;
+          mode?: 'contains' | 'prefix' | 'fuzzy';
+        };
+      };
+    }
   ): Promise<any>;
 }
 
@@ -962,21 +971,29 @@ export class RelicaBackendSDK implements EntityProducer {
     }
 
     const token = this.ensureToken();
+    const IS_SPECIALIZATION_OF_UID = 1146;
 
-    // Fetch parent kind name from Portal to complete the specialization fact
-    this.debug('Fetching parent kind name for UID:', parentKindUid);
-    const parentData = await this.portalClient.modelPull(
-      token,
-      parentKindUid,
-      { name: { _field: 'lh_object_name' } }
-    );
+    // Fetch parent kind name and relation type name from Portal
+    // Portal requires exact name matches, so we must look them up
+    this.debug('Fetching parent kind and relation type names');
 
-    const parentName = parentData.result?.name?.value;
+    const [parentData, relTypeData] = await Promise.all([
+      this.portalClient.modelPull(token, parentKindUid, { name: { _field: 'lh_object_name' } }),
+      this.portalClient.modelPull(token, IS_SPECIALIZATION_OF_UID, { name: { _field: 'lh_object_name' } }),
+    ]);
+
+    const parentName = parentData.data?.result?.name?.value;
     if (!parentName) {
       throw new Error(`Failed to retrieve name for parent kind ${parentKindUid}`);
     }
 
+    const relTypeName = relTypeData.data?.result?.name?.value;
+    if (!relTypeName) {
+      throw new Error(`Failed to retrieve name for relation type ${IS_SPECIALIZATION_OF_UID}`);
+    }
+
     this.debug('Parent kind name:', parentName);
+    this.debug('Relation type name:', relTypeName);
 
     // Use temp UID (1-99) - Portal will replace with actual UID
     const tempUid = 1;
@@ -985,8 +1002,8 @@ export class RelicaBackendSDK implements EntityProducer {
     const specializationFact: Fact = {
       lh_object_uid: tempUid,
       lh_object_name: name,
-      rel_type_uid: 1146, // IS_SPECIALIZATION_OF
-      rel_type_name: 'is specialization of',
+      rel_type_uid: IS_SPECIALIZATION_OF_UID,
+      rel_type_name: relTypeName,
       rh_object_uid: parentKindUid,
       rh_object_name: parentName,
       effective_from: new Date().toISOString(),

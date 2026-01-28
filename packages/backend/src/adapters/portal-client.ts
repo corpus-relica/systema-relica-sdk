@@ -388,21 +388,42 @@ export class PortalClient {
   }
 
   /**
+   * Filter options for query execution
+   */
+  /**
    * Execute a Gellish query
    * Maps to POST /query/execute
    *
    * @param userToken - JWT token
    * @param query - Gellish query string (e.g., "1.? > 1726 > 1733")
-   * @param page - Page number (default 1)
-   * @param pageSize - Results per page (default 5000)
+   * @param options - Optional query options including pagination and filtering
    */
   async queryExecute(
     userToken: string,
     query: string,
-    page: number = 1,
-    pageSize: number = 5000
+    options?: {
+      page?: number;
+      pageSize?: number;
+      filterOptions?: {
+        search?: {
+          field: string;
+          term: string;
+          mode?: 'contains' | 'prefix' | 'fuzzy';
+        };
+      };
+    }
   ): Promise<PortalResponse<{ success: boolean; facts?: any[] }>> {
-    return this.makeRequest('POST', '/query/execute', { query, page, pageSize }, userToken);
+    const body: any = {
+      query,
+      page: options?.page ?? 1,
+      pageSize: options?.pageSize ?? 5000,
+    };
+
+    if (options?.filterOptions) {
+      body.filterOptions = options.filterOptions;
+    }
+
+    return this.makeRequest('POST', '/query/execute', body, userToken);
   }
 
   /**
