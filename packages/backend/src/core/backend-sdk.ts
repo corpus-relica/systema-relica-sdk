@@ -19,6 +19,7 @@ import {
   PubSubAdapter,
   Fact,
   FactBatchResult,
+  UnitOfMeasure,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_IN_STATE,
 } from '@corpus-relica/sdk-protocol';
@@ -77,6 +78,22 @@ export interface PortalAPIClient {
    * Maps to GET /fact/subtypes?uid={uid}
    */
   subtypes(userToken: string, kindUid: number): Promise<any>;
+
+  /**
+   * Execute a Gellish query
+   * Maps to POST /query/execute
+   *
+   * Query syntax: "subject > relation > object"
+   * Example: "1.? > 1726 > 1733" = "what > IS_A_QUALIFICATION_OF > Scale"
+   *
+   * @returns Portal response: { success, data?: { facts?: Fact[] } }
+   */
+  queryExecute(
+    userToken: string,
+    query: string,
+    page?: number,
+    pageSize?: number
+  ): Promise<any>;
 }
 
 export interface BackendSDKConfig {
@@ -95,6 +112,9 @@ export class RelicaBackendSDK implements EntityProducer {
   private _states?: StateOperations;
   private _facts?: FactOperations;
   private _scales?: ScaleOperations;
+
+  // SDK-level caches for collection queries (separate from entity cache)
+  private _uomsCache: UnitOfMeasure[] | null = null;
 
   constructor(
     private portalClient: PortalAPIClient,
@@ -169,6 +189,47 @@ export class RelicaBackendSDK implements EntityProducer {
       this._scales = new ScaleOperations(this, this.ensureToken());
     }
     return this._scales;
+  }
+
+  /**
+   * Get all units of measure from the database
+   *
+   * SDK-level convenience method with caching. UOMs are relatively static,
+   * so caching prevents repeated ~1400-item queries.
+   *
+   * @param options - Optional configuration
+   * @param options.refresh - Force cache invalidation and refetch
+   * @returns Array of UnitOfMeasure objects
+   *
+   * @example
+   * ```typescript
+   * // First call fetches from Portal
+   * const uoms = await sdk.getUOMs();
+   *
+   * // Subsequent calls return cached data
+   * const uoms2 = await sdk.getUOMs();
+   *
+   * // Force refresh to get latest data
+   * const fresh = await sdk.getUOMs({ refresh: true });
+   * ```
+   */
+  async getUOMs(options?: { refresh?: boolean }): Promise<UnitOfMeasure[]> {
+    // Return cached data if available and not refreshing
+    if (this._uomsCache && !options?.refresh) {
+      this.debug('Returning cached UOMs:', this._uomsCache.length, 'items');
+      return this._uomsCache;
+    }
+
+    this.debug('Fetching UOMs from Portal');
+
+    // Delegate to scales domain operation
+    const uoms = await this.scales.getUOMs();
+
+    // Cache the result
+    this._uomsCache = uoms;
+    this.debug('Cached', uoms.length, 'UOMs');
+
+    return uoms;
   }
 
   /**

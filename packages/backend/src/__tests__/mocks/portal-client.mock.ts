@@ -39,6 +39,7 @@ export function createMockPortalClient(): jest.Mocked<PortalAPIClient> {
     unrelate: jest.fn(),
     submitBatch: jest.fn(),
     subtypes: jest.fn(),
+    queryExecute: jest.fn(),
   };
 }
 
