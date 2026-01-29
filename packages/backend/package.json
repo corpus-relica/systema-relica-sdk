@@ -1,6 +1,6 @@
 {
   "name": "@corpus-relica/sdk-backend",
-  "version": "1.10.7",
+  "version": "1.10.8",
   "description": "Backend SDK for Relica - data layer and command execution",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -31,7 +31,7 @@
     "directory": "packages/backend"
   },
   "dependencies": {
-    "@corpus-relica/sdk-protocol": "^1.10.7",
+    "@corpus-relica/sdk-protocol": "^1.10.8",
     "axios": "^1.7.9"
   },
   "devDependencies": {
