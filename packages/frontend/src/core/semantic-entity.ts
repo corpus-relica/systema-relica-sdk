@@ -564,11 +564,21 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    async addAspect(this: SemanticEntity, aspectKind: number, value: any, uom?: number) {
+    async addAspect(
+      this: SemanticEntity,
+      aspectKindUid: number,
+      data: {
+        value?: any;
+        scalarKind?: number;
+        unit?: number;
+        qualification?: number;
+        name?: string;
+      }
+    ) {
       const command: EntityCommand = {
         type: EntityCommandType.ADD_ASPECT,
         entityUid: this.getUid(),
-        args: { aspectKind, value, uom }
+        args: { aspectKindUid, data }
       };
 
       await this._sdk.executeCommand(command);
