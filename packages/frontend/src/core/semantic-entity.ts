@@ -571,6 +571,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         value?: any;
         scalarKind?: number;
         unit?: number;
+        unitName?: string;
         qualification?: number;
         name?: string;
       }

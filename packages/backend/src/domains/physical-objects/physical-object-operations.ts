@@ -993,6 +993,7 @@ export class PhysicalObjectOperations extends DomainOperations {
       value?: any;
       scalarKind?: number;
       unit?: number;
+      unitName?: string;
       qualification?: number;
       name?: string;
     }

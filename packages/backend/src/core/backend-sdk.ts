@@ -1242,6 +1242,7 @@ export class RelicaBackendSDK implements EntityProducer {
       value?: any;           // For quantified aspects
       scalarKind?: number;   // Scalar kind UID (rational number, integer, etc.)
       unit?: number;         // Unit UID for uom_uid field
+      unitName?: string;     // Unit name for uom_name field
       qualification?: number; // For qualified aspects
       name?: string;         // Optional aspect name
     }
@@ -1285,7 +1286,9 @@ export class RelicaBackendSDK implements EntityProducer {
       };
       if (data.unit !== undefined) {
         payload.value.uom_uid = data.unit;
-        // Optionally, could add uom_name if known
+        if (data.unitName) {
+          payload.value.uom_name = data.unitName;
+        }
       }
     } else if (data.qualification !== undefined) {
       // Portal will resolve qualification name from UID

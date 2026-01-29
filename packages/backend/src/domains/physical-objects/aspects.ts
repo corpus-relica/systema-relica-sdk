@@ -67,6 +67,7 @@ export async function addAspect(
     value?: any;
     scalarKind?: number;
     unit?: number;
+    unitName?: string;
     qualification?: number;
     name?: string;
   }
