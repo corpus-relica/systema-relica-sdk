@@ -180,6 +180,27 @@ export interface UnitOfMeasure {
 }
 
 /**
+ * Qualification for qualified aspects
+ *
+ * Qualifications are predefined values for aspect kinds that use discrete
+ * categories rather than numeric measurements. For example, "color" is a
+ * qualified aspect kind with qualifications like "red", "blue", "green".
+ *
+ * Contrast with quantified aspects (e.g., "mass") which use numeric values
+ * with units of measure.
+ */
+export interface Qualification {
+  /** Unique identifier for the qualification */
+  uid: number;
+
+  /** Display name of the qualification (e.g., "red", "blue") */
+  name: string;
+
+  /** Optional description or definition */
+  description?: string;
+}
+
+/**
  * Protocol version constant
  */
 export const PROTOCOL_VERSION = '1.0.0';

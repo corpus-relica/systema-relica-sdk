@@ -14,6 +14,7 @@ import {
   UnsubscribeFn,
 } from '@corpus-relica/sdk-protocol';
 import { SemanticEntity } from './semantic-entity.js';
+import { FrontendAspectOperations } from '../domains/aspects/index.js';
 import { io } from 'socket.io-client';
 
 export interface FrontendSDKConfig {
@@ -29,6 +30,22 @@ export class RelicaFrontendSDK implements EntityConsumer {
   private wsClient: WebSocketClient | null = null;
   private tempUidCounter: number = 1;
 
+  /**
+   * Aspects domain operations
+   *
+   * Provides methods for working with aspect kinds and their qualifications.
+   *
+   * @example
+   * ```typescript
+   * // Get qualifications for a color aspect kind
+   * const colors = await sdk.aspects.getQualificationsForKind(colorKindUid);
+   *
+   * // Check if an aspect kind is qualified
+   * const isQualified = await sdk.aspects.isQualifiedAspect(colorKindUid);
+   * ```
+   */
+  public readonly aspects: FrontendAspectOperations;
+
   constructor(
     private backendUrl: string,
     private config: FrontendSDKConfig
@@ -36,6 +53,9 @@ export class RelicaFrontendSDK implements EntityConsumer {
     console.log('[RelicaFrontendSDK] Constructor called');
     console.log('[RelicaFrontendSDK] backendUrl:', backendUrl);
     console.log('[RelicaFrontendSDK] typeof window:', typeof window);
+
+    // Initialize domain operations
+    this.aspects = new FrontendAspectOperations(backendUrl, () => this.getHeaders());
 
     // Initialize WebSocket in browser environments
     if (typeof window !== 'undefined') {
