@@ -9,6 +9,7 @@ import {
   EntityData,
   QuintessentialTypes,
   IS_SPECIALIZATION_OF,
+  Qualification,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { QUANTIFIED_ASPECT_SPEC } from '../../specs/aspect-spec';
@@ -22,6 +23,11 @@ export const ASPECT_DEFAULT_SPEC = QUANTIFIED_ASPECT_SPEC;
  * Search mode for kind queries
  */
 export type SearchMode = 'contains' | 'prefix' | 'fuzzy';
+
+/**
+ * Gellish relation UID for qualification queries
+ */
+const IS_A_QUALIFICATION_OF = 1726;
 
 /**
  * Search options for searchKinds
@@ -197,5 +203,77 @@ export class AspectOperations extends DomainOperations {
     }
 
     return facts;
+  }
+
+  /**
+   * Get all valid qualifications for an aspect kind
+   *
+   * Qualifications are predefined values for qualified aspect kinds.
+   * For example, "color" has qualifications like "red", "blue", "green".
+   * Quantified aspect kinds (e.g., "mass") return an empty array.
+   *
+   * Uses GEL query: "? > IS_A_QUALIFICATION_OF > {aspectKindUid}"
+   *
+   * @param aspectKindUid - UID of the aspect kind to get qualifications for
+   * @returns Array of Qualification objects (empty if quantified aspect)
+   *
+   * @example
+   * ```typescript
+   * // Qualified aspect (color)
+   * const colors = await sdk.aspects.getQualificationsForKind(colorKindUid);
+   * // [{ uid: 123, name: 'red' }, { uid: 456, name: 'blue' }, ...]
+   *
+   * // Quantified aspect (mass)
+   * const massQualifications = await sdk.aspects.getQualificationsForKind(massKindUid);
+   * // [] (empty - mass uses numeric values with UOMs)
+   * ```
+   */
+  async getQualificationsForKind(aspectKindUid: number): Promise<Qualification[]> {
+    // GEL query: "? > IS_A_QUALIFICATION_OF > {aspectKindUid}"
+    // This finds all things that qualify this aspect kind
+    const query = `? > ${IS_A_QUALIFICATION_OF} > ${aspectKindUid}`;
+
+    const response = await this.portal.queryExecute(
+      this.userToken,
+      query,
+      { page: 1, pageSize: 5000 }
+    );
+
+    // Portal response structure: { success, data: { success, data: { facts } } }
+    const facts = response.data?.data?.facts || response.data?.facts || [];
+
+    if (!response.success || !Array.isArray(facts)) {
+      return [];
+    }
+
+    // Transform Portal facts to Qualification format
+    return facts.map((fact: any) => ({
+      uid: fact.lh_object_uid,
+      name: fact.lh_object_name,
+      description: fact.partial_definition || undefined,
+    }));
+  }
+
+  /**
+   * Check if an aspect kind uses qualifications vs quantification
+   *
+   * Returns true if the aspect kind has predefined qualifications (e.g., color),
+   * false if it uses numeric values with units of measure (e.g., mass).
+   *
+   * @param aspectKindUid - UID of the aspect kind to check
+   * @returns true if qualifications exist, false if quantified
+   *
+   * @example
+   * ```typescript
+   * const isColorQualified = await sdk.aspects.isQualifiedAspect(colorKindUid);
+   * // true
+   *
+   * const isMassQualified = await sdk.aspects.isQualifiedAspect(massKindUid);
+   * // false
+   * ```
+   */
+  async isQualifiedAspect(aspectKindUid: number): Promise<boolean> {
+    const qualifications = await this.getQualificationsForKind(aspectKindUid);
+    return qualifications.length > 0;
   }
 }
