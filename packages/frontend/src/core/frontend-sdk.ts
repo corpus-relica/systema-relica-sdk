@@ -664,7 +664,7 @@ class WebSocketClient {
     console.log('[WebSocketClient] connect() called, creating socket.io connection');
     console.log('[WebSocketClient] io function available:', typeof io);
     this.socket = io(this.url, {
-      query: { token: this.token },
+      auth: { token: this.token },
       transports: ['websocket'],
       reconnection: true,
       reconnectionDelay: 3000,
