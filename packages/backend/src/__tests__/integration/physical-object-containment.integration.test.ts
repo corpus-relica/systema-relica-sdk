@@ -33,10 +33,10 @@ describe('Physical Object Containment Integration Tests', () => {
     });
 
     expect(loginResponse.success).toBe(true);
-    expect(loginResponse.token).toBeDefined();
+    expect(loginResponse.access_token).toBeDefined();
 
     // 2. Create SDK instance with the token
-    const testSdk = createIntegrationTestSdk(loginResponse.token);
+    const testSdk = createIntegrationTestSdk(loginResponse.access_token);
     sdk = testSdk.sdk;
 
     // 3. Create test entities (box and multiple items)

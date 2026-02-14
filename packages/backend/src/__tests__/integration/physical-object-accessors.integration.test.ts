@@ -87,7 +87,7 @@ describe('Physical Object Accessor Integration Tests', () => {
     });
 
     expect(loginResponse.success).toBe(true);
-    expect(loginResponse.token).toBeDefined();
+    expect(loginResponse.access_token).toBeDefined();
 
     // 2. Create table entity with width aspect using proper spec format
     const tableScaffold = await portalClient.scaffold({

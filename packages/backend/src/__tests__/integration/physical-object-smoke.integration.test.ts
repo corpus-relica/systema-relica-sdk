@@ -35,7 +35,7 @@ describe('Physical Object Integration Smoke Test', () => {
     });
 
     expect(loginResponse.success).toBe(true);
-    expect(loginResponse.token).toBeDefined();
+    expect(loginResponse.access_token).toBeDefined();
     expect(loginResponse.user).toBeDefined();
     expect(loginResponse.user.username).toBe('HugoEbris');
 

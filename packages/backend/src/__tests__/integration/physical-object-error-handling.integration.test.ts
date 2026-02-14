@@ -27,7 +27,7 @@ describe('Physical Object Error Handling Integration Tests', () => {
     });
 
     expect(loginResponse.success).toBe(true);
-    expect(loginResponse.token).toBeDefined();
+    expect(loginResponse.access_token).toBeDefined();
 
     // 2. Create minimal test entities
     const entitySpecs: TestEntitySpec[] = [

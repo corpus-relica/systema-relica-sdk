@@ -35,7 +35,7 @@ export class IntegrationTestClient {
    */
   async login(credentials: { username: string; password: string }): Promise<{
     success: boolean;
-    token: string;
+    access_token: string;
     user: { id: number; username: string; email: string; is_admin: boolean };
   }> {
     const response = await this.client.authenticateUser(
@@ -49,7 +49,7 @@ export class IntegrationTestClient {
 
     // Portal's login response is in response.data
     const loginData = response.data;
-    this.token = loginData.token;
+    this.token = loginData.access_token;
 
     return loginData;
   }
@@ -389,7 +389,7 @@ class TestPubSubAdapter {
  * @example
  * ```typescript
  * const loginResponse = await portalClient.login({ username, password });
- * const { sdk, pubsub } = createIntegrationTestSdk(loginResponse.token);
+ * const { sdk, pubsub } = createIntegrationTestSdk(loginResponse.access_token);
  * await sdk.physicalObjectOps.connect(aUid, bUid);
  * expect(pubsub.publishedEvents).toHaveLength(1);
  * ```

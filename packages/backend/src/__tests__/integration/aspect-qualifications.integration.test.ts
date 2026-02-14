@@ -38,7 +38,7 @@ describe('Aspect Qualifications Integration Tests', () => {
     expect(loginResponse.success).toBe(true);
 
     // Create SDK instance
-    const { sdk: testSdk } = createIntegrationTestSdk(loginResponse.token);
+    const { sdk: testSdk } = createIntegrationTestSdk(loginResponse.access_token);
     sdk = testSdk;
   }, 10000);
 

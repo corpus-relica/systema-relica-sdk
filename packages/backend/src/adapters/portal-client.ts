@@ -308,14 +308,8 @@ export class PortalClient {
     );
   }
 
-  async refreshToken(refreshToken: string): Promise<PortalResponse<any>> {
-    return this.makeRequest('POST', '/auth/refresh', {
-      refresh_token: refreshToken,
-    });
-  }
-
-  async logoutUser(token: string): Promise<PortalResponse<any>> {
-    return this.makeRequest('POST', '/auth/logout', {}, token);
+  async logoutUser(): Promise<PortalResponse<any>> {
+    return this.makeRequest('POST', '/auth/logout', {});
   }
 
   /**

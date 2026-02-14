@@ -24,7 +24,7 @@ describe('UOM Integration Tests', () => {
     });
 
     expect(loginResponse.success).toBe(true);
-    token = loginResponse.token;
+    token = loginResponse.access_token;
     console.log('✓ Login successful');
   }, 10000);
 
