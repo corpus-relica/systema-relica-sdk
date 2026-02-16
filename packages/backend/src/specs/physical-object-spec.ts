@@ -12,8 +12,9 @@ export const PHYSICAL_OBJECT_SPEC = {
   name: { _field: 'lh_object_name' },
   description: { _field: 'partial_definition' },
   connections: {
-    _via: CONNECTED_TO, 
+    _via: CONNECTED_TO,
     _array: true,
+    uid: { _field: "rh_object_uid" },
     name: {
       _field: "rh_object_name"
     }
@@ -22,6 +23,7 @@ export const PHYSICAL_OBJECT_SPEC = {
     _via: CONNECTED_TO,
     _array: true,
     _reverse: true,
+    uid: { _field: "lh_object_uid" },
     name: {
       _field: "lh_object_name"
     }
@@ -31,6 +33,7 @@ export const PHYSICAL_OBJECT_SPEC = {
     _via: IS_CONTAINED_BY, // 4692 - "is contained by" relation (reversed)
     _array: true,
     _reverse: true, // Container perspective: items contained BY this
+    uid: { _field: "lh_object_uid" },
     name: {
       _field: "lh_object_name"
     }
@@ -39,6 +42,7 @@ export const PHYSICAL_OBJECT_SPEC = {
   containers: {
     _via: IS_CONTAINED_BY, // 4692 - "is contained by" relation
     _array: true,
+    uid: { _field: "rh_object_uid" },
     name: {
       _field: "rh_object_name"
     }
@@ -48,6 +52,7 @@ export const PHYSICAL_OBJECT_SPEC = {
     _via: IS_PART_OF, // 1190 - "is part of" relation (reversed)
     _array: true,
     _reverse: true, // Whole perspective: parts that make up this whole
+    uid: { _field: "lh_object_uid" },
     name: {
       _field: "lh_object_name"
     }
@@ -55,6 +60,7 @@ export const PHYSICAL_OBJECT_SPEC = {
   // The whole that this is a part of (outbound - forward direction)
   whole: {
     _via: IS_PART_OF, // 1190 - "is part of" relation
+    uid: { _field: "rh_object_uid" },
     name: {
       _field: "rh_object_name"
     }
@@ -63,6 +69,7 @@ export const PHYSICAL_OBJECT_SPEC = {
   location: {
     _via: IS_LOCATED_IN, // 5138 - "is located in" relation
     _array: true,
+    uid: { _field: "rh_object_uid" },
     name: {
       _field: "rh_object_name"
     }
@@ -72,6 +79,7 @@ export const PHYSICAL_OBJECT_SPEC = {
     _via: IS_LOCATED_IN, // 5138 - "is located in" relation (reversed)
     _array: true,
     _reverse: true, // Location perspective: things located IN this
+    uid: { _field: "lh_object_uid" },
     name: {
       _field: "lh_object_name"
     }
