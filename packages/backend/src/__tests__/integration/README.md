@@ -149,7 +149,7 @@ const loginResponse = await portalClient.login({
 // Response:
 {
   success: true,
-  token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   user: {
     id: 114,
     username: "HugoEbris",

@@ -86,7 +86,7 @@ export interface CacheKeyComponents {
 /**
  * Canonical socket event for in-place auth refresh.
  *
- * Server should validate payload token and respond with an ack payload
+ * Server should validate payload access_token and respond with an ack payload
  * that may include updated session scope context.
  */
 export const WEBSOCKET_REAUTH_EVENT = 'auth:reauth';
@@ -95,8 +95,7 @@ export const WEBSOCKET_REAUTH_EVENT = 'auth:reauth';
  * Payload emitted by frontend SDK when refreshing websocket auth in-place.
  */
 export interface WebSocketReauthPayload {
-  token: string;
-  access_token?: string;
+  access_token: string;
   defaultCollectionId?: number;
   visibleCollections?: number[];
   environmentId?: string;

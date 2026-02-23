@@ -911,7 +911,6 @@ export class RelicaFrontendSDK implements EntityConsumer {
 
   private getWebSocketAuthPayload(): WebSocketReauthPayload {
     const payload: WebSocketReauthPayload = {
-      token: this.config.token,
       access_token: this.config.token,
     };
 
@@ -981,7 +980,7 @@ class WebSocketClient {
   ) {
     console.log('[WebSocketClient] Constructor called');
     console.log('[WebSocketClient] URL:', this.url);
-    console.log('[WebSocketClient] Token present:', !!this.authPayload.token);
+    console.log('[WebSocketClient] access_token present:', !!this.authPayload.access_token);
     this.connect();
   }
 

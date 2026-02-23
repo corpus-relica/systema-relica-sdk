@@ -151,6 +151,10 @@ describe('Frontend Token Refresh Lifecycle', () => {
     await sdk.get(5);
 
     expect(wsClient.reauthenticate).toHaveBeenCalledTimes(1);
+    expect(wsClient.reauthenticate).toHaveBeenCalledWith(expect.objectContaining({
+      access_token: 'new-token',
+    }));
+    expect((wsClient.reauthenticate as jest.Mock).mock.calls[0][0]).not.toHaveProperty('token');
     expect(wsClient.reconnect).not.toHaveBeenCalled();
     expect(sdk.collectionContext).toEqual({ visibleCollections: [2, 3], defaultCollectionId: 2 });
     expect(sdk.environmentId).toBe('env-b');
@@ -189,6 +193,10 @@ describe('Frontend Token Refresh Lifecycle', () => {
 
     expect(wsClient.reauthenticate).toHaveBeenCalledTimes(1);
     expect(wsClient.reconnect).toHaveBeenCalledTimes(1);
+    expect(wsClient.reconnect).toHaveBeenCalledWith(expect.objectContaining({
+      access_token: 'new-token',
+    }));
+    expect((wsClient.reconnect as jest.Mock).mock.calls[0][0]).not.toHaveProperty('token');
   });
 
   it('should fallback to reconnect when websocket re-auth ack is invalid', async () => {
