@@ -639,8 +639,8 @@ async getConnections(@Param('uid') uid: number, @Req() req: AuthenticatedRequest
 }
 ```
 
-**Important:** `setUserToken()` is deprecated — it mutates shared state and causes
-identity leakage between concurrent requests. See #103.
+**Important:** `setUserToken()` has been removed. `withToken()` is now the only
+supported auth pattern for backend request scoping. See #103.
 
 ### Frontend Integration (React)
 - Wrap app in `RelicaSDKProvider`

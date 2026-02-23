@@ -44,7 +44,7 @@ The EntitiesController is trying to extract `req.user.portalToken` from the JWT 
 1. Added `@UseGuards(JwtAuthGuard)` to EntitiesController
 2. Added token extraction logic to each controller method:
    ```typescript
-   // DEPRECATED: setUserToken() is unsafe in multi-user contexts.
+   // setUserToken() has been removed.
    // Use withToken() for request-scoped auth isolation:
    const scoped = this.sdk.withToken(req.user.portalToken);
    const entity = await scoped.get(uid);

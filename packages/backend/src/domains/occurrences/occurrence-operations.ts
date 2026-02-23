@@ -127,7 +127,7 @@ export class OccurrenceOperations extends DomainOperations {
     note?: string;
   }): Promise<EntityData> {
     // Delegate to SDK's createEvent method which handles scaffold/persist
-    return await this.sdk.createEvent(this.userToken, data);
+    return await this.sdk.createEvent(data);
   }
 
   /**

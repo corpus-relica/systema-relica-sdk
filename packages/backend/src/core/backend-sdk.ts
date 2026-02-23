@@ -108,7 +108,6 @@ export interface PortalAPIClient {
 export interface BackendSDKConfig {
   cacheTTL?: number;
   debug?: boolean;
-  userToken?: string;
 }
 
 /**
@@ -156,7 +155,7 @@ export interface IBackendSDK {
 
   // Entity lifecycle
   create(kindUid: number, data: any, spec?: EntitySpec | string): Promise<EntityData>;
-  createEvent(token: string, data: {
+  createEvent(data: {
     name: string;
     startMs: number;
     endMs?: number;
@@ -199,7 +198,7 @@ export interface IBackendSDK {
 }
 
 export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
-  private userToken: string | null = null;
+  private readonly authContext: AuthContext | null;
 
   // Domain namespaces (lazy-initialized)
   private _physicalObjectOps?: PhysicalObjectOperations;
@@ -216,9 +215,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     private portalClient: PortalAPIClient,
     private cache: CacheAdapter,
     private pubsub: PubSubAdapter,
-    private config: BackendSDKConfig = {}
+    private config: BackendSDKConfig = {},
+    authContext?: AuthContext
   ) {
-    this.userToken = config.userToken || null;
+    this.authContext = authContext || null;
   }
 
   /**
@@ -335,30 +335,11 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     return this.portalClient;
   }
 
-  private static _setUserTokenWarned = false;
-
-  /**
-   * @deprecated Use `sdk.withToken(token)` for request-scoped operations.
-   * setUserToken() mutates shared state and is unsafe in multi-user contexts.
-   * It will be removed in a future major version.
-   */
-  setUserToken(token: string) {
-    if (!RelicaBackendSDK._setUserTokenWarned) {
-      console.warn(
-        '[RelicaBackendSDK] setUserToken() is deprecated and unsafe for multi-user contexts.\n' +
-        '  Migrate to: const scoped = sdk.withToken(req.user.portalToken);\n' +
-        '  See: https://github.com/corpus-relica/systema-relica-sdk/issues/103'
-      );
-      RelicaBackendSDK._setUserTokenWarned = true;
-    }
-    this.userToken = token;
-  }
-
   private ensureToken(): string {
-    if (!this.userToken) {
+    if (!this.authContext?.token) {
       throw new Error('User token not set');
     }
-    return this.userToken;
+    return this.authContext.token;
   }
 
   /**
@@ -398,7 +379,8 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       this.portalClient,
       this.cache,
       this.pubsub,
-      { ...this.config, userToken: token }
+      { ...this.config },
+      { token }
     );
   }
 
@@ -744,13 +726,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 /**
    * Create a complete event with all aspects (period, participants, information)
    */
-  async createEvent(token: string, data: {
+  async createEvent(data: {
     name: string;
     startMs: number;
     endMs?: number;
     participants?: number[];
     note?: string;
   }): Promise<EntityData> {
+    const token = this.ensureToken();
     this.debug('Creating event:', data);
 
     // Build payload with nested structure
@@ -843,7 +826,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     // Special handling for events/occurrences (kind 193671)
     if (kindUid === 193671) {
-      return this.createEvent(token, {
+      return this.createEvent({
         name: data.name || data.title || 'Untitled Event',
         startMs: data.startDate ? new Date(data.startDate).getTime() : Date.now(),
         endMs: data.endDate ? new Date(data.endDate).getTime() : undefined,
