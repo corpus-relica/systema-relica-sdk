@@ -7,8 +7,7 @@
  */
 
 import { EntityData, EntitySpec } from '@corpus-relica/sdk-protocol';
-import { RelicaBackendSDK } from '../../core/backend-sdk';
-import { PortalAPIClient } from '../../core/backend-sdk';
+import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /** Relation UID for "is located in" */
 const IS_LOCATED_IN = 5138;
@@ -18,9 +17,8 @@ const IS_LOCATED_IN = 5138;
  * Provides the SDK and Portal client needed for operations
  */
 export interface LocationOperationsContext {
-  sdk: RelicaBackendSDK;
+  sdk: IBackendSDK;
   portal: PortalAPIClient;
-  userToken: string;
 }
 
 /**

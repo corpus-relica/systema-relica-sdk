@@ -99,7 +99,6 @@ export class PhysicalObjectOperations extends DomainOperations {
     return {
       sdk: this.sdk,
       portal: this.portal,
-      userToken: this.userToken,
     };
   }
 

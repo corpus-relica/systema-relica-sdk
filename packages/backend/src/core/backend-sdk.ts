@@ -111,7 +111,94 @@ export interface BackendSDKConfig {
   userToken?: string;
 }
 
-export class RelicaBackendSDK implements EntityProducer {
+/**
+ * Auth context for request-scoped operations
+ *
+ * Currently carries only a token. Designed as an extensible seam
+ * for future scoping (collection, environment, etc.).
+ */
+export interface AuthContext {
+  token: string;
+}
+
+/**
+ * Public interface for the backend SDK
+ *
+ * Both RelicaBackendSDK and the scoped wrapper returned by withToken()
+ * implement this interface, enabling domain context types to accept either.
+ */
+export interface IBackendSDK {
+  // Auth context resolution (used by domain operations)
+  _resolveAuthContext(): AuthContext;
+
+  // Portal client access (used by domain operations)
+  readonly portal: PortalAPIClient;
+
+  // Domain namespace accessors
+  readonly physicalObjectOps: PhysicalObjectOperations;
+  readonly occurrences: OccurrenceOperations;
+  readonly aspects: AspectOperations;
+  readonly states: StateOperations;
+  readonly facts: FactOperations;
+  readonly scales: ScaleOperations;
+
+  // Core entity operations
+  get(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
+  getByKind(query: EntityQuery): Promise<EntityData[]>;
+  getPhysicalObject(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
+  getOccurrence(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
+  getAspect(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
+  getRole(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
+  getRelation(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
+  getState(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
+  getWithInferredSpec(uid: number): Promise<EntityData>;
+  getUOMs(options?: { refresh?: boolean }): Promise<UnitOfMeasure[]>;
+
+  // Entity lifecycle
+  create(kindUid: number, data: any, spec?: EntitySpec | string): Promise<EntityData>;
+  createEvent(token: string, data: {
+    name: string;
+    startMs: number;
+    endMs?: number;
+    participants?: number[];
+    note?: string;
+  }): Promise<EntityData>;
+  delete(uid: number | number[]): Promise<void>;
+
+  // Command execution
+  execute(command: EntityCommand, context?: ExecutionContext): Promise<CommandResult>;
+  executeBatch(commands: EntityCommand[], context?: ExecutionContext): Promise<CommandResult[]>;
+
+  // Subscriptions
+  subscribe(entityUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn;
+  subscribeToKind(kindUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn;
+
+  // Primitive operations
+  instantiateKind(kindUid: number, name: string, description?: string): Promise<number>;
+  specializeKind(parentKindUid: number, name: string, description?: string): Promise<number>;
+  relateEntities(lhUid: number, relTypeUid: number, rhUid: number, metadata?: Partial<Fact>): Promise<number>;
+  unrelateEntities(lhUid: number, relTypeUid: number, rhUid: number): Promise<void>;
+  submitFactBatch(facts: Fact[]): Promise<FactBatchResult>;
+  invalidateCache(entityUid: number): Promise<void>;
+
+  // State & aspect operations
+  createState(name: string): Promise<number>;
+  createAspect(aspectKindUid: number, data: {
+    value?: any;
+    scalarKind?: number;
+    unit?: number;
+    unitName?: string;
+    qualification?: number;
+    name?: string;
+  }): Promise<number>;
+  addAspectToEntity(entityUid: number, aspectUid: number): Promise<number>;
+  succeedState(oldStateUid: number, newStateUid: number): Promise<number>;
+
+  // Request-scoped wrapper
+  withToken(token: string): IBackendSDK;
+}
+
+export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private userToken: string | null = null;
 
   // Domain namespaces (lazy-initialized)
@@ -140,7 +227,7 @@ export class RelicaBackendSDK implements EntityProducer {
    */
   get physicalObjectOps(): PhysicalObjectOperations {
     if (!this._physicalObjectOps) {
-      this._physicalObjectOps = new PhysicalObjectOperations(this, this.ensureToken());
+      this._physicalObjectOps = new PhysicalObjectOperations(this);
     }
     return this._physicalObjectOps;
   }
@@ -151,7 +238,7 @@ export class RelicaBackendSDK implements EntityProducer {
    */
   get occurrences(): OccurrenceOperations {
     if (!this._occurrences) {
-      this._occurrences = new OccurrenceOperations(this, this.ensureToken());
+      this._occurrences = new OccurrenceOperations(this);
     }
     return this._occurrences;
   }
@@ -162,7 +249,7 @@ export class RelicaBackendSDK implements EntityProducer {
    */
   get aspects(): AspectOperations {
     if (!this._aspects) {
-      this._aspects = new AspectOperations(this, this.ensureToken());
+      this._aspects = new AspectOperations(this);
     }
     return this._aspects;
   }
@@ -173,7 +260,7 @@ export class RelicaBackendSDK implements EntityProducer {
    */
   get states(): StateOperations {
     if (!this._states) {
-      this._states = new StateOperations(this, this.ensureToken());
+      this._states = new StateOperations(this);
     }
     return this._states;
   }
@@ -184,7 +271,7 @@ export class RelicaBackendSDK implements EntityProducer {
    */
   get facts(): FactOperations {
     if (!this._facts) {
-      this._facts = new FactOperations(this, this.ensureToken());
+      this._facts = new FactOperations(this);
     }
     return this._facts;
   }
@@ -195,7 +282,7 @@ export class RelicaBackendSDK implements EntityProducer {
    */
   get scales(): ScaleOperations {
     if (!this._scales) {
-      this._scales = new ScaleOperations(this, this.ensureToken());
+      this._scales = new ScaleOperations(this);
     }
     return this._scales;
   }
@@ -257,6 +344,39 @@ export class RelicaBackendSDK implements EntityProducer {
       throw new Error('User token not set');
     }
     return this.userToken;
+  }
+
+  /**
+   * Resolve the current auth context
+   *
+   * Used by domain operations to get the active token dynamically
+   * rather than capturing it at construction time.
+   */
+  _resolveAuthContext(): AuthContext {
+    return { token: this.ensureToken() };
+  }
+
+  /**
+   * Create a request-scoped SDK wrapper with its own token
+   *
+   * The returned wrapper shares this SDK's portal client, cache, and pubsub
+   * but resolves auth context from the scoped token. Use this in multi-user
+   * server contexts (e.g., NestJS) to prevent cross-request token leakage.
+   *
+   * @param token - User token for this request scope
+   * @returns Scoped SDK with the same API surface
+   *
+   * @example
+   * ```typescript
+   * // In NestJS controller
+   * const scoped = this.sdk.withToken(req.user.portalToken);
+   * const entity = await scoped.get(uid);
+   * const connections = await scoped.physicalObjectOps.getConnections(uid);
+   * ```
+   */
+  withToken(token: string): IBackendSDK {
+    // Implementation in Task 3 - ScopedBackendSDK
+    throw new Error('withToken() not yet implemented - see Task 3');
   }
 
   private resolveSpec(spec?: EntitySpec | string): any {
