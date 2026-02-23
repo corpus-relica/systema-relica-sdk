@@ -2,6 +2,10 @@
 
 A dual-architecture SDK for building semantic knowledge applications with Relica, grounded in Portal facts and a shared protocol.
 
+**Version:** `v2.0.0`
+
+`v2.0.0` includes breaking auth/session-scoping behavior (collection scope now resolved from JWT claims by the SDK).
+
 ## Overview
 
 This SDK is a thin, typed layer over Portal's fact model. The backend SDK translates domain intent (create, relate, move, connect) into Portal fact operations and broadcasts state changes; the frontend SDK consumes those events and exposes rich semantic entities with domain methods.
