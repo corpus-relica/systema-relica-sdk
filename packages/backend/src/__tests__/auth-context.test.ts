@@ -132,7 +132,7 @@ describe('Auth Context', () => {
       expect(tokensUsed).toContain(tokenB);
     });
 
-    it('should share cache adapter between parent and scoped instances', async () => {
+    it('should share cache adapter between scoped instances with same auth scope', async () => {
       const entityData = { _uid: 200, name: { value: 'Cached' }, _taxonomy: [] };
 
       mockPortal.modelPull.mockResolvedValue({
@@ -140,16 +140,74 @@ describe('Auth Context', () => {
       });
 
       // Fetch via scoped instance A — populates shared cache
-      const scopedA = sdk.withToken('token-a');
+      const scopedA = sdk.withToken('token-a', { userId: 'user-1' });
       await scopedA.get(200);
 
-      // Fetch via scoped instance B — should hit cache (same cache adapter)
-      const scopedB = sdk.withToken('token-b');
+      // Fetch via scoped instance B with same auth scope — should hit cache
+      const scopedB = sdk.withToken('token-a', { userId: 'user-1' });
       const result = await scopedB.get(200);
 
       expect(result).toEqual(entityData);
       // modelPull called only once — second call hit cache
       expect(mockPortal.modelPull).toHaveBeenCalledTimes(1);
+    });
+
+    it('should partition cache by user identity', async () => {
+      const entityData = { _uid: 201, name: { value: 'Scoped Entity' }, _taxonomy: [] };
+      mockPortal.modelPull.mockResolvedValue({ data: { result: entityData } });
+
+      const scopedA = sdk.withToken('token-a', { userId: 'user-a' });
+      const scopedB = sdk.withToken('token-b', { userId: 'user-b' });
+
+      await scopedA.get(201);
+      await scopedB.get(201);
+
+      // Same UID fetched twice under different auth scopes
+      expect(mockPortal.modelPull).toHaveBeenCalledTimes(2);
+    });
+
+    it('should partition cache by collection scope', async () => {
+      const entityData = { _uid: 202, name: { value: 'Collection Scoped' }, _taxonomy: [] };
+      mockPortal.modelPull.mockResolvedValue({ data: { result: entityData } });
+
+      const scopedCollectionA = sdk.withToken('shared-token', {
+        userId: 'same-user',
+        collectionContext: { visibleCollections: [100], defaultCollectionId: 100 },
+      });
+      const scopedCollectionB = sdk.withToken('shared-token', {
+        userId: 'same-user',
+        collectionContext: { visibleCollections: [101], defaultCollectionId: 101 },
+      });
+
+      await scopedCollectionA.get(202);
+      await scopedCollectionB.get(202);
+
+      // Same user/token but different collection scope should not share cache
+      expect(mockPortal.modelPull).toHaveBeenCalledTimes(2);
+    });
+
+    it('should propagate collection and environment context to Portal calls', async () => {
+      mockPortal.modelPull.mockResolvedValue({
+        data: { result: { _uid: 203, name: { value: 'Context Test' }, _taxonomy: [] } }
+      });
+
+      const scoped = sdk.withToken('scoped-token', {
+        userId: 'user-ctx',
+        collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
+        environmentId: 'env-a',
+      });
+
+      await scoped.get(203);
+
+      expect(mockPortal.modelPull).toHaveBeenCalledWith(
+        'scoped-token',
+        203,
+        undefined,
+        {
+          collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
+          environmentId: 'env-a',
+        }
+      );
     });
 
     it('should create independent domain operation instances', () => {
@@ -169,6 +227,38 @@ describe('Auth Context', () => {
       const authContext = scoped._resolveAuthContext();
 
       expect(authContext.token).toBe('my-scoped-token');
+    });
+
+    it('should preserve existing scope metadata when re-scoping from a scoped instance', async () => {
+      mockPortal.modelPull.mockResolvedValue({
+        data: { result: { _uid: 204, name: { value: 'Chained Scope' }, _taxonomy: [] } }
+      });
+
+      const firstScope = sdk.withToken('token-a', {
+        userId: 'user-a',
+        collectionContext: { visibleCollections: [10, 11], defaultCollectionId: 10 },
+        environmentId: 'env-a',
+      });
+
+      const chainedScope = firstScope.withToken('token-b');
+      await chainedScope.get(204);
+
+      expect(mockPortal.modelPull).toHaveBeenCalledWith(
+        'token-b',
+        204,
+        undefined,
+        {
+          collectionContext: { visibleCollections: [10, 11], defaultCollectionId: 10 },
+          environmentId: 'env-a',
+        }
+      );
+
+      expect(chainedScope._resolveAuthContext()).toMatchObject({
+        token: 'token-b',
+        userId: 'user-a',
+        collectionContext: { visibleCollections: [10, 11], defaultCollectionId: 10 },
+        environmentId: 'env-a',
+      });
     });
   });
 
@@ -236,11 +326,10 @@ describe('Auth Context', () => {
     });
   });
 
-  describe('cache bleed characterization (#100)', () => {
-    it('should serve cached data regardless of which token fetched it', async () => {
-      // This test documents the known limitation that cache keys
-      // are entity:${uid}:${specHash} — NOT user-scoped.
-      // Tracked in #100 for resolution.
+  describe('cache scoping (#100)', () => {
+    it('should not serve cached data across different user tokens', async () => {
+      // Regression test for #100:
+      // cache keys must include auth scope so user B does not receive user A's cached data.
 
       const entityData = { _uid: 500, name: { value: 'Shared Entity' }, _taxonomy: [] };
 
@@ -252,20 +341,17 @@ describe('Auth Context', () => {
       const scopedA = sdk.withToken('user-a-token');
       const resultA = await scopedA.get(500);
 
-      // User B fetches same entity — gets cached result (User A's fetch)
+      // User B fetches same entity — should NOT hit User A's cached key
       const scopedB = sdk.withToken('user-b-token');
       const resultB = await scopedB.get(500);
 
-      // Both get the same data — cache is shared
+      // Both get same logical data, but through isolated cache scopes
       expect(resultA).toEqual(resultB);
 
-      // Portal was only called once (by User A)
-      expect(mockPortal.modelPull).toHaveBeenCalledTimes(1);
+      // Portal called once per auth scope
+      expect(mockPortal.modelPull).toHaveBeenCalledTimes(2);
       expect(mockPortal.modelPull).toHaveBeenCalledWith('user-a-token', 500, undefined);
-
-      // CHARACTERIZATION: User B's request did NOT hit Portal with their token.
-      // If this entity had user-scoped visibility, User B would see User A's data.
-      // This is the cache bleed issue tracked in #100.
+      expect(mockPortal.modelPull).toHaveBeenCalledWith('user-b-token', 500, undefined);
     });
   });
 });

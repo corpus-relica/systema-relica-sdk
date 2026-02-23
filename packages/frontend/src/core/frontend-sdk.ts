@@ -12,6 +12,7 @@ import {
   EntityCommand,
   EntityEvent,
   UnsubscribeFn,
+  CollectionContext,
 } from '@corpus-relica/sdk-protocol';
 import { SemanticEntity } from './semantic-entity.js';
 import { FrontendAspectOperations } from '../domains/aspects/index.js';
@@ -19,13 +20,16 @@ import { io } from 'socket.io-client';
 
 export interface FrontendSDKConfig {
   token: string;
+  userId?: string;
+  collectionContext?: CollectionContext;
+  environmentId?: string;
   optimisticUpdates?: boolean;
   debug?: boolean;
   staleTTL?: number;
 }
 
 export class RelicaFrontendSDK implements EntityConsumer {
-  private cache: Map<number, SemanticEntity> = new Map();
+  private cache: Map<string, SemanticEntity> = new Map();
   private eventHandlers: Set<(entity: SemanticEntity) => void> = new Set();
   private wsClient: WebSocketClient | null = null;
   private tempUidCounter: number = 1;
@@ -66,13 +70,48 @@ export class RelicaFrontendSDK implements EntityConsumer {
     }
   }
 
+  get collectionContext(): CollectionContext | undefined {
+    return this.config.collectionContext;
+  }
+
+  get environmentId(): string | undefined {
+    return this.config.environmentId;
+  }
+
+  /**
+   * Update session/auth context in-place.
+   *
+   * Used by refresh/re-auth flows to replace scope metadata after
+   * receiving updated session context from the server.
+   */
+  updateSessionContext(context: Partial<Pick<FrontendSDKConfig, 'token' | 'userId' | 'collectionContext' | 'environmentId'>>) {
+    const hasUserIdUpdate = Object.prototype.hasOwnProperty.call(context, 'userId')
+      && context.userId !== this.config.userId;
+    const hasCollectionUpdate = Object.prototype.hasOwnProperty.call(context, 'collectionContext')
+      && !this.isCollectionContextEqual(context.collectionContext, this.config.collectionContext);
+    const hasEnvironmentUpdate = Object.prototype.hasOwnProperty.call(context, 'environmentId')
+      && context.environmentId !== this.config.environmentId;
+    const hasScopeChange = hasUserIdUpdate || hasCollectionUpdate || hasEnvironmentUpdate;
+
+    this.config = {
+      ...this.config,
+      ...context,
+    };
+
+    if (hasScopeChange) {
+      this.clear({ allScopes: true });
+    }
+  }
+
   /**
    * Get rich semantic entity
    */
   async get(uid: number, spec?: EntitySpec): Promise<SemanticEntity> {
+    const cacheKey = this.getScopedCacheKey(uid);
+
     // Check local cache first
-    if (this.cache.has(uid)) {
-      const cached = this.cache.get(uid)!;
+    if (this.cache.has(cacheKey)) {
+      const cached = this.cache.get(cacheKey)!;
 
       // Optionally refresh if stale
       if (this.isStale(cached)) {
@@ -103,7 +142,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const entity = new SemanticEntity(data, this);
 
     // Cache it
-    this.cache.set(uid, entity);
+    this.cache.set(cacheKey, entity);
 
     // Subscribe to updates via WebSocket
     this.subscribeToEntity(uid);
@@ -132,11 +171,11 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const entities: EntityData[] = await response.json();
 
     // Subscribe to this kind to receive creation events
-    this.subscribeToKind(kindUid);
+      this.subscribeToKind(kindUid);
 
     return entities.map(data => {
       const entity = new SemanticEntity(data, this);
-      this.cache.set(data._uid, entity);
+      this.cache.set(this.getScopedCacheKey(data._uid), entity);
       this.subscribeToEntity(data._uid);
       return entity;
     });
@@ -175,7 +214,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const data: EntityData = await response.json();
     const entity = new SemanticEntity(data, this);
     
-    this.cache.set(uid, entity);
+    this.cache.set(this.getScopedCacheKey(uid), entity);
     this.subscribeToEntity(uid);
     
     return entity;
@@ -233,7 +272,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const data: EntityData = await response.json();
     const entity = new SemanticEntity(data, this);
     
-    this.cache.set(uid, entity);
+    this.cache.set(this.getScopedCacheKey(uid), entity);
     this.subscribeToEntity(uid);
     
     return entity;
@@ -272,7 +311,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const data: EntityData = await response.json();
     const entity = new SemanticEntity(data, this);
     
-    this.cache.set(uid, entity);
+    this.cache.set(this.getScopedCacheKey(uid), entity);
     this.subscribeToEntity(uid);
     
     return entity;
@@ -311,7 +350,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const data: EntityData = await response.json();
     const entity = new SemanticEntity(data, this);
     
-    this.cache.set(uid, entity);
+    this.cache.set(this.getScopedCacheKey(uid), entity);
     this.subscribeToEntity(uid);
     
     return entity;
@@ -350,7 +389,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const data: EntityData = await response.json();
     const entity = new SemanticEntity(data, this);
     
-    this.cache.set(uid, entity);
+    this.cache.set(this.getScopedCacheKey(uid), entity);
     this.subscribeToEntity(uid);
     
     return entity;
@@ -389,7 +428,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const data: EntityData = await response.json();
     const entity = new SemanticEntity(data, this);
     
-    this.cache.set(uid, entity);
+    this.cache.set(this.getScopedCacheKey(uid), entity);
     this.subscribeToEntity(uid);
     
     return entity;
@@ -433,7 +472,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const data: EntityData = await response.json();
     const entity = new SemanticEntity(data, this);
     
-    this.cache.set(uid, entity);
+    this.cache.set(this.getScopedCacheKey(uid), entity);
     this.subscribeToEntity(uid);
     
     return entity;
@@ -458,7 +497,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const entityData: EntityData = await response.json();
     const entity = new SemanticEntity(entityData, this);
 
-    this.cache.set(entity.getUid(), entity);
+    this.cache.set(this.getScopedCacheKey(entity.getUid()), entity);
     this.subscribeToEntity(entity.getUid());
 
     return entity;
@@ -479,7 +518,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     });
 
     // Remove from cache
-    uids.forEach(u => this.cache.delete(u));
+    uids.forEach(u => this.cache.delete(this.getScopedCacheKey(u)));
   }
 
   /**
@@ -487,7 +526,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
    * Returns command result data
    */
   async executeCommand(command: EntityCommand): Promise<any> {
-    const entity = this.cache.get(command.entityUid);
+    const entity = this.cache.get(this.getScopedCacheKey(command.entityUid));
 
     // Optimistic update
     if (entity && this.config.optimisticUpdates) {
@@ -556,7 +595,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     console.log('[RelicaFrontendSDK] WebSocket URL:', wsUrl);
     console.log('[RelicaFrontendSDK] Token length:', this.config.token.length);
     console.log('[RelicaFrontendSDK] Creating WebSocketClient...');
-    this.wsClient = new WebSocketClient(wsUrl, this.config.token);
+    this.wsClient = new WebSocketClient(wsUrl, this.getWebSocketAuthPayload());
 
     this.wsClient.on('entity:created', async (event: EntityEvent) => {
       console.log('[RelicaFrontendSDK] entity:created event received:', event);
@@ -577,7 +616,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     this.wsClient.on('entity:updated', async (event: EntityEvent) => {
       this.debug('Entity updated via WebSocket:', event.entityUid);
 
-      const entity = this.cache.get(event.entityUid);
+      const entity = this.cache.get(this.getScopedCacheKey(event.entityUid));
       if (entity) {
         await entity.refresh();
 
@@ -588,7 +627,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
 
     this.wsClient.on('entity:deleted', (event: EntityEvent) => {
       this.debug('Entity deleted via WebSocket:', event.entityUid);
-      this.cache.delete(event.entityUid);
+      this.cache.delete(this.getScopedCacheKey(event.entityUid));
     });
   }
 
@@ -618,10 +657,131 @@ export class RelicaFrontendSDK implements EntityConsumer {
    * Get HTTP headers
    */
   private getHeaders(): HeadersInit {
-    return {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${this.config.token}`
     };
+
+    if (this.config.collectionContext) {
+      headers['x-default-collection-id'] = String(this.config.collectionContext.defaultCollectionId);
+      headers['x-visible-collections'] = this.config.collectionContext.visibleCollections.join(',');
+    }
+
+    if (this.config.environmentId) {
+      headers['x-environment-id'] = this.config.environmentId;
+    }
+
+    return headers;
+  }
+
+  /**
+   * Clear cached entities.
+   *
+   * Default behavior clears only the active scope. Pass `allScopes: true`
+   * to clear all cached scopes.
+   */
+  clear(options?: { allScopes?: boolean }) {
+    if (options?.allScopes) {
+      this.cache.clear();
+      return;
+    }
+
+    const scopePrefix = this.getCurrentScopePrefix();
+    for (const key of this.cache.keys()) {
+      if (key.startsWith(`${scopePrefix}:entity:`)) {
+        this.cache.delete(key);
+      }
+    }
+  }
+
+  private getUserIdentityComponent(): string {
+    if (this.config.userId) {
+      return `user:${this.config.userId}`;
+    }
+    return `token:${this.hashValue(this.config.token)}`;
+  }
+
+  private getCollectionScopeComponent(): string {
+    if (!this.config.collectionContext) {
+      return 'collection:none';
+    }
+
+    if (typeof this.config.collectionContext.defaultCollectionId === 'number') {
+      return `collection:default:${this.config.collectionContext.defaultCollectionId}`;
+    }
+
+    const normalizedVisibleCollections = [...this.config.collectionContext.visibleCollections]
+      .sort((a, b) => a - b)
+      .join(',');
+    return `collection:visible:${this.hashValue(normalizedVisibleCollections)}`;
+  }
+
+  private getEnvironmentScopeComponent(): string {
+    if (!this.config.environmentId) {
+      return 'environment:none';
+    }
+    return `environment:${this.config.environmentId}`;
+  }
+
+  private getCurrentScopePrefix(): string {
+    return [
+      this.getUserIdentityComponent(),
+      this.getCollectionScopeComponent(),
+      this.getEnvironmentScopeComponent(),
+    ].join(':');
+  }
+
+  private getScopedCacheKey(uid: number): string {
+    return `${this.getCurrentScopePrefix()}:entity:${uid}`;
+  }
+
+  private hashValue(value: string): string {
+    let hash = 0;
+    for (let i = 0; i < value.length; i++) {
+      hash = ((hash << 5) - hash) + value.charCodeAt(i);
+      hash |= 0;
+    }
+    return Math.abs(hash).toString(16);
+  }
+
+  private getWebSocketAuthPayload(): Record<string, any> {
+    const payload: Record<string, any> = {
+      token: this.config.token,
+      access_token: this.config.token,
+    };
+
+    if (this.config.collectionContext) {
+      payload.defaultCollectionId = this.config.collectionContext.defaultCollectionId;
+      payload.visibleCollections = this.config.collectionContext.visibleCollections;
+    }
+
+    if (this.config.environmentId) {
+      payload.environmentId = this.config.environmentId;
+    }
+
+    return payload;
+  }
+
+  private isCollectionContextEqual(
+    a: CollectionContext | undefined,
+    b: CollectionContext | undefined
+  ): boolean {
+    if (!a && !b) {
+      return true;
+    }
+    if (!a || !b) {
+      return false;
+    }
+    if (a.defaultCollectionId !== b.defaultCollectionId) {
+      return false;
+    }
+
+    const aVisible = [...a.visibleCollections].sort((x, y) => x - y);
+    const bVisible = [...b.visibleCollections].sort((x, y) => x - y);
+    if (aVisible.length !== bVisible.length) {
+      return false;
+    }
+    return aVisible.every((value, idx) => value === bVisible[idx]);
   }
 
   /**
@@ -652,11 +812,11 @@ class WebSocketClient {
 
   constructor(
     private url: string,
-    private token: string
+    private authPayload: Record<string, any>
   ) {
     console.log('[WebSocketClient] Constructor called');
     console.log('[WebSocketClient] URL:', this.url);
-    console.log('[WebSocketClient] Token present:', !!this.token);
+    console.log('[WebSocketClient] Token present:', !!this.authPayload.token);
     this.connect();
   }
 
@@ -664,7 +824,7 @@ class WebSocketClient {
     console.log('[WebSocketClient] connect() called, creating socket.io connection');
     console.log('[WebSocketClient] io function available:', typeof io);
     this.socket = io(this.url, {
-      auth: { token: this.token },
+      auth: this.authPayload,
       transports: ['websocket'],
       reconnection: true,
       reconnectionDelay: 3000,

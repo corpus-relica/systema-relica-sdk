@@ -20,10 +20,14 @@ import {
   Fact,
   FactBatchResult,
   UnitOfMeasure,
+  CollectionContext,
+  EnvironmentContext,
+  CacheKeyComponents,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_IN_STATE,
   AuthenticationError,
 } from '@corpus-relica/sdk-protocol';
+import { createHash } from 'crypto';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 import { OCCURRENCE_SPEC } from '../specs/occurrence-spec';
 import { PHYSICAL_OBJECT_SPEC } from '../specs/physical-object-spec';
@@ -40,12 +44,17 @@ import {
   ScaleOperations,
 } from '../domains';
 
+export interface PortalRequestContext {
+  collectionContext?: CollectionContext;
+  environmentId?: string;
+}
+
 export interface PortalAPIClient {
-  modelPull(userToken: string, rootUid: number, spec?: any): Promise<any>;
-  classified(userToken: string, kindUid: number): Promise<any>;
-  modelScaffold(userToken: string, spec: any, data: any): Promise<any>;
-  modelPersist(userToken: string, facts: any[]): Promise<any>;
-  deleteEntities(userToken: string, uids: number[]): Promise<any>;
+  modelPull(userToken: string, rootUid: number, spec?: any, requestContext?: PortalRequestContext): Promise<any>;
+  classified(userToken: string, kindUid: number, requestContext?: PortalRequestContext): Promise<any>;
+  modelScaffold(userToken: string, spec: any, data: any, requestContext?: PortalRequestContext): Promise<any>;
+  modelPersist(userToken: string, facts: any[], requestContext?: PortalRequestContext): Promise<any>;
+  deleteEntities(userToken: string, uids: number[], requestContext?: PortalRequestContext): Promise<any>;
 
   /**
    * Create relationship fact between two entities
@@ -62,23 +71,30 @@ export interface PortalAPIClient {
     lhUid: number,
     relTypeUid: number,
     rhUid: number,
-    additionalFields?: Record<string, any>
+    additionalFields?: Record<string, any>,
+    requestContext?: PortalRequestContext
   ): Promise<{ success: boolean; data?: { success: boolean; fact?: Fact }; error?: string }>;
 
-  unrelate(userToken: string, lhUid: number, relTypeUid: number, rhUid: number): Promise<any>;
+  unrelate(
+    userToken: string,
+    lhUid: number,
+    relTypeUid: number,
+    rhUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<any>;
 
   /**
    * Submit batch of facts atomically
    * Maps to POST /fact/submit-batch
    * Portal recognizes UIDs 1-99 as temp placeholders and auto-assigns valid UIDs
    */
-  submitBatch(userToken: string, facts: Fact[]): Promise<FactBatchResult>;
+  submitBatch(userToken: string, facts: Fact[], requestContext?: PortalRequestContext): Promise<FactBatchResult>;
 
   /**
    * Get subtype relationships for an entity
    * Maps to GET /fact/subtypes?uid={uid}
    */
-  subtypes(userToken: string, kindUid: number): Promise<any>;
+  subtypes(userToken: string, kindUid: number, requestContext?: PortalRequestContext): Promise<any>;
 
   /**
    * Execute a Gellish query
@@ -102,13 +118,17 @@ export interface PortalAPIClient {
           mode?: 'contains' | 'prefix' | 'fuzzy';
         };
       };
-    }
+    },
+    requestContext?: PortalRequestContext
   ): Promise<any>;
 }
 
 export interface BackendSDKConfig {
   cacheTTL?: number;
   debug?: boolean;
+  userId?: string;
+  collectionContext?: CollectionContext;
+  environmentId?: string;
 }
 
 /**
@@ -119,6 +139,15 @@ export interface BackendSDKConfig {
  */
 export interface AuthContext {
   token: string;
+  userId?: string;
+  collectionContext?: CollectionContext;
+  environmentId?: string;
+}
+
+export interface ScopedAuthContext {
+  userId?: string;
+  collectionContext?: CollectionContext;
+  environmentId?: string;
 }
 
 /**
@@ -195,7 +224,7 @@ export interface IBackendSDK {
   succeedState(oldStateUid: number, newStateUid: number): Promise<number>;
 
   // Request-scoped wrapper
-  withToken(token: string): IBackendSDK;
+  withToken(token: string, options?: ScopedAuthContext): IBackendSDK;
 }
 
 export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
@@ -333,7 +362,129 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * Get the Portal API client (for domain access)
    */
   get portal(): PortalAPIClient {
-    return this.portalClient;
+    const requestContext = this.getPortalRequestContext();
+    if (!requestContext) {
+      return this.portalClient;
+    }
+
+    const baseClient = this.portalClient;
+    return {
+      modelPull: (userToken: string, rootUid: number, spec?: any) =>
+        baseClient.modelPull(userToken, rootUid, spec, requestContext),
+      classified: (userToken: string, kindUid: number) =>
+        baseClient.classified(userToken, kindUid, requestContext),
+      modelScaffold: (userToken: string, spec: any, data: any) =>
+        baseClient.modelScaffold(userToken, spec, data, requestContext),
+      modelPersist: (userToken: string, facts: any[]) =>
+        baseClient.modelPersist(userToken, facts, requestContext),
+      deleteEntities: (userToken: string, uids: number[]) =>
+        baseClient.deleteEntities(userToken, uids, requestContext),
+      relate: (
+        userToken: string,
+        lhUid: number,
+        relTypeUid: number,
+        rhUid: number,
+        additionalFields?: Record<string, any>
+      ) => baseClient.relate(userToken, lhUid, relTypeUid, rhUid, additionalFields, requestContext),
+      unrelate: (userToken: string, lhUid: number, relTypeUid: number, rhUid: number) =>
+        baseClient.unrelate(userToken, lhUid, relTypeUid, rhUid, requestContext),
+      submitBatch: (userToken: string, facts: Fact[]) =>
+        baseClient.submitBatch(userToken, facts, requestContext),
+      subtypes: (userToken: string, kindUid: number) =>
+        baseClient.subtypes(userToken, kindUid, requestContext),
+      queryExecute: (
+        userToken: string,
+        query: string,
+        options?: {
+          page?: number;
+          pageSize?: number;
+          filterOptions?: {
+            search?: {
+              field: string;
+              term: string;
+              mode?: 'contains' | 'prefix' | 'fuzzy';
+            };
+          };
+        }
+      ) => baseClient.queryExecute(userToken, query, options, requestContext),
+    };
+  }
+
+  private getCollectionContext(): CollectionContext | undefined {
+    return this.authContext?.collectionContext || this.config.collectionContext;
+  }
+
+  private getEnvironmentContext(): EnvironmentContext | undefined {
+    const environmentId = this.authContext?.environmentId || this.config.environmentId;
+    return environmentId ? { environmentId } : undefined;
+  }
+
+  private getPortalRequestContext(): PortalRequestContext | undefined {
+    const collectionContext = this.getCollectionContext();
+    const environmentContext = this.getEnvironmentContext();
+
+    if (!collectionContext && !environmentContext) {
+      return undefined;
+    }
+
+    return {
+      collectionContext,
+      environmentId: environmentContext?.environmentId,
+    };
+  }
+
+  private getUserIdentityComponent(): string {
+    if (this.authContext?.userId) {
+      return `user:${this.authContext.userId}`;
+    }
+
+    const token = this.authContext?.token;
+    if (token) {
+      return `token:${this.hashValue(token)}`;
+    }
+
+    return 'anonymous';
+  }
+
+  private getCollectionScopeComponent(): string {
+    const collectionContext = this.getCollectionContext();
+    if (!collectionContext) {
+      return 'collection:none';
+    }
+
+    if (typeof collectionContext.defaultCollectionId === 'number') {
+      return `collection:default:${collectionContext.defaultCollectionId}`;
+    }
+
+    const normalizedVisibleCollections = [...collectionContext.visibleCollections]
+      .sort((a, b) => a - b)
+      .join(',');
+    return `collection:visible:${this.hashValue(normalizedVisibleCollections)}`;
+  }
+
+  private getEnvironmentScopeComponent(): string {
+    const environmentContext = this.getEnvironmentContext();
+    if (!environmentContext) {
+      return 'environment:none';
+    }
+    return `environment:${environmentContext.environmentId}`;
+  }
+
+  private hashValue(value: string): string {
+    return createHash('sha256').update(value).digest('hex').slice(0, 16);
+  }
+
+  private resolveScopedAuthContext(token: string, options?: ScopedAuthContext): AuthContext {
+    const baseUserId = this.authContext?.userId ?? this.config.userId;
+    const baseCollectionContext = this.authContext?.collectionContext ?? this.config.collectionContext;
+    const baseEnvironmentId = this.authContext?.environmentId ?? this.config.environmentId;
+
+    return {
+      token,
+      userId: options?.userId ?? baseUserId,
+      collectionContext: options?.collectionContext ?? baseCollectionContext,
+      environmentId: options?.environmentId ?? baseEnvironmentId,
+    };
   }
 
   /**
@@ -393,7 +544,12 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * rather than capturing it at construction time.
    */
   _resolveAuthContext(): AuthContext {
-    return { token: this.ensureToken() };
+    return {
+      token: this.ensureToken(),
+      userId: this.authContext?.userId || this.config.userId,
+      collectionContext: this.getCollectionContext(),
+      environmentId: this.getEnvironmentContext()?.environmentId,
+    };
   }
 
   /**
@@ -418,13 +574,13 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * const connections = await scoped.physicalObjectOps.getConnections(uid);
    * ```
    */
-  withToken(token: string): IBackendSDK {
+  withToken(token: string, options?: ScopedAuthContext): IBackendSDK {
     return new RelicaBackendSDK(
       this.portalClient,
       this.cache,
       this.pubsub,
       { ...this.config },
-      { token }
+      this.resolveScopedAuthContext(token, options)
     );
   }
 
@@ -475,7 +631,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     // Fetch from Portal
     this.debug('Fetching from Portal:', uid, 'spec:', resolvedSpec);
-    const response = await this.portalClient.modelPull(token, uid, resolvedSpec);
+    const response = await this.portal.modelPull(token, uid, resolvedSpec);
 
     // Portal response is wrapped: { success, data: { success, result } }
     const entityData = this.extractModelPullResult(response);
@@ -500,7 +656,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Querying by kind:', query.kindUid);
 
     // Get classified entities
-    const classifiedResponse = await this.portalClient.classified(token, query.kindUid);
+    const classifiedResponse = await this.portal.classified(token, query.kindUid);
     const uids = this.extractClassifiedFacts(classifiedResponse).map((f: any) => f.lh_object_uid);
 
     this.debug(`Found ${uids.length} entities of kind ${query.kindUid}`);
@@ -743,7 +899,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     };
 
     this.debug('Fetching minimal entity for taxonomy extraction');
-    const minimalResponse = await this.portalClient.modelPull(token, uid, minimalSpec);
+    const minimalResponse = await this.portal.modelPull(token, uid, minimalSpec);
     const minimalData = this.extractModelPullResult(minimalResponse);
 
     if (!minimalData) {
@@ -822,7 +978,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Event creation payload:', JSON.stringify(payload, null, 2));
 
     // Scaffold - cast EVENT_SPEC to any to avoid type issues
-    const scaffoldResponse = await this.portalClient.modelScaffold(token, EVENT_SPEC as any, payload);
+    const scaffoldResponse = await this.portal.modelScaffold(token, EVENT_SPEC as any, payload);
 
     if (!scaffoldResponse.success) {
       throw new Error(`Event scaffold failed: ${scaffoldResponse.error}`);
@@ -832,7 +988,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Scaffold facts:', JSON.stringify(scaffoldResponse.data.facts, null, 2));
 
     // Persist
-    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+    const persistResponse = await this.portal.modelPersist(token, scaffoldResponse.data.facts);
 
     if (!persistResponse.success) {
       throw new Error(`Event persist failed: ${persistResponse.error}`);
@@ -894,14 +1050,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ...data,
     };
 
-    const scaffoldResponse = await this.portalClient.modelScaffold(token, scaffoldSpec, payload);
+    const scaffoldResponse = await this.portal.modelScaffold(token, scaffoldSpec, payload);
 
     if (!scaffoldResponse.success) {
       throw new Error(`Scaffold failed: ${scaffoldResponse.error}`);
     }
 
     // Persist
-    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+    const persistResponse = await this.portal.modelPersist(token, scaffoldResponse.data.facts);
 
     if (!persistResponse.success) {
       throw new Error(`Persist failed: ${persistResponse.error}`);
@@ -938,7 +1094,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     this.debug('Deleting entities:', uids);
 
-    await this.portalClient.deleteEntities(token, uids);
+    await this.portal.deleteEntities(token, uids);
 
     // Invalidate cache
     await Promise.all(uids.map(u => this.cache.invalidate(u)));
@@ -1060,7 +1216,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     // Fetch kind name from Portal to complete the classification fact
     this.debug('Fetching kind name for UID:', kindUid);
-    const kindData = await this.portalClient.modelPull(
+    const kindData = await this.portal.modelPull(
       token,
       kindUid,
       { name: { _field: 'lh_object_name' } }
@@ -1148,8 +1304,8 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Fetching parent kind and relation type names');
 
     const [parentData, relTypeData] = await Promise.all([
-      this.portalClient.modelPull(token, parentKindUid, { name: { _field: 'lh_object_name' } }),
-      this.portalClient.modelPull(token, IS_SPECIALIZATION_OF_UID, { name: { _field: 'lh_object_name' } }),
+      this.portal.modelPull(token, parentKindUid, { name: { _field: 'lh_object_name' } }),
+      this.portal.modelPull(token, IS_SPECIALIZATION_OF_UID, { name: { _field: 'lh_object_name' } }),
     ]);
 
     const parentName = this.extractModelPullResult(parentData)?.name?.value;
@@ -1244,7 +1400,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Creating relation:', { lhUid: lh, relTypeUid: rel, rhUid: rh, metadata: enrichedMetadata });
 
     // Use Portal's relate endpoint (resolves names automatically)
-    const response = await this.portalClient.relate(
+    const response = await this.portal.relate(
       token,
       lh,
       rel,
@@ -1290,7 +1446,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     this.debug('Removing relation:', { lhUid: lh, relTypeUid: rel, rhUid: rh });
 
-    const response = await this.portalClient.unrelate(token, lh, rel, rh);
+    const response = await this.portal.unrelate(token, lh, rel, rh);
 
     if (!response.success) {
       throw new Error(`Failed to remove relation: ${response.error}`);
@@ -1347,7 +1503,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     const token = this.ensureToken();
     this.debug('Submitting batch of', facts.length, 'facts');
 
-    const result = await this.portalClient.submitBatch(token, facts);
+    const result = await this.portal.submitBatch(token, facts);
 
     this.debug('Batch submission result:', result);
     return result;
@@ -1472,7 +1628,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Payload:', JSON.stringify(payload, null, 2));
 
     // Scaffold - OSM layer transforms spec + payload → facts
-    const scaffoldResponse = await this.portalClient.modelScaffold(token, runtimeSpec, payload);
+    const scaffoldResponse = await this.portal.modelScaffold(token, runtimeSpec, payload);
 
     if (!scaffoldResponse.success) {
       throw new Error(`Aspect scaffold failed: ${scaffoldResponse.error}`);
@@ -1481,7 +1637,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
 
     // Persist - Portal assigns real UIDs and stores facts
-    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+    const persistResponse = await this.portal.modelPersist(token, scaffoldResponse.data.facts);
 
     this.debug('Persist response:', JSON.stringify(persistResponse, null, 2));
 
@@ -1733,11 +1889,11 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private async executePortalOperation(op: PortalOperation): Promise<any> {
     switch (op.type) {
       case 'relate':
-        await this.portalClient.relate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
+        await this.portal.relate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
         break;
 
       case 'unrelate':
-        await this.portalClient.unrelate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
+        await this.portal.unrelate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
         break;
 
       case 'setName':
@@ -1853,7 +2009,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     buildPayload: (currentData: any) => any
   ): Promise<void> {
     // Pull current structure
-    const pullResponse = await this.portalClient.modelPull(token, entityUid, pullSpec);
+    const pullResponse = await this.portal.modelPull(token, entityUid, pullSpec);
 
     if (!pullResponse.success) {
       throw new Error(`Pull failed: ${pullResponse.error}`);
@@ -1865,7 +2021,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     const payload = buildPayload(currentData);
 
     // Scaffold changes
-    const scaffoldResponse = await this.portalClient.modelScaffold(token, scaffoldSpec, payload);
+    const scaffoldResponse = await this.portal.modelScaffold(token, scaffoldSpec, payload);
 
     if (!scaffoldResponse.success) {
       throw new Error(`Scaffold failed: ${scaffoldResponse.error}`);
@@ -1875,7 +2031,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Scaffold facts:', JSON.stringify(scaffoldResponse.data.facts, null, 2));
 
     // Persist
-    const persistResponse = await this.portalClient.modelPersist(token, scaffoldResponse.data.facts);
+    const persistResponse = await this.portal.modelPersist(token, scaffoldResponse.data.facts);
 
     if (!persistResponse.success) {
       throw new Error(`Persist failed: ${persistResponse.error}`);
@@ -1994,8 +2150,25 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   }
 
   private getCacheKey(uid: number, spec?: EntitySpec): string {
-    const specHash = spec ? JSON.stringify(spec) : 'default';
-    return `entity:${uid}:${specHash}`;
+    const serializedSpec = spec ? JSON.stringify(spec) : 'default';
+    const keyComponents: CacheKeyComponents = {
+      userIdentity: this.getUserIdentityComponent(),
+      collectionScope: this.getCollectionScopeComponent(),
+      environmentId: this.getEnvironmentContext()?.environmentId,
+      entityUid: uid,
+      specHash: spec ? this.hashValue(serializedSpec) : serializedSpec,
+    };
+    const environmentComponent = keyComponents.environmentId
+      ? `environment:${keyComponents.environmentId}`
+      : this.getEnvironmentScopeComponent();
+    return [
+      keyComponents.userIdentity,
+      keyComponents.collectionScope,
+      environmentComponent,
+      'entity',
+      String(keyComponents.entityUid),
+      keyComponents.specHash,
+    ].join(':');
   }
 
   /**
