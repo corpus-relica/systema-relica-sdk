@@ -13,6 +13,9 @@ import {
   EntityEvent,
   UnsubscribeFn,
   CollectionContext,
+  WebSocketReauthPayload,
+  WebSocketReauthAck,
+  WEBSOCKET_REAUTH_EVENT,
 } from '@corpus-relica/sdk-protocol';
 import { SemanticEntity } from './semantic-entity.js';
 import { FrontendAspectOperations } from '../domains/aspects/index.js';
@@ -23,6 +26,7 @@ export interface FrontendSDKConfig {
   userId?: string;
   collectionContext?: CollectionContext;
   environmentId?: string;
+  refreshToken?: () => Promise<string>;
   optimisticUpdates?: boolean;
   debug?: boolean;
   staleTTL?: number;
@@ -31,6 +35,11 @@ export interface FrontendSDKConfig {
 export class RelicaFrontendSDK implements EntityConsumer {
   private cache: Map<string, SemanticEntity> = new Map();
   private eventHandlers: Set<(entity: SemanticEntity) => void> = new Set();
+  private tokenRefreshedHandlers: Set<(token: string) => void> = new Set();
+  private authErrorHandlers: Set<(error: Error) => void> = new Set();
+  private subscribedEntityUids: Set<number> = new Set();
+  private subscribedKindUids: Set<number> = new Set();
+  private refreshInFlight: Promise<string> | null = null;
   private wsClient: WebSocketClient | null = null;
   private tempUidCounter: number = 1;
 
@@ -59,7 +68,11 @@ export class RelicaFrontendSDK implements EntityConsumer {
     console.log('[RelicaFrontendSDK] typeof window:', typeof window);
 
     // Initialize domain operations
-    this.aspects = new FrontendAspectOperations(backendUrl, () => this.getHeaders());
+    this.aspects = new FrontendAspectOperations(
+      backendUrl,
+      () => this.getHeaders(),
+      (input, init) => this.authFetch(input, init)
+    );
 
     // Initialize WebSocket in browser environments
     if (typeof window !== 'undefined') {
@@ -128,7 +141,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const specParam = spec
       ? `?spec=${encodeURIComponent(typeof spec === 'string' ? spec : JSON.stringify(spec))}`
       : '';
-    const response = await fetch(`${this.backendUrl}/entities/${uid}${specParam}`, {
+    const response = await this.authFetch(`${this.backendUrl}/entities/${uid}${specParam}`, {
       headers: this.getHeaders()
     });
 
@@ -159,7 +172,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     const specParam = spec
       ? `&spec=${encodeURIComponent(typeof spec === 'string' ? spec : JSON.stringify(spec))}`
       : '';
-    const response = await fetch(
+    const response = await this.authFetch(
       `${this.backendUrl}/entities?kindUid=${kindUid}${specParam}`,
       { headers: this.getHeaders() }
     );
@@ -203,7 +216,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
       typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
     );
     
-    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+    const response = await this.authFetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
       headers: this.getHeaders()
     });
 
@@ -261,7 +274,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
       typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
     );
     
-    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+    const response = await this.authFetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
       headers: this.getHeaders()
     });
 
@@ -300,7 +313,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
       typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
     );
     
-    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+    const response = await this.authFetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
       headers: this.getHeaders()
     });
 
@@ -339,7 +352,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
       typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
     );
     
-    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+    const response = await this.authFetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
       headers: this.getHeaders()
     });
 
@@ -378,7 +391,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
       typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
     );
     
-    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+    const response = await this.authFetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
       headers: this.getHeaders()
     });
 
@@ -417,7 +430,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
       typeof specParam === 'string' ? specParam : JSON.stringify(specParam)
     );
     
-    const response = await fetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
+    const response = await this.authFetch(`${this.backendUrl}/entities/${uid}?spec=${encodedSpec}`, {
       headers: this.getHeaders()
     });
 
@@ -461,7 +474,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   async getWithInferredSpec(uid: number): Promise<SemanticEntity> {
     this.debug('Fetching entity with inferred spec:', uid);
     
-    const response = await fetch(`${this.backendUrl}/entities/${uid}?infer=true`, {
+    const response = await this.authFetch(`${this.backendUrl}/entities/${uid}?infer=true`, {
       headers: this.getHeaders()
     });
 
@@ -484,7 +497,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   async create(kindUid: number, data: any, spec?: EntitySpec): Promise<SemanticEntity> {
     this.debug('Creating entity of kind:', kindUid);
 
-    const response = await fetch(`${this.backendUrl}/entities`, {
+    const response = await this.authFetch(`${this.backendUrl}/entities`, {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify({ kindUid, data, spec })
@@ -511,7 +524,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
 
     this.debug('Deleting entities:', uids);
 
-    await fetch(`${this.backendUrl}/entities`, {
+    await this.authFetch(`${this.backendUrl}/entities`, {
       method: 'DELETE',
       headers: this.getHeaders(),
       body: JSON.stringify({ uids })
@@ -535,7 +548,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     }
 
     try {
-      const response = await fetch(`${this.backendUrl}/entities/commands`, {
+      const response = await this.authFetch(`${this.backendUrl}/entities/commands`, {
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(command)
@@ -583,6 +596,142 @@ export class RelicaFrontendSDK implements EntityConsumer {
   onEntityUpdate(callback: (entity: SemanticEntity) => void): UnsubscribeFn {
     this.eventHandlers.add(callback);
     return () => this.eventHandlers.delete(callback);
+  }
+
+  /**
+   * Register handler for successful token refresh events.
+   */
+  onTokenRefreshed(callback: (token: string) => void): UnsubscribeFn {
+    this.tokenRefreshedHandlers.add(callback);
+    return () => this.tokenRefreshedHandlers.delete(callback);
+  }
+
+  /**
+   * Register handler for auth lifecycle errors (refresh/re-auth failures).
+   */
+  onAuthError(callback: (error: Error) => void): UnsubscribeFn {
+    this.authErrorHandlers.add(callback);
+    return () => this.authErrorHandlers.delete(callback);
+  }
+
+  private emitTokenRefreshed(token: string) {
+    this.tokenRefreshedHandlers.forEach(handler => handler(token));
+  }
+
+  private emitAuthError(error: unknown) {
+    const normalized = error instanceof Error ? error : new Error(String(error ?? 'Unknown auth error'));
+    this.authErrorHandlers.forEach(handler => handler(normalized));
+  }
+
+  private async authFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const requestInit: RequestInit = {
+      ...init,
+      headers: this.mergeAuthHeaders(init?.headers),
+    };
+
+    const response = await fetch(input, requestInit);
+    if (response.status !== 401 || !this.config.refreshToken) {
+      return response;
+    }
+
+    try {
+      await this.refreshTokenWithMutex();
+    } catch {
+      // Auth error already emitted by refresh lifecycle.
+      return response;
+    }
+
+    return fetch(input, {
+      ...init,
+      headers: this.mergeAuthHeaders(init?.headers),
+    });
+  }
+
+  private headersToObject(headers?: HeadersInit): Record<string, string> {
+    if (!headers) {
+      return {};
+    }
+
+    if (Array.isArray(headers)) {
+      return Object.fromEntries(headers.map(([key, value]) => [key, String(value)]));
+    }
+
+    if (typeof Headers !== 'undefined' && headers instanceof Headers) {
+      const entries: Record<string, string> = {};
+      headers.forEach((value, key) => {
+        entries[key] = value;
+      });
+      return entries;
+    }
+
+    return Object.entries(headers).reduce<Record<string, string>>((acc, [key, value]) => {
+      acc[key] = String(value);
+      return acc;
+    }, {});
+  }
+
+  private mergeAuthHeaders(headers?: HeadersInit): HeadersInit {
+    const incomingHeaders = this.headersToObject(headers);
+    return {
+      ...incomingHeaders,
+      ...this.getHeaders(),
+    };
+  }
+
+  private async refreshTokenWithMutex(): Promise<string> {
+    if (this.refreshInFlight) {
+      return this.refreshInFlight;
+    }
+
+    this.refreshInFlight = this.executeTokenRefresh().finally(() => {
+      this.refreshInFlight = null;
+    });
+
+    return this.refreshInFlight;
+  }
+
+  private async executeTokenRefresh(): Promise<string> {
+    if (!this.config.refreshToken) {
+      throw new Error('refreshToken callback is not configured');
+    }
+
+    try {
+      const nextToken = await this.config.refreshToken();
+      if (!nextToken || !nextToken.trim()) {
+        throw new Error('refreshToken callback returned an empty token');
+      }
+
+      this.updateSessionContext({ token: nextToken });
+      this.emitTokenRefreshed(nextToken);
+      await this.reauthenticateWebSocket();
+
+      return nextToken;
+    } catch (error) {
+      this.emitAuthError(error);
+      throw error;
+    }
+  }
+
+  private async reauthenticateWebSocket(): Promise<void> {
+    if (!this.wsClient) {
+      return;
+    }
+
+    try {
+      const ack = await this.wsClient.reauthenticate(this.getWebSocketAuthPayload());
+      if (!ack || ack.success !== true) {
+        throw new Error(ack?.error || 'WebSocket re-auth failed');
+      }
+      if (ack?.collectionContext || ack?.environmentId) {
+        this.updateSessionContext({
+          collectionContext: ack.collectionContext,
+          environmentId: ack.environmentId,
+        });
+      }
+    } catch {
+      await this.wsClient.reconnect(this.getWebSocketAuthPayload());
+      this.replaySubscriptions();
+    }
   }
 
   /**
@@ -635,6 +784,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
    * Subscribe to entity updates via WebSocket
    */
   private subscribeToEntity(uid: number) {
+    this.subscribedEntityUids.add(uid);
     if (this.wsClient) {
       this.wsClient.send('subscribe', { entityUid: uid });
     }
@@ -644,6 +794,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
    * Subscribe to kind updates via WebSocket
    */
   private subscribeToKind(kindUid: number) {
+    this.subscribedKindUids.add(kindUid);
     console.log('[RelicaFrontendSDK] subscribeToKind called for kind:', kindUid);
     if (this.wsClient) {
       console.log('[RelicaFrontendSDK] Sending subscribeToKind message to WebSocket');
@@ -651,6 +802,20 @@ export class RelicaFrontendSDK implements EntityConsumer {
     } else {
       console.log('[RelicaFrontendSDK] WARNING: wsClient is null, cannot subscribe to kind');
     }
+  }
+
+  private replaySubscriptions() {
+    const wsClient = this.wsClient;
+    if (!wsClient) {
+      return;
+    }
+
+    this.subscribedEntityUids.forEach(entityUid => {
+      wsClient.send('subscribe', { entityUid });
+    });
+    this.subscribedKindUids.forEach(kindUid => {
+      wsClient.send('subscribeToKind', { kindUid });
+    });
   }
 
   /**
@@ -744,8 +909,8 @@ export class RelicaFrontendSDK implements EntityConsumer {
     return Math.abs(hash).toString(16);
   }
 
-  private getWebSocketAuthPayload(): Record<string, any> {
-    const payload: Record<string, any> = {
+  private getWebSocketAuthPayload(): WebSocketReauthPayload {
+    const payload: WebSocketReauthPayload = {
       token: this.config.token,
       access_token: this.config.token,
     };
@@ -812,7 +977,7 @@ class WebSocketClient {
 
   constructor(
     private url: string,
-    private authPayload: Record<string, any>
+    private authPayload: WebSocketReauthPayload
   ) {
     console.log('[WebSocketClient] Constructor called');
     console.log('[WebSocketClient] URL:', this.url);
@@ -901,5 +1066,86 @@ class WebSocketClient {
     if (this.socket) {
       this.socket.disconnect();
     }
+  }
+
+  async reauthenticate(authPayload: WebSocketReauthPayload): Promise<WebSocketReauthAck | undefined> {
+    this.authPayload = authPayload;
+
+    if (!this.socket) {
+      throw new Error('WebSocket not initialized');
+    }
+    if (!this.socket.connected) {
+      throw new Error('WebSocket is not connected');
+    }
+
+    return new Promise<WebSocketReauthAck | undefined>((resolve, reject) => {
+      const timeoutMs = 5000;
+      let settled = false;
+      let timeout: ReturnType<typeof setTimeout>;
+
+      const cleanup = () => {
+        if (this.socket?.off) {
+          this.socket.off('auth:reauth:ack', onAckEvent);
+        }
+      };
+
+      const settle = (fn: () => void) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(timeout);
+        cleanup();
+        fn();
+      };
+
+      const onAckEvent = (ack: WebSocketReauthAck) => {
+        settle(() => {
+          if (!ack || ack.success !== true) {
+            reject(new Error(ack?.error || 'WebSocket re-auth failed'));
+            return;
+          }
+          resolve(ack);
+        });
+      };
+
+      if (this.socket?.on) {
+        this.socket.on('auth:reauth:ack', onAckEvent);
+      }
+
+      timeout = setTimeout(() => {
+        settle(() => reject(new Error('WebSocket re-auth timed out')));
+      }, timeoutMs);
+
+      try {
+        this.socket.emit(
+          WEBSOCKET_REAUTH_EVENT,
+          authPayload,
+          (ack?: WebSocketReauthAck) => {
+            settle(() => {
+              if (!ack || ack.success !== true) {
+                reject(new Error(ack?.error || 'WebSocket re-auth failed'));
+                return;
+              }
+              resolve(ack);
+            });
+          }
+        );
+      } catch (error) {
+        settle(() => reject(error instanceof Error ? error : new Error(String(error))));
+      }
+    });
+  }
+
+  async reconnect(authPayload?: WebSocketReauthPayload): Promise<void> {
+    if (authPayload) {
+      this.authPayload = authPayload;
+    }
+
+    if (this.socket) {
+      this.socket.disconnect();
+    }
+
+    this.connect();
   }
 }

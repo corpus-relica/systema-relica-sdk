@@ -354,4 +354,74 @@ describe('Auth Context', () => {
       expect(mockPortal.modelPull).toHaveBeenCalledWith('user-b-token', 500, undefined);
     });
   });
+
+  describe('token refresh lifecycle (#99)', () => {
+    it('should invoke tokenProvider and retry request on auth failure response', async () => {
+      const refreshedToken = 'fresh-token-123';
+      const tokenProvider = jest.fn(async () => refreshedToken);
+      const entityData = { _uid: 700, name: { value: 'Refreshed Entity' }, _taxonomy: [] };
+
+      mockPortal.modelPull
+        .mockResolvedValueOnce({ success: false, error: 'Unauthorized' })
+        .mockResolvedValueOnce({ data: { result: entityData } });
+
+      const scoped = new RelicaBackendSDK(
+        mockPortal,
+        mockCache,
+        mockPubSub,
+        { tokenProvider }
+      ).withToken('stale-token-abc');
+
+      const result = await scoped.get(700);
+
+      expect(result).toEqual(entityData);
+      expect(tokenProvider).toHaveBeenCalledTimes(1);
+      expect(mockPortal.modelPull).toHaveBeenNthCalledWith(1, 'stale-token-abc', 700, undefined, undefined);
+      expect(mockPortal.modelPull).toHaveBeenNthCalledWith(2, refreshedToken, 700, undefined, undefined);
+      expect(scoped._resolveAuthContext().token).toBe(refreshedToken);
+    });
+
+    it('should invoke tokenProvider and retry request on thrown auth failure', async () => {
+      const refreshedToken = 'fresh-token-456';
+      const tokenProvider = jest.fn(async () => refreshedToken);
+      const entityData = { _uid: 701, name: { value: 'Retry Entity' }, _taxonomy: [] };
+
+      mockPortal.modelPull
+        .mockRejectedValueOnce(new Error('401 Unauthorized'))
+        .mockResolvedValueOnce({ data: { result: entityData } });
+
+      const scoped = new RelicaBackendSDK(
+        mockPortal,
+        mockCache,
+        mockPubSub,
+        { tokenProvider }
+      ).withToken('stale-token-def');
+
+      const result = await scoped.get(701);
+
+      expect(result).toEqual(entityData);
+      expect(tokenProvider).toHaveBeenCalledTimes(1);
+      expect(mockPortal.modelPull).toHaveBeenNthCalledWith(1, 'stale-token-def', 701, undefined, undefined);
+      expect(mockPortal.modelPull).toHaveBeenNthCalledWith(2, refreshedToken, 701, undefined, undefined);
+      expect(scoped._resolveAuthContext().token).toBe(refreshedToken);
+    });
+
+    it('should surface error when tokenProvider fails', async () => {
+      const tokenProvider = jest.fn(async () => {
+        throw new Error('refresh failed');
+      });
+
+      mockPortal.modelPull.mockResolvedValueOnce({ success: false, error: 'Unauthorized' });
+
+      const scoped = new RelicaBackendSDK(
+        mockPortal,
+        mockCache,
+        mockPubSub,
+        { tokenProvider }
+      ).withToken('stale-token-ghi');
+
+      await expect(scoped.get(702)).rejects.toThrow('refresh failed');
+      expect(tokenProvider).toHaveBeenCalledTimes(1);
+    });
+  });
 });

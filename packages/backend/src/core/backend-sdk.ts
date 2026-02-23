@@ -129,6 +129,7 @@ export interface BackendSDKConfig {
   userId?: string;
   collectionContext?: CollectionContext;
   environmentId?: string;
+  tokenProvider?: () => Promise<string>;
 }
 
 /**
@@ -228,7 +229,7 @@ export interface IBackendSDK {
 }
 
 export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
-  private readonly authContext: AuthContext | null;
+  private authContext: AuthContext | null;
 
   // Domain namespaces (lazy-initialized)
   private _physicalObjectOps?: PhysicalObjectOperations;
@@ -363,35 +364,100 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    */
   get portal(): PortalAPIClient {
     const requestContext = this.getPortalRequestContext();
-    if (!requestContext) {
+    if (!requestContext && !this.config.tokenProvider) {
       return this.portalClient;
     }
 
     const baseClient = this.portalClient;
+    const resolveRequestContext = (override?: PortalRequestContext) => override || requestContext;
+
     return {
-      modelPull: (userToken: string, rootUid: number, spec?: any) =>
-        baseClient.modelPull(userToken, rootUid, spec, requestContext),
-      classified: (userToken: string, kindUid: number) =>
-        baseClient.classified(userToken, kindUid, requestContext),
-      modelScaffold: (userToken: string, spec: any, data: any) =>
-        baseClient.modelScaffold(userToken, spec, data, requestContext),
-      modelPersist: (userToken: string, facts: any[]) =>
-        baseClient.modelPersist(userToken, facts, requestContext),
-      deleteEntities: (userToken: string, uids: number[]) =>
-        baseClient.deleteEntities(userToken, uids, requestContext),
+      modelPull: (
+        userToken: string,
+        rootUid: number,
+        spec?: any,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.modelPull(token, rootUid, spec, resolveRequestContext(requestContextOverride))
+      ),
+      classified: (
+        userToken: string,
+        kindUid: number,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.classified(token, kindUid, resolveRequestContext(requestContextOverride))
+      ),
+      modelScaffold: (
+        userToken: string,
+        spec: any,
+        data: any,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.modelScaffold(token, spec, data, resolveRequestContext(requestContextOverride))
+      ),
+      modelPersist: (
+        userToken: string,
+        facts: any[],
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.modelPersist(token, facts, resolveRequestContext(requestContextOverride))
+      ),
+      deleteEntities: (
+        userToken: string,
+        uids: number[],
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.deleteEntities(token, uids, resolveRequestContext(requestContextOverride))
+      ),
       relate: (
         userToken: string,
         lhUid: number,
         relTypeUid: number,
         rhUid: number,
-        additionalFields?: Record<string, any>
-      ) => baseClient.relate(userToken, lhUid, relTypeUid, rhUid, additionalFields, requestContext),
-      unrelate: (userToken: string, lhUid: number, relTypeUid: number, rhUid: number) =>
-        baseClient.unrelate(userToken, lhUid, relTypeUid, rhUid, requestContext),
-      submitBatch: (userToken: string, facts: Fact[]) =>
-        baseClient.submitBatch(userToken, facts, requestContext),
-      subtypes: (userToken: string, kindUid: number) =>
-        baseClient.subtypes(userToken, kindUid, requestContext),
+        additionalFields?: Record<string, any>,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.relate(
+          token,
+          lhUid,
+          relTypeUid,
+          rhUid,
+          additionalFields,
+          resolveRequestContext(requestContextOverride)
+        )
+      ),
+      unrelate: (
+        userToken: string,
+        lhUid: number,
+        relTypeUid: number,
+        rhUid: number,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.unrelate(token, lhUid, relTypeUid, rhUid, resolveRequestContext(requestContextOverride))
+      ),
+      submitBatch: (
+        userToken: string,
+        facts: Fact[],
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.submitBatch(token, facts, resolveRequestContext(requestContextOverride))
+      ),
+      subtypes: (
+        userToken: string,
+        kindUid: number,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.subtypes(token, kindUid, resolveRequestContext(requestContextOverride))
+      ),
       queryExecute: (
         userToken: string,
         query: string,
@@ -405,9 +471,70 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
               mode?: 'contains' | 'prefix' | 'fuzzy';
             };
           };
-        }
-      ) => baseClient.queryExecute(userToken, query, options, requestContext),
+        },
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.queryExecute(token, query, options, resolveRequestContext(requestContextOverride))
+      ),
     };
+  }
+
+  private isAuthenticationFailureResponse(response: any): boolean {
+    if (!response || typeof response !== 'object' || response.success !== false) {
+      return false;
+    }
+
+    const errorMessage = String(response.error || '').toLowerCase();
+    return /(401|unauthorized|unauthorised|authentication|forbidden|token)/.test(errorMessage);
+  }
+
+  private isAuthenticationFailureError(error: unknown): boolean {
+    if (error instanceof AuthenticationError) {
+      return true;
+    }
+
+    const message = error instanceof Error ? error.message : String(error ?? '');
+    return /(401|unauthorized|unauthorised|authentication|forbidden|token)/i.test(message);
+  }
+
+  private async refreshAuthToken(): Promise<string> {
+    if (!this.config.tokenProvider) {
+      throw new AuthenticationError();
+    }
+
+    const nextToken = await this.config.tokenProvider();
+    if (!nextToken || !nextToken.trim()) {
+      throw new Error('tokenProvider returned an empty token');
+    }
+
+    if (this.authContext) {
+      this.authContext.token = nextToken;
+    }
+
+    return nextToken;
+  }
+
+  private async executePortalWithRefresh<T>(
+    userToken: string,
+    request: (token: string) => Promise<T>
+  ): Promise<T> {
+    try {
+      const response = await request(userToken);
+      if (!this.config.tokenProvider || !this.isAuthenticationFailureResponse(response)) {
+        return response;
+      }
+
+      const refreshedToken = await this.refreshAuthToken();
+      return request(refreshedToken);
+    } catch (error) {
+      if (!this.config.tokenProvider || !this.isAuthenticationFailureError(error)) {
+        throw error;
+      }
+
+      const refreshedToken = await this.refreshAuthToken();
+      return request(refreshedToken);
+    }
   }
 
   private getCollectionContext(): CollectionContext | undefined {

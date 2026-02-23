@@ -15,7 +15,8 @@ import { Qualification } from '@corpus-relica/sdk-protocol';
 export class FrontendAspectOperations {
   constructor(
     private backendUrl: string,
-    private getHeaders: () => HeadersInit
+    private getHeaders: () => HeadersInit,
+    private authFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
   ) {}
 
   /**
@@ -40,7 +41,7 @@ export class FrontendAspectOperations {
    * ```
    */
   async getQualificationsForKind(aspectKindUid: number): Promise<Qualification[]> {
-    const response = await fetch(
+    const response = await (this.authFetch || fetch)(
       `${this.backendUrl}/aspects/kinds/${aspectKindUid}/qualifications`,
       { headers: this.getHeaders() }
     );
