@@ -1,13 +1,14 @@
 /**
  * Auth Context Tests
  *
- * Tests for request-scoped auth isolation via withToken(),
- * deprecation of setUserToken(), and fail-closed behavior.
+ * Tests for request-scoped auth isolation via withToken()
+ * and fail-closed behavior.
  *
  * Related: #103 (token poisoning fix), #100 (cache bleed — characterization test)
  */
 
-import { RelicaBackendSDK, IBackendSDK, AuthContext } from '../core/backend-sdk';
+import { RelicaBackendSDK, IBackendSDK } from '../core/backend-sdk';
+import { PortalClient } from '../adapters/portal-client';
 import { createMockPortalClient } from './mocks/portal-client.mock';
 import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
 
@@ -70,11 +71,8 @@ describe('Auth Context', () => {
     mockCache = new MockCacheAdapter();
     mockPubSub = new MockPubSubAdapter();
     sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-      debug: false
+      debug: false,
     });
-
-    // Reset the static deprecation warning flag
-    (RelicaBackendSDK as any)._setUserTokenWarned = false;
   });
 
   describe('withToken()', () => {
@@ -150,11 +148,11 @@ describe('Auth Context', () => {
     });
 
     it('should create independent domain operation instances', () => {
-      sdk.setUserToken('parent-token');
+      const parentScoped = sdk.withToken('parent-token');
       const scoped = sdk.withToken('scoped-token');
 
       // Access domain ops on both
-      const parentOps = sdk.physicalObjectOps;
+      const parentOps = parentScoped.physicalObjectOps;
       const scopedOps = scoped.physicalObjectOps;
 
       // They should be different instances
@@ -169,62 +167,29 @@ describe('Auth Context', () => {
     });
   });
 
-  describe('setUserToken() deprecation', () => {
-    it('should emit a deprecation warning on first call', () => {
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
-
-      sdk.setUserToken('some-token');
-
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy.mock.calls[0][0]).toContain('setUserToken() is deprecated');
-      expect(warnSpy.mock.calls[0][0]).toContain('withToken');
-
-      warnSpy.mockRestore();
-    });
-
-    it('should only warn once across multiple calls', () => {
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
-
-      sdk.setUserToken('token-1');
-      sdk.setUserToken('token-2');
-      sdk.setUserToken('token-3');
-
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-
-      warnSpy.mockRestore();
-    });
-
-    it('should still set the token (backward compat)', async () => {
-      jest.spyOn(console, 'warn').mockImplementation();
-
-      sdk.setUserToken('compat-token');
-
-      mockPortal.modelPull.mockResolvedValue({
-        data: {
-          result: { _uid: 1, name: { value: 'Test' }, _taxonomy: [] }
-        }
-      });
-
-      await sdk.get(1);
-
-      expect(mockPortal.modelPull).toHaveBeenCalledWith(
-        'compat-token',
-        1,
-        undefined
-      );
-    });
-  });
-
   describe('fail-closed behavior', () => {
     it('should throw when no token is set', () => {
-      // SDK created without userToken in config
+      // SDK created without scoped auth context
       expect(() => sdk._resolveAuthContext()).toThrow('User token not set');
     });
 
     it('should throw on get() without token even if portal has apiToken', async () => {
-      // The SDK has no user token — ensureToken() must throw
-      // regardless of whether the portal client has its own apiToken
-      await expect(sdk.get(123)).rejects.toThrow('User token not set');
+      // The SDK has no user token — ensureToken() must throw even when
+      // the underlying portal client has an app-level apiToken configured.
+      const portalWithApiToken = new PortalClient({
+        baseUrl: 'http://localhost:9999',
+        apiToken: 'service-token',
+      });
+
+      const modelPullSpy = jest.spyOn(portalWithApiToken, 'modelPull');
+      const sdkWithoutUserToken = new RelicaBackendSDK(
+        portalWithApiToken,
+        mockCache,
+        mockPubSub
+      );
+
+      await expect(sdkWithoutUserToken.get(123)).rejects.toThrow('User token not set');
+      expect(modelPullSpy).not.toHaveBeenCalled();
     });
   });
 

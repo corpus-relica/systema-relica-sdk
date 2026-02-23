@@ -38,9 +38,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - putIn(container, item) creates item IS_CONTAINED_BY container
       const result = await sdk.physicalObjectOps.putIn(DRAWER_UID, TOOL_UID);
@@ -63,9 +61,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - putInto(item, container) should create same fact as putIn(container, item)
       const result = await sdk.physicalObjectOps.putInto(TOOL_UID, DRAWER_UID);
@@ -87,9 +83,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - takeOut(container, item) removes the item from the container
       await sdk.physicalObjectOps.takeOut(DRAWER_UID, TOOL_UID);
@@ -120,9 +114,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.contains(DRAWER_UID, TOOL_UID);
@@ -146,9 +138,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.contains(CABINET_UID, TOOL_UID);
@@ -172,9 +162,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.contains(DRAWER_UID, TOOL_UID);
@@ -203,9 +191,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getContents(DRAWER_UID);
@@ -243,9 +229,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - only get tools
       const result = await sdk.physicalObjectOps.getContents(DRAWER_UID, {
@@ -272,9 +256,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getContents(DRAWER_UID);
@@ -315,9 +297,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - get 3 levels deep
       const result = await sdk.physicalObjectOps.getContents(CABINET_UID, { depth: 3 });
@@ -365,9 +345,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getContents(A_UID, { depth: 3 });
@@ -398,9 +376,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getContainers(TOOL_UID);
@@ -445,9 +421,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - get 3 levels up
       const result = await sdk.physicalObjectOps.getContainers(TOOL_UID, { depth: 3 });
@@ -474,9 +448,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getContainers(CABINET_UID);
@@ -522,9 +494,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getContainers(A_UID, { depth: 3 });
@@ -556,9 +526,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getContainers(TOOL_UID);
@@ -608,9 +576,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - get all contents at all levels
       const result = await sdk.physicalObjectOps.getContents(CABINET_UID, {
@@ -661,9 +627,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - get full container chain
       const result = await sdk.physicalObjectOps.getContainers(TOOL_UID, { depth: 4 });

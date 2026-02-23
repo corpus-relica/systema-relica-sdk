@@ -5,7 +5,7 @@
  * Handles entity creation, SDK initialization, event collection, and cleanup.
  */
 
-import { RelicaBackendSDK } from '../../core/backend-sdk';
+import { IBackendSDK, RelicaBackendSDK } from '../../core/backend-sdk';
 import { EntityEvent, EntityData } from '@corpus-relica/sdk-protocol';
 import { PortalClient } from '../../adapters/portal-client';
 
@@ -378,13 +378,13 @@ class TestPubSubAdapter {
 /**
  * Create integration test SDK with real Portal client
  *
- * Sets up a RelicaBackendSDK instance configured for integration testing:
+ * Sets up a request-scoped backend SDK instance configured for integration testing:
  * - Real Portal API client (authenticated)
  * - In-memory cache adapter
  * - Mock PubSub adapter for event collection
  *
  * @param token - JWT token from login
- * @returns Configured RelicaBackendSDK instance and test adapters
+ * @returns Configured backend SDK instance and test adapters
  *
  * @example
  * ```typescript
@@ -395,7 +395,7 @@ class TestPubSubAdapter {
  * ```
  */
 export function createIntegrationTestSdk(token: string): {
-  sdk: RelicaBackendSDK;
+  sdk: IBackendSDK;
   cache: TestCacheAdapter;
   pubsub: TestPubSubAdapter;
 } {
@@ -406,12 +406,7 @@ export function createIntegrationTestSdk(token: string): {
   const cache = new TestCacheAdapter();
   const pubsub = new TestPubSubAdapter();
 
-  const sdk = new RelicaBackendSDK(
-    portalClient,
-    cache,
-    pubsub,
-    { userToken: token }
-  );
+  const sdk = new RelicaBackendSDK(portalClient, cache, pubsub).withToken(token);
 
   return { sdk, cache, pubsub };
 }

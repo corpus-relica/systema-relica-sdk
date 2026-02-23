@@ -1,4 +1,4 @@
-import { RelicaBackendSDK } from '../core/backend-sdk';
+import { IBackendSDK, RelicaBackendSDK } from '../core/backend-sdk';
 import { createMockPortalClient } from './mocks/portal-client.mock';
 import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
 import { Fact, FactBatchResult } from '@corpus-relica/sdk-protocol';
@@ -54,7 +54,7 @@ class MockPubSubAdapter implements PubSubAdapter {
 }
 
 describe('Core Primitive Operations', () => {
-  let sdk: RelicaBackendSDK;
+  let sdk: IBackendSDK;
   let mockPortal: ReturnType<typeof createMockPortalClient>;
   let mockCache: MockCacheAdapter;
   let mockPubSub: MockPubSubAdapter;
@@ -63,10 +63,7 @@ describe('Core Primitive Operations', () => {
     mockPortal = createMockPortalClient();
     mockCache = new MockCacheAdapter();
     mockPubSub = new MockPubSubAdapter();
-    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-      userToken: 'test-token',
-      debug: false
-    });
+    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { debug: false }).withToken('test-token');
   });
 
   describe('instantiateKind', () => {

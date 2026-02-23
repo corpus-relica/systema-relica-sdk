@@ -9,7 +9,7 @@
  * - Aspects are DELETED when removed (cascade delete, not just unlink)
  */
 
-import { RelicaBackendSDK } from '../../core/backend-sdk';
+import { IBackendSDK } from '../../core/backend-sdk';
 import {
   PortalAPITestClient,
   createPortalTestClient,
@@ -31,7 +31,7 @@ const CM_UNIT = 920245;
 
 describe('Physical Object Aspect Integration Tests', () => {
   let portalClient: PortalAPITestClient;
-  let sdk: RelicaBackendSDK;
+  let sdk: IBackendSDK;
   let testEntityUids: number[] = [];
   let tableUid: number;
 

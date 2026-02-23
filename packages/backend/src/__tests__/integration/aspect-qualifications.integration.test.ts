@@ -16,7 +16,7 @@ import {
   createPortalTestClient,
   createIntegrationTestSdk,
 } from './test-setup';
-import { RelicaBackendSDK } from '../../core/backend-sdk';
+import { IBackendSDK } from '../../core/backend-sdk';
 import { Qualification } from '@corpus-relica/sdk-protocol';
 
 // Known aspect kind UIDs from Gellish database
@@ -25,7 +25,7 @@ const MASS_KIND_UID = 550117;    // "mass" - quantified aspect (uses numeric val
 
 describe('Aspect Qualifications Integration Tests', () => {
   let portalClient: IntegrationTestClient;
-  let sdk: RelicaBackendSDK;
+  let sdk: IBackendSDK;
 
   beforeAll(async () => {
     // Login to Portal

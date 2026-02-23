@@ -38,9 +38,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.makePartOf(SCREW_UID, WHEEL_UID);
@@ -63,9 +61,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - addPart(whole, part) should create same fact as makePartOf(part, whole)
       const result = await sdk.physicalObjectOps.addPart(WHEEL_UID, SCREW_UID);
@@ -87,9 +83,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - removePart(whole, part) removes the part from the whole
       await sdk.physicalObjectOps.removePart(WHEEL_UID, SCREW_UID);
@@ -120,9 +114,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.isPartOf(SCREW_UID, WHEEL_UID);
@@ -146,9 +138,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.isPartOf(SCREW_UID, CAR_UID);
@@ -172,9 +162,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.isPartOf(SCREW_UID, WHEEL_UID);
@@ -203,9 +191,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getParts(WHEEL_UID);
@@ -243,9 +229,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - only get screws
       const result = await sdk.physicalObjectOps.getParts(WHEEL_UID, {
@@ -272,9 +256,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getParts(SCREW_UID);
@@ -314,9 +296,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - get 2 levels deep
       const result = await sdk.physicalObjectOps.getParts(CAR_UID, { depth: 2 });
@@ -364,9 +344,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getParts(A_UID, { depth: 3 });
@@ -395,9 +373,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getWholes(SCREW_UID);
@@ -429,9 +405,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - get 2 levels up
       const result = await sdk.physicalObjectOps.getWholes(SCREW_UID, { depth: 2 });
@@ -457,9 +431,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getWholes(CAR_UID);
@@ -505,9 +477,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getWholes(A_UID, { depth: 3 });
@@ -539,9 +509,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act
       const result = await sdk.physicalObjectOps.getWholes(SCREW_UID);
@@ -585,9 +553,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - get all parts at all levels
       const result = await sdk.physicalObjectOps.getParts(CAR_UID, { depth: 3 });
@@ -629,9 +595,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - get full container chain
       const result = await sdk.physicalObjectOps.getWholes(SCREW_UID, { depth: 3 });
