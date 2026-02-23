@@ -335,7 +335,22 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     return this.portalClient;
   }
 
+  private static _setUserTokenWarned = false;
+
+  /**
+   * @deprecated Use `sdk.withToken(token)` for request-scoped operations.
+   * setUserToken() mutates shared state and is unsafe in multi-user contexts.
+   * It will be removed in a future major version.
+   */
   setUserToken(token: string) {
+    if (!RelicaBackendSDK._setUserTokenWarned) {
+      console.warn(
+        '[RelicaBackendSDK] setUserToken() is deprecated and unsafe for multi-user contexts.\n' +
+        '  Migrate to: const scoped = sdk.withToken(req.user.portalToken);\n' +
+        '  See: https://github.com/corpus-relica/systema-relica-sdk/issues/103'
+      );
+      RelicaBackendSDK._setUserTokenWarned = true;
+    }
     this.userToken = token;
   }
 
@@ -359,12 +374,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   /**
    * Create a request-scoped SDK wrapper with its own token
    *
-   * The returned wrapper shares this SDK's portal client, cache, and pubsub
-   * but resolves auth context from the scoped token. Use this in multi-user
-   * server contexts (e.g., NestJS) to prevent cross-request token leakage.
+   * Returns a new SDK instance sharing this SDK's portal client, cache,
+   * and pubsub infrastructure but with its own immutable auth context.
+   * Each scoped instance creates fresh domain operation objects that
+   * resolve the scoped token dynamically.
+   *
+   * Use this in multi-user server contexts (e.g., NestJS) to prevent
+   * cross-request token leakage.
    *
    * @param token - User token for this request scope
-   * @returns Scoped SDK with the same API surface
+   * @returns Scoped SDK implementing the same IBackendSDK interface
    *
    * @example
    * ```typescript
@@ -375,8 +394,12 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * ```
    */
   withToken(token: string): IBackendSDK {
-    // Implementation in Task 3 - ScopedBackendSDK
-    throw new Error('withToken() not yet implemented - see Task 3');
+    return new RelicaBackendSDK(
+      this.portalClient,
+      this.cache,
+      this.pubsub,
+      { ...this.config, userToken: token }
+    );
   }
 
   private resolveSpec(spec?: EntitySpec | string): any {
