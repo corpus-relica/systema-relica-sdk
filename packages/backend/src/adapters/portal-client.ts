@@ -6,7 +6,7 @@
  */
 
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
-import { Fact, FactBatchResult } from '@corpus-relica/sdk-protocol';
+import { Fact, FactBatchResult, AuthenticationError } from '@corpus-relica/sdk-protocol';
 
 export interface PortalResponse<T = any> {
   success: boolean;
@@ -42,7 +42,14 @@ export class PortalClient {
     this.debugLog('PortalClient initialized:', config.baseUrl);
   }
 
-  private getHeaders(userToken?: string): Record<string, string> {
+  private getHeaders(
+    userToken?: string,
+    requireUserToken = false
+  ): Record<string, string> {
+    if (requireUserToken && !userToken) {
+      throw new AuthenticationError();
+    }
+
     const token = userToken || this.config.apiToken;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -59,11 +66,12 @@ export class PortalClient {
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     endpoint: string,
     data?: any,
-    userToken?: string
+    userToken?: string,
+    requireUserToken = false
   ): Promise<PortalResponse<T>> {
     try {
       const url = endpoint;
-      const headers = this.getHeaders(userToken);
+      const headers = this.getHeaders(userToken, requireUserToken);
 
       this.debugLog(`${method} ${url}`);
       if (data) {
@@ -94,6 +102,10 @@ export class PortalClient {
         data: response.data,
       };
     } catch (error: any) {
+      if (error instanceof AuthenticationError) {
+        throw error;
+      }
+
       this.debugLog('Request failed:', error.message);
 
       if (error.response) {
@@ -129,7 +141,8 @@ export class PortalClient {
       'GET',
       `/fact/classified?uid=${kindUid}&recursive=true`,
       undefined,
-      userToken
+      userToken,
+      true
     );
   }
 
@@ -146,7 +159,8 @@ export class PortalClient {
       'POST',
       '/model/pull',
       { rootUid, spec },
-      userToken
+      userToken,
+      true
     );
   }
 
@@ -163,7 +177,8 @@ export class PortalClient {
       'POST',
       '/model/scaffold',
       { spec, payload: data },
-      userToken
+      userToken,
+      true
     );
   }
 
@@ -179,7 +194,8 @@ export class PortalClient {
       'POST',
       '/model/persist',
       { drafts: facts },
-      userToken
+      userToken,
+      true
     );
   }
 
@@ -195,7 +211,8 @@ export class PortalClient {
       'POST',
       '/concept/entities/delete',
       { uids },
-      userToken
+      userToken,
+      true
     );
   }
 
@@ -219,7 +236,8 @@ export class PortalClient {
         rh_object_uid: rhUid,
         ...additionalFields,
       },
-      userToken
+      userToken,
+      true
     );
   }
 
@@ -241,7 +259,8 @@ export class PortalClient {
         rel_type_uid: relTypeUid,
         rh_object_uid: rhUid,
       },
-      userToken
+      userToken,
+      true
     );
   }
 
@@ -257,7 +276,8 @@ export class PortalClient {
       'POST',
       '/fact/submit-batch',
       { facts },
-      userToken
+      userToken,
+      true
     );
 
     // If request failed, throw error
@@ -281,7 +301,8 @@ export class PortalClient {
       'GET',
       `/fact/subtypes?uid=${kindUid}`,
       undefined,
-      userToken
+      userToken,
+      true
     );
 
     return response;
@@ -304,7 +325,8 @@ export class PortalClient {
       'POST',
       '/auth/websocket',
       {},
-      token
+      token,
+      true
     );
   }
 
@@ -318,67 +340,70 @@ export class PortalClient {
 
   async getModel(
     uid: number,
-    userToken?: string
+    userToken: string
   ): Promise<PortalResponse<any>> {
-    return this.makeRequest('GET', `/model/${uid}`, undefined, userToken);
+    return this.makeRequest('GET', `/model/${uid}`, undefined, userToken, true);
   }
 
   async getKindModel(
     uid: number,
-    userToken?: string
+    userToken: string
   ): Promise<PortalResponse<any>> {
-    return this.makeRequest('GET', `/model/kind/${uid}`, undefined, userToken);
+    return this.makeRequest('GET', `/model/kind/${uid}`, undefined, userToken, true);
   }
 
   async getIndividualModel(
     uid: number,
-    userToken?: string
+    userToken: string
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
       'GET',
       `/model/individual/${uid}`,
       undefined,
-      userToken
+      userToken,
+      true
     );
   }
 
   async getClassifiedModels(
     kindUid: number,
-    userToken?: string
+    userToken: string
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
       'GET',
       `/model/kinds/classified-as/${kindUid}`,
       undefined,
-      userToken
+      userToken,
+      true
     );
   }
 
   async getRelatedOnUidSubtypeCone(
     subjectUid: number,
     relationUid: number,
-    userToken?: string
+    userToken: string
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
       'GET',
       `/fact/related-subtypes-cone/?lh_object_uid=${subjectUid}&rel_type_uid=${relationUid}`,
       undefined,
-      userToken
+      userToken,
+      true
     );
   }
 
   async submitFacts(
     facts: any[],
-    userToken?: string
+    userToken: string
   ): Promise<PortalResponse<any>> {
-    return this.makeRequest('POST', '/fact/submit-batch', { facts }, userToken);
+    return this.makeRequest('POST', '/fact/submit-batch', { facts }, userToken, true);
   }
 
   async previewModel(
     model: any,
-    userToken?: string
+    userToken: string
   ): Promise<PortalResponse<any>> {
-    return this.makeRequest('POST', '/model/preview', model, userToken);
+    return this.makeRequest('POST', '/model/preview', model, userToken, true);
   }
 
   /**
@@ -417,7 +442,7 @@ export class PortalClient {
       body.filterOptions = options.filterOptions;
     }
 
-    return this.makeRequest('POST', '/query/execute', body, userToken);
+    return this.makeRequest('POST', '/query/execute', body, userToken, true);
   }
 
   /**
@@ -426,10 +451,10 @@ export class PortalClient {
   async proxyRequest<T>(
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     endpoint: string,
-    data?: any,
-    userToken?: string
+    userToken: string,
+    data?: any
   ): Promise<PortalResponse<T>> {
-    return this.makeRequest<T>(method, endpoint, data, userToken);
+    return this.makeRequest<T>(method, endpoint, data, userToken, true);
   }
 
   private debugLog(...args: any[]) {

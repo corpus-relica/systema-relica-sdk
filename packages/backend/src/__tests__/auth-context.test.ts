@@ -10,7 +10,12 @@
 import { RelicaBackendSDK, IBackendSDK } from '../core/backend-sdk';
 import { PortalClient } from '../adapters/portal-client';
 import { createMockPortalClient } from './mocks/portal-client.mock';
-import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
+import {
+  CacheAdapter,
+  PubSubAdapter,
+  EntityEvent,
+  AuthenticationError,
+} from '@corpus-relica/sdk-protocol';
 
 // Simple in-memory cache adapter for testing
 class MockCacheAdapter implements CacheAdapter {
@@ -168,9 +173,9 @@ describe('Auth Context', () => {
   });
 
   describe('fail-closed behavior', () => {
-    it('should throw when no token is set', () => {
+    it('should throw AuthenticationError when no token is set', () => {
       // SDK created without scoped auth context
-      expect(() => sdk._resolveAuthContext()).toThrow('User token not set');
+      expect(() => sdk._resolveAuthContext()).toThrow(AuthenticationError);
     });
 
     it('should throw on get() without token even if portal has apiToken', async () => {
@@ -188,8 +193,46 @@ describe('Auth Context', () => {
         mockPubSub
       );
 
-      await expect(sdkWithoutUserToken.get(123)).rejects.toThrow('User token not set');
+      await expect(sdkWithoutUserToken.get(123)).rejects.toThrow(AuthenticationError);
+      await expect(sdkWithoutUserToken.get(123)).rejects.toThrow(
+        'User authentication required for data access'
+      );
       expect(modelPullSpy).not.toHaveBeenCalled();
+    });
+
+    it('should throw AuthenticationError with correct code property', async () => {
+      try {
+        sdk._resolveAuthContext();
+        fail('Expected AuthenticationError to be thrown');
+      } catch (error) {
+        expect(error).toBeInstanceOf(AuthenticationError);
+        expect((error as AuthenticationError).code).toBe('AUTHENTICATION_REQUIRED');
+      }
+    });
+
+    it('should throw AuthenticationError for direct PortalClient data call without user token', async () => {
+      const portalWithApiToken = new PortalClient({
+        baseUrl: 'http://localhost:9999',
+        apiToken: 'service-token',
+      });
+
+      await expect(
+        portalWithApiToken.modelPull(undefined as any, 123, undefined)
+      ).rejects.toThrow(AuthenticationError);
+      await expect(
+        portalWithApiToken.modelPull(undefined as any, 123, undefined)
+      ).rejects.toThrow('User authentication required for data access');
+    });
+
+    it('should throw AuthenticationError for validateToken without explicit token', async () => {
+      const portalWithApiToken = new PortalClient({
+        baseUrl: 'http://localhost:9999',
+        apiToken: 'service-token',
+      });
+
+      await expect(
+        portalWithApiToken.validateToken(undefined as any)
+      ).rejects.toThrow(AuthenticationError);
     });
   });
 

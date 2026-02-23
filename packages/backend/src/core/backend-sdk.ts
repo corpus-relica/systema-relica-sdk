@@ -22,6 +22,7 @@ import {
   UnitOfMeasure,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_IN_STATE,
+  AuthenticationError,
 } from '@corpus-relica/sdk-protocol';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
 import { OCCURRENCE_SPEC } from '../specs/occurrence-spec';
@@ -380,7 +381,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
   private ensureToken(): string {
     if (!this.authContext?.token) {
-      throw new Error('User token not set');
+      throw new AuthenticationError();
     }
     return this.authContext.token;
   }
