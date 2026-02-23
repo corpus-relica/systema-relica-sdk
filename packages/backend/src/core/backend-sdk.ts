@@ -127,7 +127,9 @@ export interface BackendSDKConfig {
   cacheTTL?: number;
   debug?: boolean;
   userId?: string;
+  /** @deprecated Collection scope is resolved from JWT claims via withToken(). */
   collectionContext?: CollectionContext;
+  /** @deprecated Environment scope is resolved from JWT claims via withToken(). */
   environmentId?: string;
   tokenProvider?: () => Promise<string>;
 }
@@ -147,7 +149,9 @@ export interface AuthContext {
 
 export interface ScopedAuthContext {
   userId?: string;
+  /** @deprecated Collection scope is resolved from JWT claims and this field is ignored. */
   collectionContext?: CollectionContext;
+  /** @deprecated Environment scope is resolved from JWT claims and this field is ignored. */
   environmentId?: string;
 }
 
@@ -183,6 +187,8 @@ export interface IBackendSDK {
   getState(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
   getWithInferredSpec(uid: number): Promise<EntityData>;
   getUOMs(options?: { refresh?: boolean }): Promise<UnitOfMeasure[]>;
+  getVisibleCollections(): number[];
+  getDefaultCollectionId(): number;
 
   // Entity lifecycle
   create(kindUid: number, data: any, spec?: EntitySpec | string): Promise<EntityData>;
@@ -360,16 +366,32 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   }
 
   /**
+   * Returns the current session's visible collection IDs.
+   */
+  getVisibleCollections(): number[] {
+    return [...this.getRequiredCollectionContext().visibleCollections];
+  }
+
+  /**
+   * Returns the current session's default collection ID.
+   */
+  getDefaultCollectionId(): number {
+    return this.getRequiredCollectionContext().defaultCollectionId;
+  }
+
+  /**
    * Get the Portal API client (for domain access)
    */
   get portal(): PortalAPIClient {
-    const requestContext = this.getPortalRequestContext();
-    if (!requestContext && !this.config.tokenProvider) {
+    const initialRequestContext = this.getPortalRequestContext();
+    if (!initialRequestContext && !this.config.tokenProvider) {
       return this.portalClient;
     }
 
     const baseClient = this.portalClient;
-    const resolveRequestContext = (override?: PortalRequestContext) => override || requestContext;
+    const resolveRequestContext = (override?: PortalRequestContext) => (
+      override || this.getPortalRequestContext()
+    );
 
     return {
       modelPull: (
@@ -508,8 +530,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       throw new Error('tokenProvider returned an empty token');
     }
 
+    const refreshedContext = this.resolveScopedAuthContext(nextToken, {
+      userId: this.authContext?.userId,
+    });
+
     if (this.authContext) {
-      this.authContext.token = nextToken;
+      this.authContext.token = refreshedContext.token;
+      this.authContext.userId = refreshedContext.userId;
+      this.authContext.collectionContext = refreshedContext.collectionContext;
+      this.authContext.environmentId = refreshedContext.environmentId;
+    } else {
+      this.authContext = refreshedContext;
     }
 
     return nextToken;
@@ -519,35 +550,50 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     userToken: string,
     request: (token: string) => Promise<T>
   ): Promise<T> {
+    let shouldRefresh = false;
+
     try {
       const response = await request(userToken);
       if (!this.config.tokenProvider || !this.isAuthenticationFailureResponse(response)) {
         return response;
       }
-
-      const refreshedToken = await this.refreshAuthToken();
-      return request(refreshedToken);
+      shouldRefresh = true;
     } catch (error) {
       if (!this.config.tokenProvider || !this.isAuthenticationFailureError(error)) {
         throw error;
       }
-
-      const refreshedToken = await this.refreshAuthToken();
-      return request(refreshedToken);
+      shouldRefresh = true;
     }
+
+    if (!shouldRefresh) {
+      throw new Error('Portal retry invariant failed');
+    }
+
+    const refreshedToken = await this.refreshAuthToken();
+    return request(refreshedToken);
   }
 
   private getCollectionContext(): CollectionContext | undefined {
-    return this.authContext?.collectionContext || this.config.collectionContext;
+    return this.authContext?.collectionContext;
+  }
+
+  private getRequiredCollectionContext(): CollectionContext {
+    const collectionContext = this.getCollectionContext();
+    if (!collectionContext) {
+      throw new AuthenticationError('User authentication token missing required collection scope claims');
+    }
+    return collectionContext;
   }
 
   private getEnvironmentContext(): EnvironmentContext | undefined {
-    const environmentId = this.authContext?.environmentId || this.config.environmentId;
+    const environmentId = this.authContext?.environmentId;
     return environmentId ? { environmentId } : undefined;
   }
 
   private getPortalRequestContext(): PortalRequestContext | undefined {
-    const collectionContext = this.getCollectionContext();
+    const collectionContext = this.authContext?.token
+      ? this.getRequiredCollectionContext()
+      : this.getCollectionContext();
     const environmentContext = this.getEnvironmentContext();
 
     if (!collectionContext && !environmentContext) {
@@ -602,16 +648,117 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   }
 
   private resolveScopedAuthContext(token: string, options?: ScopedAuthContext): AuthContext {
+    const tokenClaims = this.parseScopeClaimsFromToken(token);
     const baseUserId = this.authContext?.userId ?? this.config.userId;
-    const baseCollectionContext = this.authContext?.collectionContext ?? this.config.collectionContext;
-    const baseEnvironmentId = this.authContext?.environmentId ?? this.config.environmentId;
+    const inferredUserId = this.parseUserIdentityFromToken(tokenClaims.payload);
 
     return {
       token,
-      userId: options?.userId ?? baseUserId,
-      collectionContext: options?.collectionContext ?? baseCollectionContext,
-      environmentId: options?.environmentId ?? baseEnvironmentId,
+      userId: inferredUserId ?? options?.userId ?? baseUserId,
+      collectionContext: tokenClaims.collectionContext,
+      environmentId: tokenClaims.environmentId,
     };
+  }
+
+  private parseScopeClaimsFromToken(token: string): {
+    payload: Record<string, unknown>;
+    collectionContext: CollectionContext;
+    environmentId?: string;
+  } {
+    const payload = this.decodeJwtPayload(token);
+    const defaultCollectionId = this.parseCollectionIdClaim(payload.defaultCollectionId, 'defaultCollectionId');
+    const visibleCollections = this.parseVisibleCollectionsClaim(payload.visibleCollections);
+
+    if (!visibleCollections.includes(defaultCollectionId)) {
+      throw new AuthenticationError(
+        'User authentication token has invalid collection scope claims: defaultCollectionId must be included in visibleCollections'
+      );
+    }
+
+    const environmentId = this.parseOptionalEnvironmentIdClaim(payload.environmentId);
+    return {
+      payload,
+      collectionContext: {
+        defaultCollectionId,
+        visibleCollections,
+      },
+      environmentId,
+    };
+  }
+
+  private decodeJwtPayload(token: string): Record<string, unknown> {
+    const segments = token.split('.');
+    if (segments.length !== 3) {
+      throw new AuthenticationError('User authentication token must be a JWT with session scope claims');
+    }
+
+    const payloadSegment = segments[1];
+    const base64Payload = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
+    const paddedPayload = base64Payload.padEnd(base64Payload.length + ((4 - (base64Payload.length % 4)) % 4), '=');
+
+    let decodedPayload: string;
+    try {
+      decodedPayload = Buffer.from(paddedPayload, 'base64').toString('utf8');
+    } catch {
+      throw new AuthenticationError('User authentication token has invalid JWT payload encoding');
+    }
+
+    try {
+      const payload = JSON.parse(decodedPayload);
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        throw new Error('invalid');
+      }
+      return payload as Record<string, unknown>;
+    } catch {
+      throw new AuthenticationError('User authentication token has invalid JWT payload JSON');
+    }
+  }
+
+  private parseCollectionIdClaim(value: unknown, claimName: string): number {
+    const numericValue = typeof value === 'string' ? Number(value) : value;
+    if (!Number.isInteger(numericValue) || (numericValue as number) <= 0) {
+      throw new AuthenticationError(
+        `User authentication token missing valid ${claimName} collection scope claim`
+      );
+    }
+    return numericValue as number;
+  }
+
+  private parseVisibleCollectionsClaim(value: unknown): number[] {
+    if (!Array.isArray(value) || value.length === 0) {
+      throw new AuthenticationError(
+        'User authentication token missing valid visibleCollections collection scope claim'
+      );
+    }
+
+    const parsed = value.map(item => this.parseCollectionIdClaim(item, 'visibleCollections'));
+    return [...new Set(parsed)];
+  }
+
+  private parseOptionalEnvironmentIdClaim(value: unknown): string | undefined {
+    if (value == null) {
+      return undefined;
+    }
+
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new AuthenticationError('User authentication token has invalid environmentId claim');
+    }
+
+    return value;
+  }
+
+  private parseUserIdentityFromToken(payload: Record<string, unknown>): string | undefined {
+    const userIdClaim = payload.userId;
+    if (typeof userIdClaim === 'string' && userIdClaim.trim()) {
+      return userIdClaim;
+    }
+
+    const subClaim = payload.sub;
+    if (typeof subClaim === 'string' && subClaim.trim()) {
+      return subClaim;
+    }
+
+    return undefined;
   }
 
   /**
@@ -661,6 +808,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     if (!this.authContext?.token) {
       throw new AuthenticationError();
     }
+    this.getRequiredCollectionContext();
     return this.authContext.token;
   }
 
