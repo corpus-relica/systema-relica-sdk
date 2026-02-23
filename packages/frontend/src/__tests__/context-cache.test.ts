@@ -7,6 +7,23 @@ describe('Frontend Context And Cache Scoping', () => {
     name: { value: `entity-${uid}` },
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('should warn when collectionContext is supplied directly in config', () => {
+    (RelicaFrontendSDK as any).hasWarnedDeprecatedCollectionContext = false;
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    new RelicaFrontendSDK('http://mock-backend', {
+      token: 'token-a',
+      collectionContext: { visibleCollections: [100], defaultCollectionId: 100 },
+    });
+
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0][0]).toContain('collectionContext is deprecated');
+  });
+
   it('should expose configured collection and environment context', () => {
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
       token: 'token-a',

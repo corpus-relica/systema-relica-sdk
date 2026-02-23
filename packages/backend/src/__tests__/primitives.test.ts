@@ -3,6 +3,7 @@ import { createMockPortalClient } from './mocks/portal-client.mock';
 import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
 import { Fact, FactBatchResult } from '@corpus-relica/sdk-protocol';
 import { STATE_KIND } from './fixtures/kinds';
+import { TEST_USER_TOKEN } from './fixtures/entities';
 
 // Simple in-memory cache adapter for testing
 class MockCacheAdapter implements CacheAdapter {
@@ -54,6 +55,11 @@ class MockPubSubAdapter implements PubSubAdapter {
 }
 
 describe('Core Primitive Operations', () => {
+  const testScopeContext = {
+    collectionContext: { visibleCollections: [100], defaultCollectionId: 100 },
+    environmentId: 'test-env',
+  };
+
   let sdk: IBackendSDK;
   let mockPortal: ReturnType<typeof createMockPortalClient>;
   let mockCache: MockCacheAdapter;
@@ -63,7 +69,7 @@ describe('Core Primitive Operations', () => {
     mockPortal = createMockPortalClient();
     mockCache = new MockCacheAdapter();
     mockPubSub = new MockPubSubAdapter();
-    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { debug: false }).withToken('test-token');
+    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { debug: false }).withToken(TEST_USER_TOKEN);
   });
 
   describe('instantiateKind', () => {
@@ -98,14 +104,15 @@ describe('Core Primitive Operations', () => {
 
       // Verify kind name was fetched
       expect(mockPortal.modelPull).toHaveBeenCalledWith(
-        'test-token',
+        TEST_USER_TOKEN,
         790123,
-        { name: { _field: 'lh_object_name' } }
+        { name: { _field: 'lh_object_name' } },
+        testScopeContext
       );
 
       // Verify batch submission with complete fact
       expect(mockPortal.submitBatch).toHaveBeenCalledWith(
-        'test-token',
+        TEST_USER_TOKEN,
         expect.arrayContaining([
           expect.objectContaining({
             lh_object_uid: expect.any(Number), // Temp UID (1-99)
@@ -116,7 +123,8 @@ describe('Core Primitive Operations', () => {
             rh_object_name: 'state',
             effective_from: expect.any(String)
           })
-        ])
+        ]),
+        testScopeContext
       );
 
       // Verify actual UID was returned
@@ -195,13 +203,14 @@ describe('Core Primitive Operations', () => {
       const factUid = await sdk.relateEntities(73, 5448, 87);
 
       expect(mockPortal.relate).toHaveBeenCalledWith(
-        'test-token',
+        TEST_USER_TOKEN,
         73,
         5448,
         87,
         expect.objectContaining({
           effective_from: expect.any(String)
-        })
+        }),
+        testScopeContext
       );
       expect(factUid).toBe(2001);
     });
@@ -277,8 +286,9 @@ describe('Core Primitive Operations', () => {
       const result = await sdk.submitFactBatch(facts);
 
       expect(mockPortal.submitBatch).toHaveBeenCalledWith(
-        'test-token',
-        facts
+        TEST_USER_TOKEN,
+        facts,
+        testScopeContext
       );
       expect(result.success).toBe(true);
       expect(result.summary.totalFacts).toBe(2);

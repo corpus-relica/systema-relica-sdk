@@ -3,6 +3,7 @@ import { createMockPortalClient } from './mocks/portal-client.mock';
 import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
 import { Fact } from '@corpus-relica/sdk-protocol';
 import { STATE_KIND } from './fixtures/kinds';
+import { TEST_USER_TOKEN } from './fixtures/entities';
 
 // Simple in-memory cache adapter for testing
 class MockCacheAdapter implements CacheAdapter {
@@ -54,6 +55,11 @@ class MockPubSubAdapter implements PubSubAdapter {
 }
 
 describe('State Management Operations', () => {
+  const testScopeContext = {
+    collectionContext: { visibleCollections: [100], defaultCollectionId: 100 },
+    environmentId: 'test-env',
+  };
+
   let sdk: IBackendSDK;
   let mockPortal: ReturnType<typeof createMockPortalClient>;
   let mockCache: MockCacheAdapter;
@@ -63,7 +69,7 @@ describe('State Management Operations', () => {
     mockPortal = createMockPortalClient();
     mockCache = new MockCacheAdapter();
     mockPubSub = new MockPubSubAdapter();
-    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { debug: false }).withToken('test-token');
+    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { debug: false }).withToken(TEST_USER_TOKEN);
   });
 
   describe('createState', () => {
@@ -339,13 +345,14 @@ describe('State Management Operations', () => {
       const factUid = await sdk.addAspectToEntity(87, 553729);
 
       expect(mockPortal.relate).toHaveBeenCalledWith(
-        'test-token',
+        TEST_USER_TOKEN,
         87,      // entity UID (state)
         1727,    // HAS_AS_ASPECT
         553729,  // aspect UID (displacement)
         expect.objectContaining({
           effective_from: expect.any(String)
-        })
+        }),
+        testScopeContext
       );
       expect(factUid).toBe(2001);
     });
@@ -365,11 +372,12 @@ describe('State Management Operations', () => {
       await sdk.addAspectToEntity(73, 550464);  // block + width
 
       expect(mockPortal.relate).toHaveBeenCalledWith(
-        'test-token',
+        TEST_USER_TOKEN,
         73,
         1727,
         550464,
-        expect.any(Object)
+        expect.any(Object),
+        testScopeContext
       );
     });
   });
@@ -389,13 +397,14 @@ describe('State Management Operations', () => {
       const factUid = await sdk.succeedState(87, 91);
 
       expect(mockPortal.relate).toHaveBeenCalledWith(
-        'test-token',
+        TEST_USER_TOKEN,
         87,    // old state UID
         1199,  // IS_CHANGED_INTO
         91,    // new state UID
         expect.objectContaining({
           effective_from: expect.any(String)
-        })
+        }),
+        testScopeContext
       );
       expect(factUid).toBe(3001);
     });

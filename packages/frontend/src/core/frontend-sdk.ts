@@ -24,6 +24,7 @@ import { io } from 'socket.io-client';
 export interface FrontendSDKConfig {
   token: string;
   userId?: string;
+  /** @deprecated Session collection scope should come from SDK-managed auth lifecycle. */
   collectionContext?: CollectionContext;
   environmentId?: string;
   refreshToken?: () => Promise<string>;
@@ -33,6 +34,7 @@ export interface FrontendSDKConfig {
 }
 
 export class RelicaFrontendSDK implements EntityConsumer {
+  private static hasWarnedDeprecatedCollectionContext = false;
   private cache: Map<string, SemanticEntity> = new Map();
   private eventHandlers: Set<(entity: SemanticEntity) => void> = new Set();
   private tokenRefreshedHandlers: Set<(token: string) => void> = new Set();
@@ -63,6 +65,8 @@ export class RelicaFrontendSDK implements EntityConsumer {
     private backendUrl: string,
     private config: FrontendSDKConfig
   ) {
+    this.warnIfDeprecatedCollectionContext(config);
+
     console.log('[RelicaFrontendSDK] Constructor called');
     console.log('[RelicaFrontendSDK] backendUrl:', backendUrl);
     console.log('[RelicaFrontendSDK] typeof window:', typeof window);
@@ -81,6 +85,18 @@ export class RelicaFrontendSDK implements EntityConsumer {
     } else {
       console.log('[RelicaFrontendSDK] NOT a browser environment, skipping WebSocket setup');
     }
+  }
+
+  private warnIfDeprecatedCollectionContext(config: FrontendSDKConfig) {
+    if (RelicaFrontendSDK.hasWarnedDeprecatedCollectionContext || !config.collectionContext) {
+      return;
+    }
+
+    RelicaFrontendSDK.hasWarnedDeprecatedCollectionContext = true;
+    console.warn(
+      '[RelicaFrontendSDK] FrontendSDKConfig.collectionContext is deprecated. ' +
+      'Collection scope should be resolved by SDK-managed session context and will be removed in a future release.'
+    );
   }
 
   get collectionContext(): CollectionContext | undefined {

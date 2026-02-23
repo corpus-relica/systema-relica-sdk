@@ -6,6 +6,7 @@
  */
 
 import { EntityData } from '@corpus-relica/sdk-protocol';
+import { createTestJwtToken } from '../utils/auth-token';
 
 /**
  * BLOCK_73: Physical block entity
@@ -78,7 +79,12 @@ export const BLOCK_73_WITH_STATES: EntityData = {
  *
  * Used across all physical object tests for authentication.
  */
-export const TEST_USER_TOKEN = 'test-user-token';
+export const TEST_USER_TOKEN = createTestJwtToken({
+  userId: 'test-user',
+  defaultCollectionId: 100,
+  visibleCollections: [100],
+  environmentId: 'test-env',
+});
 
 /**
  * PUMP_KIND: Physical object kind for pumps
