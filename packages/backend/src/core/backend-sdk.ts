@@ -335,6 +335,49 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     return this.portalClient;
   }
 
+  /**
+   * Extract entity result from Portal modelPull response.
+   *
+   * Canonical contract: { success, data: { result } }.
+   */
+  private extractModelPullResult(response: any): any {
+    if (!response || typeof response !== 'object') {
+      throw new Error('Invalid Portal modelPull response');
+    }
+
+    if (response.success === false) {
+      throw new Error(`Pull failed: ${response.error || 'Unknown Portal error'}`);
+    }
+
+    if (!response.data || typeof response.data !== 'object' || !('result' in response.data)) {
+      throw new Error('Invalid Portal modelPull response: expected data.result');
+    }
+
+    return response.data.result;
+  }
+
+  /**
+   * Extract fact list from Portal classified response.
+   *
+   * Canonical contract: { success, data: { facts: [...] } }.
+   */
+  private extractClassifiedFacts(response: any): any[] {
+    if (!response || typeof response !== 'object') {
+      throw new Error('Invalid Portal classified response');
+    }
+
+    if (response.success === false) {
+      throw new Error(`Classified query failed: ${response.error || 'Unknown Portal error'}`);
+    }
+
+    const facts = response.data?.facts;
+    if (!Array.isArray(facts)) {
+      throw new Error('Invalid Portal classified response: expected data.facts[]');
+    }
+
+    return facts;
+  }
+
   private ensureToken(): string {
     if (!this.authContext?.token) {
       throw new Error('User token not set');
@@ -434,7 +477,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     const response = await this.portalClient.modelPull(token, uid, resolvedSpec);
 
     // Portal response is wrapped: { success, data: { success, result } }
-    const entityData = response.data?.result;
+    const entityData = this.extractModelPullResult(response);
 
     if (!entityData) {
       throw new Error(`Entity ${uid} not found`);
@@ -457,7 +500,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     // Get classified entities
     const classifiedResponse = await this.portalClient.classified(token, query.kindUid);
-    const uids = classifiedResponse.facts?.map((f: any) => f.lh_object_uid) || [];
+    const uids = this.extractClassifiedFacts(classifiedResponse).map((f: any) => f.lh_object_uid);
 
     this.debug(`Found ${uids.length} entities of kind ${query.kindUid}`);
 
@@ -700,7 +743,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     this.debug('Fetching minimal entity for taxonomy extraction');
     const minimalResponse = await this.portalClient.modelPull(token, uid, minimalSpec);
-    const minimalData = minimalResponse.result;
+    const minimalData = this.extractModelPullResult(minimalResponse);
 
     if (!minimalData) {
       throw new Error(`Entity ${uid} not found`);
@@ -1022,7 +1065,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       { name: { _field: 'lh_object_name' } }
     );
 
-    const kindName = kindData.result?.name?.value;
+    const kindName = this.extractModelPullResult(kindData)?.name?.value;
     if (!kindName) {
       throw new Error(`Failed to retrieve name for kind ${kindUid}`);
     }
@@ -1108,18 +1151,15 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       this.portalClient.modelPull(token, IS_SPECIALIZATION_OF_UID, { name: { _field: 'lh_object_name' } }),
     ]);
 
-    const parentName = parentData.data?.result?.name?.value;
+    const parentName = this.extractModelPullResult(parentData)?.name?.value;
     if (!parentName) {
       throw new Error(`Failed to retrieve name for parent kind ${parentKindUid}`);
     }
 
-    const relTypeName = relTypeData.data?.result?.name?.value;
-    if (!relTypeName) {
-      throw new Error(`Failed to retrieve name for relation type ${IS_SPECIALIZATION_OF_UID}`);
-    }
+    const relTypeName = this.extractModelPullResult(relTypeData)?.name?.value;
 
     this.debug('Parent kind name:', parentName);
-    this.debug('Relation type name:', relTypeName);
+    this.debug('Relation type name:', relTypeName || '(not provided)');
 
     // Use temp UID (1-99) - Portal will replace with actual UID
     const tempUid = 1;
@@ -1129,10 +1169,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       lh_object_uid: tempUid,
       lh_object_name: name,
       rel_type_uid: IS_SPECIALIZATION_OF_UID,
-      rel_type_name: relTypeName,
       rh_object_uid: parentKindUid,
       rh_object_name: parentName,
       effective_from: new Date().toISOString(),
+      ...(relTypeName ? { rel_type_name: relTypeName } : {}),
     };
 
     // Add description as partial_definition if provided
@@ -1388,15 +1428,20 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     // Add scalar kind classification if provided
     if (isQuantified && data.scalarKind !== undefined) {
       runtimeSpec.value = {
-        ...baseSpec.value,
-        _type: [1225, data.scalarKind], // IS_CLASSIFIED_AS + scalar kind
+        _via: 5025, // HAS_ON_SCALE_AS_VALUE
+        _field: 'rh_object_name',
+        _type: [1726, data.scalarKind], // IS_A_QUALIFICATION_OF + scalar kind
+        uom_name: { _field: 'uom_name' },
+        uom_uid: { _field: 'uom_uid' },
       };
     } else if (isQuantified) {
       // No scalar kind - omit type classification
       runtimeSpec.value = {
-        ...baseSpec.value,
+        _via: 5025, // HAS_ON_SCALE_AS_VALUE
+        _field: 'rh_object_name',
+        uom_name: { _field: 'uom_name' },
+        uom_uid: { _field: 'uom_uid' },
       };
-      delete runtimeSpec.value._type;
     }
 
     // Build payload matching spec structure
@@ -1408,6 +1453,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     if (isQuantified) {
       payload.value = {
         _uid: 2,
+        value: String(data.value),
         name: String(data.value),
       };
       if (data.unit !== undefined) {
@@ -1431,8 +1477,6 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       throw new Error(`Aspect scaffold failed: ${scaffoldResponse.error}`);
     }
 
-    console.log('Scaffold response:', JSON.stringify(scaffoldResponse, null, 2));
-
     this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
 
     // Persist - Portal assigns real UIDs and stores facts
@@ -1446,10 +1490,9 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     // Return aspect UID from created entities (coerce to number - Portal may return string)
     const rawAspectUid = persistResponse.data?.created?.[0]?.lh_object_uid;
-    if (!rawAspectUid) {
+    if (rawAspectUid === undefined || rawAspectUid === null) {
       throw new Error('Failed to get aspect UID after creation');
     }
-
     const aspectUid = Number(rawAspectUid);
     this.debug('Created aspect UID:', aspectUid);
     return aspectUid;
@@ -1815,7 +1858,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       throw new Error(`Pull failed: ${pullResponse.error}`);
     }
 
-    const currentData = pullResponse.result;
+    const currentData = this.extractModelPullResult(pullResponse);
 
     // Build payload with existing UIDs + new values
     const payload = buildPayload(currentData);

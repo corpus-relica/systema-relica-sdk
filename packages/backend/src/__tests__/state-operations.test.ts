@@ -70,7 +70,8 @@ describe('State Management Operations', () => {
     it('should create empty state entity', async () => {
       // Mock kind lookup to get state kind name (using STATE_KIND fixture)
       mockPortal.modelPull.mockResolvedValue({
-        result: STATE_KIND
+        success: true,
+        data: { result: STATE_KIND }
       });
 
       // Mock batch submission
@@ -141,9 +142,11 @@ describe('State Management Operations', () => {
       // Mock persist response
       mockPortal.modelPersist.mockResolvedValue({
         success: true,
-        created: [
-          { lh_object_uid: 1000086 }
-        ]
+        data: {
+          created: [
+            { lh_object_uid: 1000086 }
+          ]
+        }
       });
 
       const aspectUid = await sdk.createAspect(550464, {
