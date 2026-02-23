@@ -7,8 +7,8 @@
 // Core
 export * from './core/backend-sdk';
 
-// Re-export UnitOfMeasure type for convenience
-export { UnitOfMeasure } from '@corpus-relica/sdk-protocol';
+// Re-export shared types for convenience
+export { UnitOfMeasure, AuthenticationError } from '@corpus-relica/sdk-protocol';
 
 // Domains
 export * from './domains';

@@ -5,7 +5,7 @@
  */
 
 import { PhysicalObjectOperations } from '../physical-object-operations';
-import { QuintessentialTypes, IS_SPECIALIZATION_OF } from '@corpus-relica/sdk-protocol';
+import { QuintessentialTypes, IS_SPECIALIZATION_OF, AuthenticationError } from '@corpus-relica/sdk-protocol';
 import { createTestPortalClient, createTestCacheAdapter, createTestPubSubAdapter } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import {
@@ -959,8 +959,8 @@ describe('PhysicalObjectOperations', () => {
       // Accessing the domain namespace no longer throws (token resolved lazily)
       expect(() => sdk.physicalObjectOps).not.toThrow();
 
-      // Calling a method that needs the token should throw
-      await expect(sdk.physicalObjectOps.getKinds()).rejects.toThrow('User token not set');
+      // Calling a method that needs the token should throw AuthenticationError
+      await expect(sdk.physicalObjectOps.getKinds()).rejects.toThrow(AuthenticationError);
     });
   });
 });

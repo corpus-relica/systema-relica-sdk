@@ -24,3 +24,6 @@ export * from './relations';
 
 // Relation direction constants
 export * from './constants';
+
+// Errors
+export * from './errors';
