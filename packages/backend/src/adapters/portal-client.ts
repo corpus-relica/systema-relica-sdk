@@ -325,7 +325,8 @@ export class PortalClient {
       'POST',
       '/auth/websocket',
       {},
-      token
+      token,
+      true
     );
   }
 

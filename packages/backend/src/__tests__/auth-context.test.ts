@@ -209,6 +209,31 @@ describe('Auth Context', () => {
         expect((error as AuthenticationError).code).toBe('AUTHENTICATION_REQUIRED');
       }
     });
+
+    it('should throw AuthenticationError for direct PortalClient data call without user token', async () => {
+      const portalWithApiToken = new PortalClient({
+        baseUrl: 'http://localhost:9999',
+        apiToken: 'service-token',
+      });
+
+      await expect(
+        portalWithApiToken.modelPull(undefined as any, 123, undefined)
+      ).rejects.toThrow(AuthenticationError);
+      await expect(
+        portalWithApiToken.modelPull(undefined as any, 123, undefined)
+      ).rejects.toThrow('User authentication required for data access');
+    });
+
+    it('should throw AuthenticationError for validateToken without explicit token', async () => {
+      const portalWithApiToken = new PortalClient({
+        baseUrl: 'http://localhost:9999',
+        apiToken: 'service-token',
+      });
+
+      await expect(
+        portalWithApiToken.validateToken(undefined as any)
+      ).rejects.toThrow(AuthenticationError);
+    });
   });
 
   describe('cache bleed characterization (#100)', () => {
