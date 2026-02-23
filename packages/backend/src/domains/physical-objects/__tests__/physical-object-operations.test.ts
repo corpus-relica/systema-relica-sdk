@@ -1008,16 +1008,19 @@ describe('PhysicalObjectOperations', () => {
       expect(result[1].lh_object_name).toBe('Valve');
     });
 
-    it('should throw error if userToken not set before accessing physicalObjects', () => {
-      // Arrange
+    it('should throw error when calling domain methods without token set', async () => {
+      // Arrange - SDK without token
       const mockPortalClient = createTestPortalClient();
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
       const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub);
 
-      // Act & Assert - accessing physicalObjects should throw
-      expect(() => sdk.physicalObjectOps).toThrow('User token not set');
+      // Accessing the domain namespace no longer throws (token resolved lazily)
+      expect(() => sdk.physicalObjectOps).not.toThrow();
+
+      // Calling a method that needs the token should throw
+      await expect(sdk.physicalObjectOps.getKinds()).rejects.toThrow('User token not set');
     });
   });
 });
