@@ -54,6 +54,36 @@ export interface EntityQuery {
 }
 
 /**
+ * Collection scope context for multi-tenant sessions.
+ *
+ * `visibleCollections` is the full read scope resolved by the server.
+ * `defaultCollectionId` is the active collection used for writes and
+ * context-sensitive reads when applicable.
+ */
+export interface CollectionContext {
+  visibleCollections: number[];
+  defaultCollectionId: number;
+}
+
+/**
+ * Environment context propagated independently from collection scope.
+ */
+export interface EnvironmentContext {
+  environmentId: string;
+}
+
+/**
+ * Canonical cache key components for scope-aware caching.
+ */
+export interface CacheKeyComponents {
+  userIdentity: string;
+  collectionScope: string;
+  environmentId?: string;
+  entityUid: number;
+  specHash: string;
+}
+
+/**
  * Direction for relation traversal
  *
  * - 'outbound': Follow relations from entity (default)

@@ -6,7 +6,7 @@
  */
 
 import { Fact, FactBatchResult, EntityData } from '@corpus-relica/sdk-protocol';
-import { PortalAPIClient } from '../../core/backend-sdk';
+import { PortalAPIClient, PortalRequestContext } from '../../core/backend-sdk';
 
 export interface MockPortalConfig {
   /** Mock data to return from classified() queries - facts with lh_object_uid */
@@ -87,8 +87,13 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   // PortalAPIClient interface implementation
 
-  async modelPull(userToken: string, rootUid: number, spec?: any): Promise<any> {
-    this.recordCall('modelPull', [userToken, rootUid, spec]);
+  async modelPull(
+    userToken: string,
+    rootUid: number,
+    spec?: any,
+    requestContext?: PortalRequestContext
+  ): Promise<any> {
+    this.recordCall('modelPull', [userToken, rootUid, spec, requestContext]);
 
     if (this.config.pullData && this.config.pullData[rootUid] !== undefined) {
       const entityData = this.config.pullData[rootUid];
@@ -114,8 +119,12 @@ export class MockPortalAPIClient implements PortalAPIClient {
     };
   }
 
-  async classified(userToken: string, kindUid: number): Promise<any> {
-    this.recordCall('classified', [userToken, kindUid]);
+  async classified(
+    userToken: string,
+    kindUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<any> {
+    this.recordCall('classified', [userToken, kindUid, requestContext]);
 
     if (this.config.classifiedData && this.config.classifiedData[kindUid]) {
       // Wrap in Portal API response structure
@@ -134,8 +143,13 @@ export class MockPortalAPIClient implements PortalAPIClient {
     };
   }
 
-  async modelScaffold(userToken: string, spec: any, data: any): Promise<any> {
-    this.recordCall('modelScaffold', [userToken, spec, data]);
+  async modelScaffold(
+    userToken: string,
+    spec: any,
+    data: any,
+    requestContext?: PortalRequestContext
+  ): Promise<any> {
+    this.recordCall('modelScaffold', [userToken, spec, data, requestContext]);
 
     if (this.config.scaffoldData) {
       return this.config.scaffoldData;
@@ -149,13 +163,21 @@ export class MockPortalAPIClient implements PortalAPIClient {
     };
   }
 
-  async modelPersist(userToken: string, facts: any[]): Promise<any> {
-    this.recordCall('modelPersist', [userToken, facts]);
+  async modelPersist(
+    userToken: string,
+    facts: any[],
+    requestContext?: PortalRequestContext
+  ): Promise<any> {
+    this.recordCall('modelPersist', [userToken, facts, requestContext]);
     return { success: true, persisted: facts.length };
   }
 
-  async deleteEntities(userToken: string, uids: number[]): Promise<any> {
-    this.recordCall('deleteEntities', [userToken, uids]);
+  async deleteEntities(
+    userToken: string,
+    uids: number[],
+    requestContext?: PortalRequestContext
+  ): Promise<any> {
+    this.recordCall('deleteEntities', [userToken, uids, requestContext]);
     return { success: true, deleted: uids.length };
   }
 
@@ -164,9 +186,10 @@ export class MockPortalAPIClient implements PortalAPIClient {
     lhUid: number,
     relTypeUid: number,
     rhUid: number,
-    additionalFields?: Record<string, any>
+    additionalFields?: Record<string, any>,
+    requestContext?: PortalRequestContext
   ): Promise<{ success: boolean; data?: { success: boolean; fact?: Fact }; error?: string }> {
-    this.recordCall('relate', [userToken, lhUid, relTypeUid, rhUid, additionalFields]);
+    this.recordCall('relate', [userToken, lhUid, relTypeUid, rhUid, additionalFields, requestContext]);
 
     if (this.config.relateResult) {
       return this.config.relateResult;
@@ -192,14 +215,19 @@ export class MockPortalAPIClient implements PortalAPIClient {
     userToken: string,
     lhUid: number,
     relTypeUid: number,
-    rhUid: number
+    rhUid: number,
+    requestContext?: PortalRequestContext
   ): Promise<any> {
-    this.recordCall('unrelate', [userToken, lhUid, relTypeUid, rhUid]);
+    this.recordCall('unrelate', [userToken, lhUid, relTypeUid, rhUid, requestContext]);
     return { success: true };
   }
 
-  async submitBatch(userToken: string, facts: Fact[]): Promise<FactBatchResult> {
-    this.recordCall('submitBatch', [userToken, facts]);
+  async submitBatch(
+    userToken: string,
+    facts: Fact[],
+    requestContext?: PortalRequestContext
+  ): Promise<FactBatchResult> {
+    this.recordCall('submitBatch', [userToken, facts, requestContext]);
 
     if (this.config.submitBatchResult) {
       return this.config.submitBatchResult;
@@ -239,8 +267,12 @@ export class MockPortalAPIClient implements PortalAPIClient {
     };
   }
 
-  async subtypes(userToken: string, kindUid: number): Promise<any> {
-    this.recordCall('subtypes', [userToken, kindUid]);
+  async subtypes(
+    userToken: string,
+    kindUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<any> {
+    this.recordCall('subtypes', [userToken, kindUid, requestContext]);
 
     if (this.config.subtypesData && this.config.subtypesData[kindUid]) {
       return {
@@ -273,9 +305,10 @@ export class MockPortalAPIClient implements PortalAPIClient {
           mode?: 'contains' | 'prefix' | 'fuzzy';
         };
       };
-    }
+    },
+    requestContext?: PortalRequestContext
   ): Promise<{ success: boolean; facts?: Fact[] }> {
-    this.recordCall('queryExecute', [userToken, query, options]);
+    this.recordCall('queryExecute', [userToken, query, options, requestContext]);
 
     // Default: return empty facts array
     return {
