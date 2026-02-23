@@ -616,6 +616,31 @@ npm install @corpus-relica/sdk-frontend@1.3.0-dev.2 --registry http://localhost:
 - Wire up Portal API client adapter
 - Configure cache adapter (Redis recommended for production)
 - Set up WebSocket gateway for pub/sub
+- **Auth: Use `withToken()` for request-scoped isolation** (see below)
+
+#### Request-Scoped Auth with `withToken()`
+
+In multi-user server contexts, use `withToken()` to create a request-scoped SDK
+wrapper. This prevents cross-user token leakage between concurrent requests.
+
+```typescript
+// NestJS controller pattern
+@Get('entities/:uid')
+async getEntity(@Param('uid') uid: number, @Req() req: AuthenticatedRequest) {
+  const scoped = this.sdk.withToken(req.user.portalToken);
+  return scoped.get(uid);
+}
+
+// Domain operations also work through the scoped instance
+@Get('entities/:uid/connections')
+async getConnections(@Param('uid') uid: number, @Req() req: AuthenticatedRequest) {
+  const scoped = this.sdk.withToken(req.user.portalToken);
+  return scoped.physicalObjectOps.getConnections(uid);
+}
+```
+
+**Important:** `setUserToken()` has been removed. `withToken()` is now the only
+supported auth pattern for backend request scoping. See #103.
 
 ### Frontend Integration (React)
 - Wrap app in `RelicaSDKProvider`

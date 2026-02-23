@@ -5,7 +5,7 @@
  * Uses the actual SDK's physicalObjectOps methods to verify end-to-end flow.
  */
 
-import { RelicaBackendSDK } from '../../core/backend-sdk';
+import { IBackendSDK } from '../../core/backend-sdk';
 import {
   PortalAPITestClient,
   createPortalTestClient,
@@ -17,7 +17,7 @@ import {
 
 describe('Physical Object Composition Integration Tests', () => {
   let portalClient: PortalAPITestClient;
-  let sdk: RelicaBackendSDK;
+  let sdk: IBackendSDK;
   let testEntityUids: number[] = [];
   let engineUid: number;
   let pistonUid: number;

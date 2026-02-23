@@ -1,11 +1,11 @@
-import { RelicaBackendSDK } from '../../core/backend-sdk';
+import { IBackendSDK, RelicaBackendSDK } from '../../core/backend-sdk';
 import { createPortalWithFixtures } from '../../__tests__/fixtures';
 import { BLOCK_SPEC } from '../block-spec';
 import { CacheAdapter, PubSubAdapter } from '@corpus-relica/sdk-protocol';
 import { MockPortalAPIClient } from '../../adapters/__mocks__/portal-adapter.mock';
 
 describe('BLOCK_SPEC with temporal states', () => {
-  let sdk: RelicaBackendSDK;
+  let sdk: IBackendSDK;
   let mockPortal: MockPortalAPIClient;
   let mockCache: CacheAdapter;
   let mockPubSub: PubSubAdapter;
@@ -28,8 +28,7 @@ describe('BLOCK_SPEC with temporal states', () => {
       subscribe: jest.fn(),
     };
 
-    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub);
-    sdk.setUserToken('test-token');
+    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub).withToken('test-token');
   });
 
   it('should fetch block with multiple states as array', async () => {

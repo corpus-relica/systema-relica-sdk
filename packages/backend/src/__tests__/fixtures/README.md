@@ -39,7 +39,8 @@ Use kind fixtures for tests that need to look up kind information:
 import { STATE_KIND } from './fixtures/kinds';
 
 mockPortal.modelPull.mockResolvedValue({
-  result: STATE_KIND
+  success: true,
+  data: { result: STATE_KIND }
 });
 ```
 
@@ -305,7 +306,10 @@ mockPortal.modelPull.mockResolvedValue({
 
 ```typescript
 const mockPortal = createMockPortalClient();
-mockPortal.modelPull.mockResolvedValue({ result: BLOCK_73 });
+mockPortal.modelPull.mockResolvedValue({
+  success: true,
+  data: { result: BLOCK_73 }
+});
 mockPortal.relate.mockResolvedValue({
   success: true,
   data: { success: true, fact: {...} }
@@ -360,7 +364,10 @@ const mockPortal = createPortalWithFixtures();
 **Fix:** Add kind to fixtures and configure mock:
 ```typescript
 import { STATE_KIND } from './fixtures/kinds';
-mockPortal.modelPull.mockResolvedValue({ result: STATE_KIND });
+mockPortal.modelPull.mockResolvedValue({
+  success: true,
+  data: { result: STATE_KIND }
+});
 ```
 
 ### "Entity X not found"

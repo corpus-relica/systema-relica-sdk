@@ -10,8 +10,7 @@
  */
 
 import { EntityData } from '@corpus-relica/sdk-protocol';
-import { RelicaBackendSDK } from '../../core/backend-sdk';
-import { PortalAPIClient } from '../../core/backend-sdk';
+import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /** Relation UID for "has as aspect" */
 const HAS_AS_ASPECT = 1727;
@@ -24,9 +23,8 @@ const HAS_ON_SCALE_AS_VALUE = 5025;
  * Provides the SDK and Portal client needed for operations
  */
 export interface AspectOperationsContext {
-  sdk: RelicaBackendSDK;
+  sdk: IBackendSDK;
   portal: PortalAPIClient;
-  userToken: string;
 }
 
 /**

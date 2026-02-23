@@ -9,7 +9,7 @@
  * // Old approach (deprecated):
  * import { createMockPortalClient } from './__tests__/mocks/portal-client.mock';
  * const mockPortal = createMockPortalClient();
- * mockPortal.modelPull.mockResolvedValue({ result: entityData });
+ * mockPortal.modelPull.mockResolvedValue({ success: true, data: { result: entityData } });
  *
  * // New approach (recommended):
  * import { MockPortalAPIClient } from './adapters/__mocks__/portal-adapter.mock';

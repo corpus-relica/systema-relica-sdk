@@ -7,8 +7,7 @@
  */
 
 import { EntityData, EntitySpec, RelationDirection } from '@corpus-relica/sdk-protocol';
-import { RelicaBackendSDK } from '../../core/backend-sdk';
-import { PortalAPIClient } from '../../core/backend-sdk';
+import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /** Relation UID for "is connected with" */
 const IS_CONNECTED_TO = 1487;
@@ -18,9 +17,8 @@ const IS_CONNECTED_TO = 1487;
  * Provides the SDK and Portal client needed for operations
  */
 export interface ConnectionOperationsContext {
-  sdk: RelicaBackendSDK;
+  sdk: IBackendSDK;
   portal: PortalAPIClient;
-  userToken: string;
 }
 
 /**

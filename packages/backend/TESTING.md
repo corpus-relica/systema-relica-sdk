@@ -82,9 +82,7 @@ const mockPortal = createTestPortalClient({ /* config */ });
 const mockCache = createTestCacheAdapter();
 const mockPubSub = createTestPubSubAdapter();
 
-const sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-  userToken: TEST_USER_TOKEN,
-});
+const sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 ```
 
 #### Factory Functions
@@ -194,9 +192,7 @@ describe('PhysicalObjectOperations', () => {
         },
       });
 
-      const sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       // Act - execute the operation
       const result = await sdk.physicalObjectOps.create(newInstanceData);
@@ -320,9 +316,11 @@ describe('getKinds()', () => {
       },
     });
 
-    const sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-      userToken: TEST_USER_TOKEN,
-    });
+    const sdk = new RelicaBackendSDK(
+      mockPortal,
+      createTestCacheAdapter(),
+      createTestPubSubAdapter()
+    ).withToken(TEST_USER_TOKEN);
 
     // Act
     const result = await sdk.physicalObjectOps.getKinds();
@@ -350,9 +348,11 @@ it('should create IS_CLASSIFIED_AS relation to kind', async () => {
     },
   });
 
-  const sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-    userToken: TEST_USER_TOKEN,
-  });
+  const sdk = new RelicaBackendSDK(
+    mockPortal,
+    createTestCacheAdapter(),
+    createTestPubSubAdapter()
+  ).withToken(TEST_USER_TOKEN);
 
   await sdk.physicalObjectOps.create({
     kindUid: PUMP_KIND._uid,
@@ -378,9 +378,11 @@ it('should validate taxonomy includes PHYSICAL_OBJECT', async () => {
     pullData: { [VALVE_KIND._uid]: VALVE_KIND },
   });
 
-  const sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-    userToken: TEST_USER_TOKEN,
-  });
+  const sdk = new RelicaBackendSDK(
+    mockPortal,
+    createTestCacheAdapter(),
+    createTestPubSubAdapter()
+  ).withToken(TEST_USER_TOKEN);
 
   const result = await sdk.physicalObjectOps.getKind(VALVE_KIND._uid);
 
@@ -399,9 +401,11 @@ it('should throw error when entity is not a Physical Object', async () => {
     },
   });
 
-  const sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-    userToken: TEST_USER_TOKEN,
-  });
+  const sdk = new RelicaBackendSDK(
+    mockPortal,
+    createTestCacheAdapter(),
+    createTestPubSubAdapter()
+  ).withToken(TEST_USER_TOKEN);
 
   await expect(
     sdk.physicalObjectOps.getKind(TEMPERATURE_ASPECT_KIND._uid)
@@ -430,9 +434,11 @@ it('should support pagination with offset and limit', async () => {
     },
   });
 
-  const sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-    userToken: TEST_USER_TOKEN,
-  });
+  const sdk = new RelicaBackendSDK(
+    mockPortal,
+    createTestCacheAdapter(),
+    createTestPubSubAdapter()
+  ).withToken(TEST_USER_TOKEN);
 
   const result = await sdk.physicalObjectOps.getByKind(PUMP_KIND._uid, {
     offset: 1,
@@ -511,9 +517,7 @@ npm test -- --testNamePattern="create"
        mockPortal = createTestPortalClient();
        const mockCache = createTestCacheAdapter();
        const mockPubSub = createTestPubSubAdapter();
-       sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-         userToken: TEST_USER_TOKEN,
-       });
+       sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
      });
 
      describe('myMethod()', () => {

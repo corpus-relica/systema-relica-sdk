@@ -1,4 +1,4 @@
-import { RelicaBackendSDK } from '../core/backend-sdk';
+import { IBackendSDK, RelicaBackendSDK } from '../core/backend-sdk';
 import { createMockPortalClient } from './mocks/portal-client.mock';
 import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
 import { Fact } from '@corpus-relica/sdk-protocol';
@@ -54,7 +54,7 @@ class MockPubSubAdapter implements PubSubAdapter {
 }
 
 describe('State Management Operations', () => {
-  let sdk: RelicaBackendSDK;
+  let sdk: IBackendSDK;
   let mockPortal: ReturnType<typeof createMockPortalClient>;
   let mockCache: MockCacheAdapter;
   let mockPubSub: MockPubSubAdapter;
@@ -63,17 +63,15 @@ describe('State Management Operations', () => {
     mockPortal = createMockPortalClient();
     mockCache = new MockCacheAdapter();
     mockPubSub = new MockPubSubAdapter();
-    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-      userToken: 'test-token',
-      debug: false
-    });
+    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { debug: false }).withToken('test-token');
   });
 
   describe('createState', () => {
     it('should create empty state entity', async () => {
       // Mock kind lookup to get state kind name (using STATE_KIND fixture)
       mockPortal.modelPull.mockResolvedValue({
-        result: STATE_KIND
+        success: true,
+        data: { result: STATE_KIND }
       });
 
       // Mock batch submission
@@ -144,9 +142,11 @@ describe('State Management Operations', () => {
       // Mock persist response
       mockPortal.modelPersist.mockResolvedValue({
         success: true,
-        created: [
-          { lh_object_uid: 1000086 }
-        ]
+        data: {
+          created: [
+            { lh_object_uid: 1000086 }
+          ]
+        }
       });
 
       const aspectUid = await sdk.createAspect(550464, {

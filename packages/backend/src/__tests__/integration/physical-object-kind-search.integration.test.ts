@@ -15,11 +15,11 @@ import {
   createPortalTestClient,
   createIntegrationTestSdk,
 } from './test-setup';
-import { RelicaBackendSDK } from '../../core/backend-sdk';
+import { IBackendSDK } from '../../core/backend-sdk';
 
 describe('Physical Object Kind Search Integration Tests', () => {
   let portalClient: IntegrationTestClient;
-  let sdk: RelicaBackendSDK;
+  let sdk: IBackendSDK;
 
   beforeAll(async () => {
     // Login to Portal

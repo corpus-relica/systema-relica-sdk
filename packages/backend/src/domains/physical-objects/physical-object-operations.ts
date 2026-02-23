@@ -99,7 +99,6 @@ export class PhysicalObjectOperations extends DomainOperations {
     return {
       sdk: this.sdk,
       portal: this.portal,
-      userToken: this.userToken,
     };
   }
 
@@ -161,7 +160,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     const result = response.data?.result;
 
     if (!result) {
-      throw new Error('Physical object not found');
+      throw new Error('Physical Object instance not found');
     }
 
     if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {

@@ -1,4 +1,4 @@
-import { RelicaBackendSDK } from '../core/backend-sdk';
+import { IBackendSDK, RelicaBackendSDK } from '../core/backend-sdk';
 import { createMockPortalClient } from './mocks/portal-client.mock';
 import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
 import { Fact, FactBatchResult } from '@corpus-relica/sdk-protocol';
@@ -54,7 +54,7 @@ class MockPubSubAdapter implements PubSubAdapter {
 }
 
 describe('Core Primitive Operations', () => {
-  let sdk: RelicaBackendSDK;
+  let sdk: IBackendSDK;
   let mockPortal: ReturnType<typeof createMockPortalClient>;
   let mockCache: MockCacheAdapter;
   let mockPubSub: MockPubSubAdapter;
@@ -63,17 +63,15 @@ describe('Core Primitive Operations', () => {
     mockPortal = createMockPortalClient();
     mockCache = new MockCacheAdapter();
     mockPubSub = new MockPubSubAdapter();
-    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, {
-      userToken: 'test-token',
-      debug: false
-    });
+    sdk = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { debug: false }).withToken('test-token');
   });
 
   describe('instantiateKind', () => {
     it('should create entity classified as kind with complete fact structure', async () => {
       // Mock kind lookup to get kind name (using STATE_KIND fixture)
       mockPortal.modelPull.mockResolvedValue({
-        result: STATE_KIND
+        success: true,
+        data: { result: STATE_KIND }
       });
 
       // Mock batch submission
@@ -133,7 +131,8 @@ describe('Core Primitive Operations', () => {
 
     it('should use temp UID in range 1-99', async () => {
       mockPortal.modelPull.mockResolvedValue({
-        result: STATE_KIND
+        success: true,
+        data: { result: STATE_KIND }
       });
 
       mockPortal.submitBatch.mockResolvedValue({
@@ -154,7 +153,8 @@ describe('Core Primitive Operations', () => {
 
     it('should set effective_from to current ISO timestamp', async () => {
       mockPortal.modelPull.mockResolvedValue({
-        result: STATE_KIND
+        success: true,
+        data: { result: STATE_KIND }
       });
 
       mockPortal.submitBatch.mockResolvedValue({

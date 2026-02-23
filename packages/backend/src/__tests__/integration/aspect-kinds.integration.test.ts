@@ -19,11 +19,11 @@ import {
   createIntegrationTestSdk,
 } from './test-setup';
 import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
-import { RelicaBackendSDK } from '../../core/backend-sdk';
+import { IBackendSDK } from '../../core/backend-sdk';
 
 describe('Aspect Kinds Integration Tests', () => {
   let portalClient: IntegrationTestClient;
-  let sdk: RelicaBackendSDK;
+  let sdk: IBackendSDK;
   const createdKindUids: number[] = [];
 
   beforeAll(async () => {

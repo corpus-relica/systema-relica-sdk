@@ -7,8 +7,7 @@
  */
 
 import { EntityData, EntitySpec } from '@corpus-relica/sdk-protocol';
-import { RelicaBackendSDK } from '../../core/backend-sdk';
-import { PortalAPIClient } from '../../core/backend-sdk';
+import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /** Relation UID for "is part of" */
 const IS_PART_OF = 1190;
@@ -18,9 +17,8 @@ const IS_PART_OF = 1190;
  * Provides the SDK and Portal client needed for operations
  */
 export interface CompositionOperationsContext {
-  sdk: RelicaBackendSDK;
+  sdk: IBackendSDK;
   portal: PortalAPIClient;
-  userToken: string;
 }
 
 /**

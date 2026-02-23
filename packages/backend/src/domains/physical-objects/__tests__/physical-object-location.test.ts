@@ -28,9 +28,7 @@ const buildSdk = (pullData?: Record<number, any>) => {
   const mockCache = createTestCacheAdapter();
   const mockPubSub = createTestPubSubAdapter();
 
-  const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-    userToken: TEST_USER_TOKEN,
-  });
+  const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
   return { sdk, mockPortalClient };
 };
@@ -42,9 +40,7 @@ describe('PhysicalObjectOperations - Location Operations', () => {
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub, {
-        userToken: TEST_USER_TOKEN,
-      });
+      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
       const result = await sdk.physicalObjectOps.locate(OBJECT_UID, LOCATOR_UID);
 

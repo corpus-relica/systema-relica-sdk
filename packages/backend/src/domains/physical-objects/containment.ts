@@ -9,8 +9,7 @@
  */
 
 import { EntityData, EntitySpec } from '@corpus-relica/sdk-protocol';
-import { RelicaBackendSDK } from '../../core/backend-sdk';
-import { PortalAPIClient } from '../../core/backend-sdk';
+import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /** Relation UID for "is contained by" */
 const IS_CONTAINED_BY = 4692;
@@ -20,9 +19,8 @@ const IS_CONTAINED_BY = 4692;
  * Provides the SDK and Portal client needed for operations
  */
 export interface ContainmentOperationsContext {
-  sdk: RelicaBackendSDK;
+  sdk: IBackendSDK;
   portal: PortalAPIClient;
-  userToken: string;
 }
 
 /**
