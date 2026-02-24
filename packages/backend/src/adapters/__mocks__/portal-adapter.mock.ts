@@ -6,7 +6,14 @@
  */
 
 import { Fact, FactBatchResult, EntityData } from '@corpus-relica/sdk-protocol';
-import { PortalAPIClient, PortalRequestContext } from '../../core/backend-sdk';
+import {
+  BackendAuthLoginInput,
+  BackendAuthLogoutInput,
+  BackendAuthRefreshInput,
+  BackendAuthSwitchEnvironmentInput,
+  PortalAPIClient,
+  PortalRequestContext,
+} from '../../core/backend-sdk';
 
 export interface MockPortalConfig {
   /** Mock data to return from classified() queries - facts with lh_object_uid */
@@ -29,6 +36,12 @@ export interface MockPortalConfig {
 
   /** Track method calls for assertions */
   trackCalls?: boolean;
+
+  /** Mock auth lifecycle responses */
+  authLoginResponse?: any;
+  authRefreshResponse?: any;
+  authLogoutResponse?: any;
+  authSwitchEnvironmentResponse?: any;
 }
 
 export interface MockCallRecord {
@@ -314,6 +327,80 @@ export class MockPortalAPIClient implements PortalAPIClient {
     return {
       success: true,
       facts: [],
+    };
+  }
+
+  async login(input: BackendAuthLoginInput): Promise<any> {
+    this.recordCall('login', [input]);
+    if (this.config.authLoginResponse) {
+      return this.config.authLoginResponse;
+    }
+    return {
+      success: true,
+      access_token: `mock-access-token-${input.username}`,
+      refresh_token: 'mock-refresh-token',
+      token_type: 'Bearer',
+      expires_in: 3600,
+      user: {
+        id: 1,
+        username: input.username,
+      },
+      defaultCollectionId: 100,
+      visibleCollections: [100],
+      environmentId: 'env-a',
+    };
+  }
+
+  async refresh(input: BackendAuthRefreshInput): Promise<any> {
+    this.recordCall('refresh', [input]);
+    if (this.config.authRefreshResponse) {
+      return this.config.authRefreshResponse;
+    }
+    return {
+      success: true,
+      access_token: 'mock-refreshed-access-token',
+      refresh_token: input.refresh_token,
+      token_type: 'Bearer',
+      expires_in: 3600,
+      user: {
+        id: 1,
+        username: 'mock-user',
+      },
+      defaultCollectionId: 100,
+      visibleCollections: [100],
+      environmentId: 'env-a',
+    };
+  }
+
+  async logout(input: BackendAuthLogoutInput): Promise<any> {
+    this.recordCall('logout', [input]);
+    if (this.config.authLogoutResponse) {
+      return this.config.authLogoutResponse;
+    }
+    return {
+      success: true,
+      message: 'Logged out',
+    };
+  }
+
+  async switchEnvironment(input: BackendAuthSwitchEnvironmentInput): Promise<any> {
+    this.recordCall('switchEnvironment', [input]);
+    if (this.config.authSwitchEnvironmentResponse) {
+      return this.config.authSwitchEnvironmentResponse;
+    }
+    return {
+      success: true,
+      access_token: 'mock-switched-access-token',
+      refresh_token: input.refresh_token ?? 'mock-refresh-token',
+      token_type: 'Bearer',
+      expires_in: 3600,
+      user: {
+        id: 1,
+        username: 'mock-user',
+      },
+      defaultCollectionId: 100,
+      visibleCollections: [100],
+      environmentId: input.environmentId,
     };
   }
 }

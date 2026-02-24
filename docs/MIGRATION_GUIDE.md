@@ -37,6 +37,38 @@ sdk.setDefaultCollectionId(101);
 
 ---
 
+## v2.2 Auth Lifecycle Migration (Backend)
+
+Backend auth lifecycle flows are now app-facing through `sdk.auth.*`.
+
+### Required Pattern
+
+```typescript
+const sdk = new RelicaBackendSDK(portalClient, cacheAdapter, pubSubAdapter);
+
+const login = await sdk.auth.login({ username, password });
+const refreshed = await sdk.auth.refresh({ refresh_token: login.refresh_token! });
+
+await sdk.auth.switchEnvironment({
+  access_token: refreshed.access_token,
+  environmentId: 'env-b',
+  refresh_token: refreshed.refresh_token,
+});
+
+await sdk.auth.logout({
+  access_token: refreshed.access_token,
+  refresh_token: refreshed.refresh_token,
+});
+```
+
+### Notes
+
+- Do not use `authenticateUser`, `logoutUser`, or generic proxy auth endpoint calls for lifecycle flows.
+- Logout requires an access-token bearer and surfaces typed auth errors from the SDK facade.
+- `switchEnvironment` returns token-first payloads compatible with frontend session update flows.
+
+---
+
 ## File Comparison
 
 | Metric | Old (`events.service.ts`) | New (`events-sdk.service.ts`) |
