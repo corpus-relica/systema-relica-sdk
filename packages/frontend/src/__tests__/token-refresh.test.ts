@@ -167,6 +167,113 @@ describe('Frontend Token Refresh Lifecycle', () => {
     expect(onSessionContextChanged).toHaveBeenCalledTimes(1);
   });
 
+  it('should scope subsequent requests using refreshed token-derived headers', async () => {
+    const staleToken = createScopedToken({
+      sub: 'user-a',
+      userId: 'user-a',
+      defaultCollectionId: 11,
+      visibleCollections: [11, 12],
+      environmentId: 'env-a',
+    });
+    const refreshedToken = createScopedToken({
+      sub: 'user-a',
+      userId: 'user-a',
+      defaultCollectionId: 22,
+      visibleCollections: [22, 23],
+      environmentId: 'env-b',
+    });
+    const refreshToken = jest.fn(async () => refreshedToken);
+    const sdk = new RelicaFrontendSDK('http://mock-backend', {
+      token: staleToken,
+      refreshToken,
+    });
+
+    const seenHeaders: Record<string, string>[] = [];
+    let first = true;
+    (global as any).fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+      const headers = headersToObject(init?.headers);
+      seenHeaders.push(headers);
+
+      if (first) {
+        first = false;
+        return createResponse(401);
+      }
+      return createResponse(200, {
+        _uid: seenHeaders.length,
+        _taxonomy: [],
+        name: { value: `entity-${seenHeaders.length}` },
+      });
+    });
+
+    await sdk.get(8);
+    await sdk.get(9);
+
+    expect(seenHeaders[0].Authorization).toBe(`Bearer ${staleToken}`);
+    expect(seenHeaders[0]['x-default-collection-id']).toBe('11');
+    expect(seenHeaders[0]['x-visible-collections']).toBe('11,12');
+    expect(seenHeaders[0]['x-environment-id']).toBe('env-a');
+
+    const finalHeaders = seenHeaders[seenHeaders.length - 1];
+    expect(finalHeaders.Authorization).toBe(`Bearer ${refreshedToken}`);
+    expect(finalHeaders['x-default-collection-id']).toBe('22');
+    expect(finalHeaders['x-visible-collections']).toBe('22,23');
+    expect(finalHeaders['x-environment-id']).toBe('env-b');
+  });
+
+  it('should clear old scoped cache entries when refresh changes session scope', async () => {
+    const staleToken = createScopedToken({
+      sub: 'user-a',
+      userId: 'user-a',
+      defaultCollectionId: 11,
+      visibleCollections: [11, 12],
+      environmentId: 'env-a',
+    });
+    const refreshedToken = createScopedToken({
+      sub: 'user-a',
+      userId: 'user-a',
+      defaultCollectionId: 22,
+      visibleCollections: [22, 23],
+      environmentId: 'env-b',
+    });
+    const refreshToken = jest.fn(async () => refreshedToken);
+    const sdk = new RelicaFrontendSDK('http://mock-backend', {
+      token: staleToken,
+      refreshToken,
+    });
+
+    const uidHeaders = new Map<number, Record<string, string>[]>();
+    let firstUid2Attempt = true;
+    (global as any).fetch = jest.fn(async (url: string, init?: RequestInit) => {
+      const uid = Number(url.split('/').pop()?.split('?')[0] || 0);
+      const headers = headersToObject(init?.headers);
+      if (!uidHeaders.has(uid)) {
+        uidHeaders.set(uid, []);
+      }
+      uidHeaders.get(uid)!.push(headers);
+
+      if (uid === 2 && firstUid2Attempt) {
+        firstUid2Attempt = false;
+        return createResponse(401);
+      }
+
+      return createResponse(200, {
+        _uid: uid,
+        _taxonomy: [],
+        name: { value: `entity-${uid}` },
+      });
+    });
+
+    await sdk.get(1); // cached under env-a/default 11
+    await sdk.get(2); // triggers refresh to env-b/default 22
+    await sdk.get(1); // must fetch again under new scope
+
+    expect(uidHeaders.get(1)).toHaveLength(2);
+    expect(uidHeaders.get(1)?.[0]['x-default-collection-id']).toBe('11');
+    expect(uidHeaders.get(1)?.[0]['x-environment-id']).toBe('env-a');
+    expect(uidHeaders.get(1)?.[1]['x-default-collection-id']).toBe('22');
+    expect(uidHeaders.get(1)?.[1]['x-environment-id']).toBe('env-b');
+  });
+
   it('should re-auth websocket after refresh and apply ack session context', async () => {
     const refreshToken = jest.fn(async () => 'new-token');
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
@@ -371,6 +478,47 @@ describe('Frontend Token Refresh Lifecycle', () => {
     }));
 
     await expect(sdk.switchEnvironment('env-b')).rejects.toThrow('environmentId');
+    expect(sdk.getSessionContext()).toEqual({
+      userId: '123',
+      collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
+      environmentId: 'env-a',
+    });
+  });
+
+  it('should preserve active context when switchEnvironment returns unauthorized', async () => {
+    const startingToken = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 100,
+      visibleCollections: [100, 101],
+      environmentId: 'env-a',
+    });
+
+    const sdk = new RelicaFrontendSDK('http://mock-backend', {
+      token: startingToken,
+    });
+    const wsClient = {
+      send: jest.fn(),
+      reauthenticate: jest.fn(async () => ({ success: true })),
+      reconnect: jest.fn(async () => undefined),
+    };
+    (sdk as any).wsClient = wsClient;
+
+    const onTokenRefreshed = jest.fn();
+    const onSessionContextChanged = jest.fn();
+    sdk.onTokenRefreshed(onTokenRefreshed);
+    sdk.onSessionContextChanged(onSessionContextChanged);
+
+    (global as any).fetch = jest.fn(async () => createResponse(403, {
+      success: false,
+      error: 'forbidden',
+    }));
+
+    await expect(sdk.switchEnvironment('env-b')).rejects.toThrow('forbidden');
+    expect(wsClient.reauthenticate).not.toHaveBeenCalled();
+    expect(wsClient.reconnect).not.toHaveBeenCalled();
+    expect(onTokenRefreshed).not.toHaveBeenCalled();
+    expect(onSessionContextChanged).not.toHaveBeenCalled();
     expect(sdk.getSessionContext()).toEqual({
       userId: '123',
       collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
