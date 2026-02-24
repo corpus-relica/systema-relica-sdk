@@ -7,12 +7,19 @@
 
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { Fact, FactBatchResult, AuthenticationError, CollectionContext } from '@corpus-relica/sdk-protocol';
-import type { PortalRequestContext } from '../core/backend-sdk';
+import type {
+  BackendAuthLoginInput,
+  BackendAuthLogoutInput,
+  BackendAuthRefreshInput,
+  BackendAuthSwitchEnvironmentInput,
+  PortalRequestContext,
+} from '../core/backend-sdk';
 
 export interface PortalResponse<T = any> {
   success: boolean;
   data?: T;
   error?: string;
+  statusCode?: number;
 }
 
 export interface PortalClientConfig {
@@ -127,6 +134,7 @@ export class PortalClient {
         return {
           success: false,
           error: error.response.data?.error || error.response.statusText,
+          statusCode: error.response.status,
         };
       }
 
@@ -345,12 +353,59 @@ export class PortalClient {
    * Authentication endpoints
    */
 
+  async login(input: BackendAuthLoginInput): Promise<PortalResponse<any>> {
+    return this.makeRequest('POST', '/auth/login', {
+      username: input.username,
+      password: input.password,
+    });
+  }
+
+  async refresh(input: BackendAuthRefreshInput): Promise<PortalResponse<any>> {
+    return this.makeRequest('POST', '/auth/refresh', {
+      refresh_token: input.refresh_token,
+    });
+  }
+
+  async logout(input: BackendAuthLogoutInput): Promise<PortalResponse<any>> {
+    const requestBody: Record<string, unknown> = {};
+    if (input.refresh_token) {
+      requestBody.refresh_token = input.refresh_token;
+    }
+
+    return this.makeRequest(
+      'POST',
+      '/auth/logout',
+      requestBody,
+      input.access_token,
+      true
+    );
+  }
+
+  async switchEnvironment(input: BackendAuthSwitchEnvironmentInput): Promise<PortalResponse<any>> {
+    const requestBody: Record<string, unknown> = {
+      environmentId: input.environmentId,
+    };
+    if (input.refresh_token) {
+      requestBody.refresh_token = input.refresh_token;
+    }
+
+    return this.makeRequest(
+      'POST',
+      '/auth/switch-environment',
+      requestBody,
+      input.access_token,
+      true
+    );
+  }
+
+  /**
+   * @deprecated Use login({ username, password }) instead.
+   */
   async authenticateUser(
     username: string,
     password: string
   ): Promise<PortalResponse<any>> {
-    // Public endpoint - no token required
-    return this.makeRequest('POST', '/auth/login', { username, password });
+    return this.login({ username, password });
   }
 
   async validateToken(token: string): Promise<PortalResponse<any>> {
@@ -363,8 +418,19 @@ export class PortalClient {
     );
   }
 
+  /**
+   * @deprecated Use logout({ access_token, refresh_token? }) instead.
+   */
   async logoutUser(): Promise<PortalResponse<any>> {
-    return this.makeRequest('POST', '/auth/logout', {});
+    const accessToken = this.config.apiToken;
+    if (!accessToken) {
+      return {
+        success: false,
+        error: 'No access token available for logoutUser()',
+      };
+    }
+
+    return this.logout({ access_token: accessToken });
   }
 
   /**

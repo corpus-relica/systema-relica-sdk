@@ -111,6 +111,30 @@ const events = await sdk.getByKind({
 });
 ```
 
+### Backend Auth Lifecycle API
+
+Use the backend SDK auth facade for lifecycle flows:
+
+```typescript
+const sdk = new RelicaBackendSDK(portalClient, cacheAdapter, pubSubAdapter);
+
+const login = await sdk.auth.login({ username, password });
+const refreshed = await sdk.auth.refresh({ refresh_token: login.refresh_token! });
+
+await sdk.auth.switchEnvironment({
+  access_token: refreshed.access_token,
+  environmentId: 'env-b',
+  refresh_token: refreshed.refresh_token,
+});
+
+await sdk.auth.logout({
+  access_token: refreshed.access_token,
+  refresh_token: refreshed.refresh_token,
+});
+```
+
+Avoid app-level auth lifecycle usage through `authenticateUser`, `logoutUser`, or generic auth proxy calls.
+
 ### Frontend (React Example)
 
 ```typescript

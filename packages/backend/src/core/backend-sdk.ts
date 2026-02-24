@@ -50,6 +50,85 @@ export interface PortalRequestContext {
   environmentId?: string;
 }
 
+export type BackendAuthErrorCode =
+  | 'AUTH_BAD_REQUEST'
+  | 'AUTH_UNAUTHORIZED'
+  | 'AUTH_FORBIDDEN'
+  | 'AUTH_REQUEST_FAILED'
+  | 'AUTH_INVALID_RESPONSE';
+
+export class BackendAuthError extends Error {
+  readonly code: BackendAuthErrorCode;
+  readonly statusCode?: number;
+  readonly details?: unknown;
+
+  constructor(
+    message: string,
+    code: BackendAuthErrorCode,
+    statusCode?: number,
+    details?: unknown
+  ) {
+    super(message);
+    this.name = 'BackendAuthError';
+    this.code = code;
+    this.statusCode = statusCode;
+    this.details = details;
+    Object.setPrototypeOf(this, BackendAuthError.prototype);
+  }
+}
+
+export interface BackendAuthLoginInput {
+  username: string;
+  password: string;
+}
+
+export interface BackendAuthRefreshInput {
+  refresh_token: string;
+}
+
+export interface BackendAuthLogoutInput {
+  access_token: string;
+  refresh_token?: string;
+}
+
+export interface BackendAuthSwitchEnvironmentInput extends BackendAuthLogoutInput {
+  environmentId: string;
+}
+
+export interface BackendAuthUser {
+  id?: string | number;
+  userId?: string | number;
+  username?: string;
+  email?: string;
+  is_admin?: boolean;
+  [key: string]: unknown;
+}
+
+export interface BackendAuthResult {
+  access_token: string;
+  refresh_token?: string;
+  token_type?: string;
+  expires_in?: number;
+  user?: BackendAuthUser;
+  defaultCollectionId?: number;
+  visibleCollections?: number[];
+  environmentId?: string;
+  [key: string]: unknown;
+}
+
+export interface BackendAuthLogoutResult {
+  success?: boolean;
+  message?: string;
+  [key: string]: unknown;
+}
+
+export interface BackendAuthFacade {
+  login(input: BackendAuthLoginInput): Promise<BackendAuthResult>;
+  refresh(input: BackendAuthRefreshInput): Promise<BackendAuthResult>;
+  logout(input: BackendAuthLogoutInput): Promise<BackendAuthLogoutResult>;
+  switchEnvironment(input: BackendAuthSwitchEnvironmentInput): Promise<BackendAuthResult>;
+}
+
 export interface PortalAPIClient {
   modelPull(userToken: string, rootUid: number, spec?: any, requestContext?: PortalRequestContext): Promise<any>;
   classified(userToken: string, kindUid: number, requestContext?: PortalRequestContext): Promise<any>;
@@ -122,6 +201,11 @@ export interface PortalAPIClient {
     },
     requestContext?: PortalRequestContext
   ): Promise<any>;
+
+  login(input: BackendAuthLoginInput): Promise<any>;
+  refresh(input: BackendAuthRefreshInput): Promise<any>;
+  logout(input: BackendAuthLogoutInput): Promise<any>;
+  switchEnvironment(input: BackendAuthSwitchEnvironmentInput): Promise<any>;
 }
 
 export interface BackendSDKConfig {
@@ -168,6 +252,7 @@ export interface IBackendSDK {
 
   // Portal client access (used by domain operations)
   readonly portal: PortalAPIClient;
+  readonly auth: BackendAuthFacade;
 
   // Domain namespace accessors
   readonly physicalObjectOps: PhysicalObjectOperations;
@@ -239,6 +324,7 @@ export interface IBackendSDK {
 
 export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private authContext: AuthContext | null;
+  private _auth?: BackendAuthFacade;
 
   // Domain namespaces (lazy-initialized)
   private _physicalObjectOps?: PhysicalObjectOperations;
@@ -524,7 +610,253 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         userToken,
         token => baseClient.queryExecute(token, query, options, resolveRequestContext(requestContextOverride))
       ),
+      login: (input: BackendAuthLoginInput) => baseClient.login(input),
+      refresh: (input: BackendAuthRefreshInput) => baseClient.refresh(input),
+      logout: (input: BackendAuthLogoutInput) => baseClient.logout(input),
+      switchEnvironment: (input: BackendAuthSwitchEnvironmentInput) => baseClient.switchEnvironment(input),
     };
+  }
+
+  /**
+   * Authentication lifecycle facade for consuming applications.
+   */
+  get auth(): BackendAuthFacade {
+    if (this._auth) {
+      return this._auth;
+    }
+
+    this._auth = {
+      login: async (input: BackendAuthLoginInput) => {
+        const username = this.requireInputString(input?.username, 'username', 'login');
+        const password = this.requireInputString(input?.password, 'password', 'login');
+        const response = await this.portalClient.login({ username, password });
+        return this.normalizeAuthResult(response, 'login');
+      },
+      refresh: async (input: BackendAuthRefreshInput) => {
+        const refreshToken = this.requireInputString(input?.refresh_token, 'refresh_token', 'refresh');
+        const response = await this.portalClient.refresh({ refresh_token: refreshToken });
+        return this.normalizeAuthResult(response, 'refresh');
+      },
+      logout: async (input: BackendAuthLogoutInput) => {
+        const accessToken = this.requireInputString(input?.access_token, 'access_token', 'logout');
+        const refreshToken = this.parseOptionalString(input?.refresh_token);
+        const response = await this.portalClient.logout({
+          access_token: accessToken,
+          ...(refreshToken ? { refresh_token: refreshToken } : {}),
+        });
+        return this.normalizeLogoutResult(response);
+      },
+      switchEnvironment: async (input: BackendAuthSwitchEnvironmentInput) => {
+        const accessToken = this.requireInputString(input?.access_token, 'access_token', 'switchEnvironment');
+        const environmentId = this.requireInputString(input?.environmentId, 'environmentId', 'switchEnvironment');
+        const refreshToken = this.parseOptionalString(input?.refresh_token);
+        const response = await this.portalClient.switchEnvironment({
+          access_token: accessToken,
+          environmentId,
+          ...(refreshToken ? { refresh_token: refreshToken } : {}),
+        });
+        return this.normalizeAuthResult(response, 'switchEnvironment');
+      },
+    };
+
+    return this._auth;
+  }
+
+  private requireInputString(value: unknown, fieldName: string, operation: string): string {
+    const parsed = this.parseOptionalString(value);
+    if (!parsed) {
+      throw new BackendAuthError(
+        `${fieldName} is required for ${operation}`,
+        'AUTH_BAD_REQUEST'
+      );
+    }
+    return parsed;
+  }
+
+  private parseOptionalString(value: unknown): string | undefined {
+    if (typeof value !== 'string') {
+      return undefined;
+    }
+    const trimmedValue = value.trim();
+    return trimmedValue ? trimmedValue : undefined;
+  }
+
+  private parseOptionalPositiveInteger(value: unknown): number | undefined {
+    const numericValue = typeof value === 'string' ? Number(value) : value;
+    if (!Number.isInteger(numericValue) || (numericValue as number) < 0) {
+      return undefined;
+    }
+    return numericValue as number;
+  }
+
+  private parseOptionalCollectionScope(defaultCollectionId: unknown, visibleCollections: unknown): {
+    defaultCollectionId: number;
+    visibleCollections: number[];
+  } | undefined {
+    const parsedDefaultCollectionId = this.parseOptionalPositiveInteger(defaultCollectionId);
+    if (
+      !Array.isArray(visibleCollections)
+      || visibleCollections.length === 0
+      || parsedDefaultCollectionId == null
+      || parsedDefaultCollectionId <= 0
+    ) {
+      return undefined;
+    }
+
+    const parsedVisibleCollections = visibleCollections
+      .map(item => this.parseOptionalPositiveInteger(item))
+      .filter((item): item is number => item != null && item > 0);
+
+    if (!parsedVisibleCollections.includes(parsedDefaultCollectionId)) {
+      return undefined;
+    }
+
+    return {
+      defaultCollectionId: parsedDefaultCollectionId,
+      visibleCollections: [...new Set(parsedVisibleCollections)],
+    };
+  }
+
+  private parseStatusCode(value: unknown): number | undefined {
+    const parsed = this.parseOptionalPositiveInteger(value);
+    return parsed && parsed >= 100 ? parsed : undefined;
+  }
+
+  private resolveAuthErrorCode(message: string, statusCode?: number): BackendAuthErrorCode {
+    if (statusCode === 400) return 'AUTH_BAD_REQUEST';
+    if (statusCode === 401) return 'AUTH_UNAUTHORIZED';
+    if (statusCode === 403) return 'AUTH_FORBIDDEN';
+
+    if (/forbidden|403/i.test(message)) return 'AUTH_FORBIDDEN';
+    if (/401|unauthorized|unauthorised|invalid token|token type|refresh token|expired/i.test(message)) {
+      return 'AUTH_UNAUTHORIZED';
+    }
+
+    return 'AUTH_REQUEST_FAILED';
+  }
+
+  private toBackendAuthError(
+    messageValue: unknown,
+    statusCode: number | undefined,
+    operation: string,
+    details?: unknown
+  ): BackendAuthError {
+    const parsedMessage = this.parseOptionalString(messageValue) || `${operation} failed`;
+    return new BackendAuthError(
+      parsedMessage,
+      this.resolveAuthErrorCode(parsedMessage, statusCode),
+      statusCode,
+      details
+    );
+  }
+
+  private unwrapPortalEnvelope(value: unknown, operation: string): Record<string, unknown> {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new BackendAuthError(
+        `${operation} response is not a valid object`,
+        'AUTH_INVALID_RESPONSE',
+        undefined,
+        value
+      );
+    }
+
+    const record = value as Record<string, unknown>;
+    if (record.success === false) {
+      throw this.toBackendAuthError(
+        record.error,
+        this.parseStatusCode(record.statusCode),
+        operation,
+        record
+      );
+    }
+
+    if (Object.prototype.hasOwnProperty.call(record, 'data')) {
+      const nestedData = record.data;
+      if (nestedData == null) {
+        return {};
+      }
+
+      if (typeof nestedData !== 'object' || Array.isArray(nestedData)) {
+        throw new BackendAuthError(
+          `${operation} response payload is invalid`,
+          'AUTH_INVALID_RESPONSE',
+          this.parseStatusCode(record.statusCode),
+          record
+        );
+      }
+
+      return nestedData as Record<string, unknown>;
+    }
+
+    return record;
+  }
+
+  private normalizeAuthPayload(response: unknown, operation: string): Record<string, unknown> {
+    const firstPass = this.unwrapPortalEnvelope(response, operation);
+    if (Object.prototype.hasOwnProperty.call(firstPass, 'data')) {
+      return this.unwrapPortalEnvelope(firstPass, operation);
+    }
+    return firstPass;
+  }
+
+  private normalizeAuthResult(response: unknown, operation: string): BackendAuthResult {
+    const payload = this.normalizeAuthPayload(response, operation);
+    const accessToken = this.parseOptionalString(payload.access_token);
+    if (!accessToken) {
+      throw new BackendAuthError(
+        `${operation} response missing access_token`,
+        'AUTH_INVALID_RESPONSE',
+        undefined,
+        payload
+      );
+    }
+
+    const normalizedResult: BackendAuthResult = {
+      access_token: accessToken,
+    };
+
+    const refreshToken = this.parseOptionalString(payload.refresh_token);
+    if (refreshToken) {
+      normalizedResult.refresh_token = refreshToken;
+    }
+
+    const tokenType = this.parseOptionalString(payload.token_type);
+    if (tokenType) {
+      normalizedResult.token_type = tokenType;
+    }
+
+    const expiresIn = this.parseOptionalPositiveInteger(payload.expires_in);
+    if (expiresIn != null) {
+      normalizedResult.expires_in = expiresIn;
+    }
+
+    const environmentId = this.parseOptionalString(payload.environmentId);
+    if (environmentId) {
+      normalizedResult.environmentId = environmentId;
+    }
+
+    const collectionScope = this.parseOptionalCollectionScope(
+      payload.defaultCollectionId,
+      payload.visibleCollections
+    );
+    if (collectionScope) {
+      normalizedResult.defaultCollectionId = collectionScope.defaultCollectionId;
+      normalizedResult.visibleCollections = collectionScope.visibleCollections;
+    }
+
+    if (payload.user && typeof payload.user === 'object' && !Array.isArray(payload.user)) {
+      normalizedResult.user = payload.user as BackendAuthUser;
+    }
+
+    return normalizedResult;
+  }
+
+  private normalizeLogoutResult(response: unknown): BackendAuthLogoutResult {
+    const payload = this.normalizeAuthPayload(response, 'logout');
+    if (Object.keys(payload).length === 0) {
+      return { success: true };
+    }
+    return payload as BackendAuthLogoutResult;
   }
 
   private isAuthenticationFailureResponse(response: any): boolean {

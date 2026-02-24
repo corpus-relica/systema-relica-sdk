@@ -38,10 +38,10 @@ export class IntegrationTestClient {
     access_token: string;
     user: { id: number; username: string; email: string; is_admin: boolean };
   }> {
-    const response = await this.client.authenticateUser(
-      credentials.username,
-      credentials.password
-    );
+    const response = await this.client.login({
+      username: credentials.username,
+      password: credentials.password,
+    });
 
     if (!response.success || !response.data) {
       throw new Error(`Login failed: ${response.error}`);
