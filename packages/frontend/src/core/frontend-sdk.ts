@@ -13,6 +13,7 @@ import {
   EntityEvent,
   UnsubscribeFn,
   CollectionContext,
+  SessionContext,
   WebSocketReauthPayload,
   WebSocketReauthAck,
   WEBSOCKET_REAUTH_EVENT,
@@ -26,6 +27,7 @@ export interface FrontendSDKConfig {
   userId?: string;
   /** @deprecated Session collection scope should come from SDK-managed auth lifecycle. */
   collectionContext?: CollectionContext;
+  /** @deprecated Session environment scope should come from SDK-managed auth lifecycle. */
   environmentId?: string;
   refreshToken?: () => Promise<string>;
   optimisticUpdates?: boolean;
@@ -35,10 +37,12 @@ export interface FrontendSDKConfig {
 
 export class RelicaFrontendSDK implements EntityConsumer {
   private static hasWarnedDeprecatedCollectionContext = false;
+  private static hasWarnedDeprecatedEnvironmentId = false;
   private cache: Map<string, SemanticEntity> = new Map();
   private eventHandlers: Set<(entity: SemanticEntity) => void> = new Set();
   private tokenRefreshedHandlers: Set<(token: string) => void> = new Set();
   private authErrorHandlers: Set<(error: Error) => void> = new Set();
+  private sessionContextHandlers: Set<(context: SessionContext) => void> = new Set();
   private subscribedEntityUids: Set<number> = new Set();
   private subscribedKindUids: Set<number> = new Set();
   private refreshInFlight: Promise<string> | null = null;
@@ -65,7 +69,8 @@ export class RelicaFrontendSDK implements EntityConsumer {
     private backendUrl: string,
     private config: FrontendSDKConfig
   ) {
-    this.warnIfDeprecatedCollectionContext(config);
+    this.warnIfDeprecatedScopeConfig(config);
+    this.hydrateSessionContextFromToken(config.token);
 
     console.log('[RelicaFrontendSDK] Constructor called');
     console.log('[RelicaFrontendSDK] backendUrl:', backendUrl);
@@ -87,15 +92,25 @@ export class RelicaFrontendSDK implements EntityConsumer {
     }
   }
 
-  private warnIfDeprecatedCollectionContext(config: FrontendSDKConfig) {
+  private warnIfDeprecatedScopeConfig(config: FrontendSDKConfig) {
     if (RelicaFrontendSDK.hasWarnedDeprecatedCollectionContext || !config.collectionContext) {
+      // noop
+    } else {
+      RelicaFrontendSDK.hasWarnedDeprecatedCollectionContext = true;
+      console.warn(
+        '[RelicaFrontendSDK] FrontendSDKConfig.collectionContext is deprecated. ' +
+        'Collection scope should be resolved by SDK-managed session context and will be removed in a future release.'
+      );
+    }
+
+    if (RelicaFrontendSDK.hasWarnedDeprecatedEnvironmentId || !config.environmentId) {
       return;
     }
 
-    RelicaFrontendSDK.hasWarnedDeprecatedCollectionContext = true;
+    RelicaFrontendSDK.hasWarnedDeprecatedEnvironmentId = true;
     console.warn(
-      '[RelicaFrontendSDK] FrontendSDKConfig.collectionContext is deprecated. ' +
-      'Collection scope should be resolved by SDK-managed session context and will be removed in a future release.'
+      '[RelicaFrontendSDK] FrontendSDKConfig.environmentId is deprecated. ' +
+      'Environment scope should be resolved by SDK-managed session context and will be removed in a future release.'
     );
   }
 
@@ -108,28 +123,168 @@ export class RelicaFrontendSDK implements EntityConsumer {
   }
 
   /**
+   * Returns the SDK-managed session context used for request/cache scoping.
+   */
+  getSessionContext(): SessionContext {
+    const collectionContext = this.config.collectionContext;
+    if (!collectionContext) {
+      throw new Error('Session context is missing collection scope claims');
+    }
+    const environmentId = this.config.environmentId;
+    if (!environmentId) {
+      throw new Error('Session context is missing environmentId scope claim');
+    }
+
+    return {
+      userId: this.config.userId,
+      collectionContext: this.cloneCollectionContext(collectionContext)!,
+      environmentId,
+    };
+  }
+
+  /**
+   * Returns visible collection IDs from the current session context.
+   */
+  getVisibleCollections(): number[] {
+    return [...this.getSessionContext().collectionContext.visibleCollections];
+  }
+
+  /**
+   * Returns the default collection ID from the current session context.
+   */
+  getDefaultCollectionId(): number {
+    return this.getSessionContext().collectionContext.defaultCollectionId;
+  }
+
+  /**
+   * Returns the active environment ID from the current session context.
+   */
+  getEnvironmentId(): string {
+    return this.getSessionContext().environmentId;
+  }
+
+  /**
+   * Update active default collection within the current SDK session context.
+   */
+  setDefaultCollectionId(defaultCollectionId: number): SessionContext {
+    if (!Number.isInteger(defaultCollectionId) || defaultCollectionId <= 0) {
+      throw new Error('defaultCollectionId must be a positive integer');
+    }
+
+    const currentContext = this.getSessionContext().collectionContext;
+    if (!currentContext.visibleCollections.includes(defaultCollectionId)) {
+      throw new Error('defaultCollectionId must be included in visibleCollections');
+    }
+    if (currentContext.defaultCollectionId === defaultCollectionId) {
+      return this.getSessionContext();
+    }
+
+    this.updateSessionContext({
+      collectionContext: {
+        visibleCollections: [...currentContext.visibleCollections],
+        defaultCollectionId,
+      },
+    });
+
+    return this.getSessionContext();
+  }
+
+  /**
+   * Switch active environment via backend auth route and apply returned session context.
+   */
+  async switchEnvironment(
+    environmentId: string,
+    options?: { refreshToken?: string }
+  ): Promise<SessionContext> {
+    const trimmedEnvironmentId = environmentId?.trim();
+    if (!trimmedEnvironmentId) {
+      throw new Error('environmentId is required');
+    }
+
+    const payload: Record<string, unknown> = { environmentId: trimmedEnvironmentId };
+    if (options?.refreshToken?.trim()) {
+      payload.refresh_token = options.refreshToken;
+    }
+
+    const response = await this.authFetch(`${this.backendUrl}/auth/switch-environment`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+
+    const body = await response.json().catch(() => undefined);
+    if (!response.ok || body?.success === false) {
+      throw new Error(body?.error || `Failed to switch environment: ${response.statusText}`);
+    }
+
+    const nextToken = typeof body?.access_token === 'string' ? body.access_token.trim() : '';
+    if (!nextToken) {
+      throw new Error('Switch environment response missing access_token');
+    }
+
+    this.updateSessionContext({
+      token: nextToken,
+      userId: this.extractUserIdFromAuthResponse(body),
+      collectionContext: this.extractCollectionContextFromAuthResponse(body),
+      environmentId: this.extractEnvironmentIdFromAuthResponse(body),
+    });
+    this.emitTokenRefreshed(nextToken);
+    await this.reauthenticateWebSocket();
+
+    return this.getSessionContext();
+  }
+
+  /**
    * Update session/auth context in-place.
    *
    * Used by refresh/re-auth flows to replace scope metadata after
    * receiving updated session context from the server.
    */
   updateSessionContext(context: Partial<Pick<FrontendSDKConfig, 'token' | 'userId' | 'collectionContext' | 'environmentId'>>) {
-    const hasUserIdUpdate = Object.prototype.hasOwnProperty.call(context, 'userId')
-      && context.userId !== this.config.userId;
-    const hasCollectionUpdate = Object.prototype.hasOwnProperty.call(context, 'collectionContext')
-      && !this.isCollectionContextEqual(context.collectionContext, this.config.collectionContext);
-    const hasEnvironmentUpdate = Object.prototype.hasOwnProperty.call(context, 'environmentId')
-      && context.environmentId !== this.config.environmentId;
+    const normalizedContext = this.normalizeSessionContextUpdate(context);
+
+    const hasUserIdUpdate = Object.prototype.hasOwnProperty.call(normalizedContext, 'userId')
+      && normalizedContext.userId !== this.config.userId;
+    const hasCollectionUpdate = Object.prototype.hasOwnProperty.call(normalizedContext, 'collectionContext')
+      && !this.isCollectionContextEqual(normalizedContext.collectionContext, this.config.collectionContext);
+    const hasEnvironmentUpdate = Object.prototype.hasOwnProperty.call(normalizedContext, 'environmentId')
+      && normalizedContext.environmentId !== this.config.environmentId;
     const hasScopeChange = hasUserIdUpdate || hasCollectionUpdate || hasEnvironmentUpdate;
 
     this.config = {
       ...this.config,
-      ...context,
+      ...normalizedContext,
     };
 
     if (hasScopeChange) {
       this.clear({ allScopes: true });
+      this.emitSessionContextChanged();
     }
+  }
+
+  private normalizeSessionContextUpdate(
+    context: Partial<Pick<FrontendSDKConfig, 'token' | 'userId' | 'collectionContext' | 'environmentId'>>
+  ): Partial<Pick<FrontendSDKConfig, 'token' | 'userId' | 'collectionContext' | 'environmentId'>> {
+    const normalizedContext: Partial<Pick<FrontendSDKConfig, 'token' | 'userId' | 'collectionContext' | 'environmentId'>> = {
+      ...context,
+    };
+
+    if (!Object.prototype.hasOwnProperty.call(context, 'token') || !context.token) {
+      return normalizedContext;
+    }
+
+    const derivedContext = this.tryParseSessionContextFromToken(context.token, { strictScopeClaims: true });
+    if (!derivedContext) {
+      return normalizedContext;
+    }
+
+    if (derivedContext.userId) {
+      normalizedContext.userId = derivedContext.userId;
+    }
+    normalizedContext.collectionContext = derivedContext.collectionContext;
+    normalizedContext.environmentId = derivedContext.environmentId;
+
+    return normalizedContext;
   }
 
   /**
@@ -623,6 +778,14 @@ export class RelicaFrontendSDK implements EntityConsumer {
   }
 
   /**
+   * Register handler for session context changes.
+   */
+  onSessionContextChanged(callback: (context: SessionContext) => void): UnsubscribeFn {
+    this.sessionContextHandlers.add(callback);
+    return () => this.sessionContextHandlers.delete(callback);
+  }
+
+  /**
    * Register handler for auth lifecycle errors (refresh/re-auth failures).
    */
   onAuthError(callback: (error: Error) => void): UnsubscribeFn {
@@ -632,6 +795,14 @@ export class RelicaFrontendSDK implements EntityConsumer {
 
   private emitTokenRefreshed(token: string) {
     this.tokenRefreshedHandlers.forEach(handler => handler(token));
+  }
+
+  private emitSessionContextChanged() {
+    const context = this.getOptionalSessionContext();
+    if (!context) {
+      return;
+    }
+    this.sessionContextHandlers.forEach(handler => handler(context));
   }
 
   private emitAuthError(error: unknown) {
@@ -940,6 +1111,185 @@ export class RelicaFrontendSDK implements EntityConsumer {
     }
 
     return payload;
+  }
+
+  private hydrateSessionContextFromToken(token: string) {
+    const derivedContext = this.tryParseSessionContextFromToken(token, { strictScopeClaims: true });
+    if (!derivedContext) {
+      return;
+    }
+
+    this.config = {
+      ...this.config,
+      userId: derivedContext.userId ?? this.config.userId,
+      collectionContext: derivedContext.collectionContext,
+      environmentId: derivedContext.environmentId,
+    };
+  }
+
+  private tryParseSessionContextFromToken(
+    token: string,
+    options?: { strictScopeClaims?: boolean }
+  ): SessionContext | null {
+    if (!token || typeof token !== 'string') {
+      return null;
+    }
+
+    const segments = token.split('.');
+    if (segments.length !== 3) {
+      return null;
+    }
+
+    let payload: Record<string, unknown>;
+    try {
+      const payloadJson = this.decodeBase64Url(segments[1]);
+      const parsed = JSON.parse(payloadJson);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return null;
+      }
+      payload = parsed as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+
+    const hasAnyScopeClaim = (
+      Object.prototype.hasOwnProperty.call(payload, 'defaultCollectionId')
+      || Object.prototype.hasOwnProperty.call(payload, 'visibleCollections')
+      || Object.prototype.hasOwnProperty.call(payload, 'environmentId')
+    );
+
+    const defaultCollectionId = this.parsePositiveInteger(payload.defaultCollectionId);
+    const visibleCollections = this.parseVisibleCollections(payload.visibleCollections);
+    const environmentId = this.parseOptionalStringClaim(payload.environmentId);
+    const hasValidCollectionScope = (
+      defaultCollectionId != null
+      && !!visibleCollections
+      && visibleCollections.includes(defaultCollectionId)
+    );
+
+    if (options?.strictScopeClaims && hasAnyScopeClaim) {
+      if (!hasValidCollectionScope) {
+        throw new Error(
+          'User authentication token missing valid collection scope claims (defaultCollectionId/visibleCollections)'
+        );
+      }
+      if (!environmentId) {
+        throw new Error('User authentication token missing valid environmentId scope claim');
+      }
+    }
+
+    if (!hasValidCollectionScope || !environmentId) {
+      return null;
+    }
+
+    const userId = this.parseOptionalStringClaim(payload.userId) ?? this.parseOptionalStringClaim(payload.sub);
+
+    return {
+      userId,
+      collectionContext: {
+        defaultCollectionId,
+        visibleCollections,
+      },
+      environmentId,
+    };
+  }
+
+  private decodeBase64Url(base64Url: string): string {
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+
+    if (typeof atob === 'function') {
+      const binary = atob(padded);
+      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+
+    const globalBuffer = (globalThis as any).Buffer;
+    if (globalBuffer?.from) {
+      return globalBuffer.from(padded, 'base64').toString('utf8');
+    }
+
+    throw new Error('No base64 decoder available');
+  }
+
+  private parsePositiveInteger(value: unknown): number | undefined {
+    const numericValue = typeof value === 'string' ? Number(value) : value;
+    if (!Number.isInteger(numericValue) || (numericValue as number) <= 0) {
+      return undefined;
+    }
+    return numericValue as number;
+  }
+
+  private parseVisibleCollections(value: unknown): number[] | undefined {
+    if (!Array.isArray(value) || value.length === 0) {
+      return undefined;
+    }
+
+    const parsed = value
+      .map(item => this.parsePositiveInteger(item))
+      .filter((item): item is number => typeof item === 'number');
+    if (parsed.length === 0) {
+      return undefined;
+    }
+
+    return [...new Set(parsed)];
+  }
+
+  private parseOptionalStringClaim(value: unknown): string | undefined {
+    if (typeof value !== 'string') {
+      return undefined;
+    }
+    const trimmedValue = value.trim();
+    return trimmedValue ? trimmedValue : undefined;
+  }
+
+  private extractUserIdFromAuthResponse(responseBody: any): string | undefined {
+    const candidate = responseBody?.user?.userId ?? responseBody?.user?.id ?? responseBody?.userId;
+    if (candidate == null) {
+      return undefined;
+    }
+    return String(candidate);
+  }
+
+  private extractCollectionContextFromAuthResponse(responseBody: any): CollectionContext | undefined {
+    const defaultCollectionId = this.parsePositiveInteger(responseBody?.defaultCollectionId);
+    const visibleCollections = this.parseVisibleCollections(responseBody?.visibleCollections);
+    if (defaultCollectionId == null || !visibleCollections || !visibleCollections.includes(defaultCollectionId)) {
+      return undefined;
+    }
+
+    return {
+      defaultCollectionId,
+      visibleCollections,
+    };
+  }
+
+  private extractEnvironmentIdFromAuthResponse(responseBody: any): string | undefined {
+    return this.parseOptionalStringClaim(responseBody?.environmentId);
+  }
+
+  private cloneCollectionContext(context: CollectionContext | undefined): CollectionContext | undefined {
+    if (!context) {
+      return undefined;
+    }
+    return {
+      defaultCollectionId: context.defaultCollectionId,
+      visibleCollections: [...context.visibleCollections],
+    };
+  }
+
+  private getOptionalSessionContext(): SessionContext | undefined {
+    const collectionContext = this.config.collectionContext;
+    const environmentId = this.config.environmentId;
+    if (!collectionContext || !environmentId) {
+      return undefined;
+    }
+
+    return {
+      userId: this.config.userId,
+      collectionContext: this.cloneCollectionContext(collectionContext)!,
+      environmentId,
+    };
   }
 
   private isCollectionContextEqual(

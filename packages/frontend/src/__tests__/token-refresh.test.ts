@@ -22,6 +22,17 @@ function headersToObject(headers: any): Record<string, string> {
   }, {});
 }
 
+function createScopedToken(payload: Record<string, unknown>): string {
+  const encode = (value: object) => (globalThis as any).Buffer
+    .from(JSON.stringify(value))
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+
+  return `${encode({ alg: 'none', typ: 'JWT' })}.${encode(payload)}.signature`;
+}
+
 describe('Frontend Token Refresh Lifecycle', () => {
   beforeEach(() => {
     jest.resetAllMocks();
@@ -113,6 +124,47 @@ describe('Frontend Token Refresh Lifecycle', () => {
     await expect(sdk.get(4)).rejects.toThrow('Failed to fetch entity 4');
     expect(onAuthError).toHaveBeenCalledTimes(1);
     expect(onAuthError.mock.calls[0][0].message).toBe('refresh failed');
+  });
+
+  it('should derive refreshed session scope from refreshed JWT token and emit session context change', async () => {
+    const refreshedToken = createScopedToken({
+      sub: 'user-a',
+      userId: 'user-a',
+      defaultCollectionId: 22,
+      visibleCollections: [22, 23],
+      environmentId: 'env-b',
+    });
+    const refreshToken = jest.fn(async () => refreshedToken);
+    const sdk = new RelicaFrontendSDK('http://mock-backend', {
+      token: 'stale-token',
+      refreshToken,
+    });
+
+    const onSessionContextChanged = jest.fn();
+    sdk.onSessionContextChanged(onSessionContextChanged);
+
+    let first = true;
+    (global as any).fetch = jest.fn(async () => {
+      if (first) {
+        first = false;
+        return createResponse(401);
+      }
+      return createResponse(200, {
+        _uid: 8,
+        _taxonomy: [],
+        name: { value: 'entity-8' },
+      });
+    });
+
+    await sdk.get(8);
+
+    expect(refreshToken).toHaveBeenCalledTimes(1);
+    expect(sdk.getSessionContext()).toEqual({
+      userId: 'user-a',
+      collectionContext: { visibleCollections: [22, 23], defaultCollectionId: 22 },
+      environmentId: 'env-b',
+    });
+    expect(onSessionContextChanged).toHaveBeenCalledTimes(1);
   });
 
   it('should re-auth websocket after refresh and apply ack session context', async () => {
@@ -234,6 +286,115 @@ describe('Frontend Token Refresh Lifecycle', () => {
     expect(wsClient.reauthenticate).toHaveBeenCalledTimes(1);
     expect(wsClient.reconnect).toHaveBeenCalledTimes(1);
     expect(onAuthError).not.toHaveBeenCalled();
+  });
+
+  it('should switch environment via auth endpoint and apply returned token context', async () => {
+    const startingToken = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 100,
+      visibleCollections: [100, 101],
+      environmentId: 'env-a',
+    });
+    const switchedToken = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 200,
+      visibleCollections: [200, 201],
+      environmentId: 'env-b',
+    });
+
+    const sdk = new RelicaFrontendSDK('http://mock-backend', {
+      token: startingToken,
+    });
+    const wsClient = {
+      send: jest.fn(),
+      reauthenticate: jest.fn(async () => ({ success: true })),
+      reconnect: jest.fn(async () => undefined),
+    };
+    (sdk as any).wsClient = wsClient;
+
+    const onTokenRefreshed = jest.fn();
+    const onSessionContextChanged = jest.fn();
+    sdk.onTokenRefreshed(onTokenRefreshed);
+    sdk.onSessionContextChanged(onSessionContextChanged);
+
+    (global as any).fetch = jest.fn(async () => createResponse(200, {
+      success: true,
+      access_token: switchedToken,
+      defaultCollectionId: 200,
+      visibleCollections: [200, 201],
+      environmentId: 'env-b',
+      user: { id: 123 },
+    }));
+
+    await sdk.switchEnvironment('env-b');
+
+    expect((global as any).fetch).toHaveBeenCalledWith(
+      'http://mock-backend/auth/switch-environment',
+      expect.objectContaining({ method: 'POST' })
+    );
+    expect(wsClient.reauthenticate).toHaveBeenCalledTimes(1);
+    expect(onTokenRefreshed).toHaveBeenCalledWith(switchedToken);
+    expect(onSessionContextChanged).toHaveBeenCalledTimes(1);
+    expect(sdk.getSessionContext()).toEqual({
+      userId: '123',
+      collectionContext: { visibleCollections: [200, 201], defaultCollectionId: 200 },
+      environmentId: 'env-b',
+    });
+  });
+
+  it('should fail switchEnvironment when returned token omits environmentId claim', async () => {
+    const startingToken = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 100,
+      visibleCollections: [100, 101],
+      environmentId: 'env-a',
+    });
+    const invalidSwitchedToken = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 200,
+      visibleCollections: [200, 201],
+    });
+
+    const sdk = new RelicaFrontendSDK('http://mock-backend', {
+      token: startingToken,
+    });
+
+    (global as any).fetch = jest.fn(async () => createResponse(200, {
+      success: true,
+      access_token: invalidSwitchedToken,
+      defaultCollectionId: 200,
+      visibleCollections: [200, 201],
+    }));
+
+    await expect(sdk.switchEnvironment('env-b')).rejects.toThrow('environmentId');
+    expect(sdk.getSessionContext()).toEqual({
+      userId: '123',
+      collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
+      environmentId: 'env-a',
+    });
+  });
+
+  it('should update default collection in active session context', () => {
+    const token = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 100,
+      visibleCollections: [100, 101],
+      environmentId: 'env-a',
+    });
+    const sdk = new RelicaFrontendSDK('http://mock-backend', { token });
+    const onSessionContextChanged = jest.fn();
+    sdk.onSessionContextChanged(onSessionContextChanged);
+
+    const updated = sdk.setDefaultCollectionId(101);
+
+    expect(updated.collectionContext?.defaultCollectionId).toBe(101);
+    expect(sdk.getDefaultCollectionId()).toBe(101);
+    expect(onSessionContextChanged).toHaveBeenCalledTimes(1);
   });
 
   it('should replay subscriptions after fallback reconnect', async () => {

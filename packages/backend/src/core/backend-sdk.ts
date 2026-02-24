@@ -22,6 +22,7 @@ import {
   UnitOfMeasure,
   CollectionContext,
   EnvironmentContext,
+  SessionContext,
   CacheKeyComponents,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_IN_STATE,
@@ -187,8 +188,10 @@ export interface IBackendSDK {
   getState(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
   getWithInferredSpec(uid: number): Promise<EntityData>;
   getUOMs(options?: { refresh?: boolean }): Promise<UnitOfMeasure[]>;
+  getSessionContext(): SessionContext;
   getVisibleCollections(): number[];
   getDefaultCollectionId(): number;
+  getEnvironmentId(): string;
 
   // Entity lifecycle
   create(kindUid: number, data: any, spec?: EntitySpec | string): Promise<EntityData>;
@@ -366,6 +369,21 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   }
 
   /**
+   * Returns the current SDK session context.
+   */
+  getSessionContext(): SessionContext {
+    const collectionContext = this.getRequiredCollectionContext();
+    return {
+      userId: this.authContext?.userId,
+      collectionContext: {
+        defaultCollectionId: collectionContext.defaultCollectionId,
+        visibleCollections: [...collectionContext.visibleCollections],
+      },
+      environmentId: this.getRequiredEnvironmentId(),
+    };
+  }
+
+  /**
    * Returns the current session's visible collection IDs.
    */
   getVisibleCollections(): number[] {
@@ -377,6 +395,13 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    */
   getDefaultCollectionId(): number {
     return this.getRequiredCollectionContext().defaultCollectionId;
+  }
+
+  /**
+   * Returns the current session's environment ID when present.
+   */
+  getEnvironmentId(): string {
+    return this.getRequiredEnvironmentId();
   }
 
   /**
@@ -590,19 +615,29 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     return environmentId ? { environmentId } : undefined;
   }
 
+  private getRequiredEnvironmentId(): string {
+    const environmentId = this.authContext?.environmentId;
+    if (!environmentId) {
+      throw new AuthenticationError('User authentication token missing valid environmentId scope claim');
+    }
+    return environmentId;
+  }
+
   private getPortalRequestContext(): PortalRequestContext | undefined {
     const collectionContext = this.authContext?.token
       ? this.getRequiredCollectionContext()
       : this.getCollectionContext();
-    const environmentContext = this.getEnvironmentContext();
+    const environmentId = this.authContext?.token
+      ? this.getRequiredEnvironmentId()
+      : this.authContext?.environmentId;
 
-    if (!collectionContext && !environmentContext) {
+    if (!collectionContext && !environmentId) {
       return undefined;
     }
 
     return {
       collectionContext,
-      environmentId: environmentContext?.environmentId,
+      environmentId,
     };
   }
 
@@ -663,7 +698,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private parseScopeClaimsFromToken(token: string): {
     payload: Record<string, unknown>;
     collectionContext: CollectionContext;
-    environmentId?: string;
+    environmentId: string;
   } {
     const payload = this.decodeJwtPayload(token);
     const defaultCollectionId = this.parseCollectionIdClaim(payload.defaultCollectionId, 'defaultCollectionId');
@@ -675,7 +710,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       );
     }
 
-    const environmentId = this.parseOptionalEnvironmentIdClaim(payload.environmentId);
+    const environmentId = this.parseRequiredEnvironmentIdClaim(payload.environmentId);
     return {
       payload,
       collectionContext: {
@@ -735,16 +770,12 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     return [...new Set(parsed)];
   }
 
-  private parseOptionalEnvironmentIdClaim(value: unknown): string | undefined {
-    if (value == null) {
-      return undefined;
-    }
-
+  private parseRequiredEnvironmentIdClaim(value: unknown): string {
     if (typeof value !== 'string' || !value.trim()) {
-      throw new AuthenticationError('User authentication token has invalid environmentId claim');
+      throw new AuthenticationError('User authentication token missing valid environmentId scope claim');
     }
 
-    return value;
+    return value.trim();
   }
 
   private parseUserIdentityFromToken(payload: Record<string, unknown>): string | undefined {
@@ -809,6 +840,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       throw new AuthenticationError();
     }
     this.getRequiredCollectionContext();
+    this.getRequiredEnvironmentId();
     return this.authContext.token;
   }
 

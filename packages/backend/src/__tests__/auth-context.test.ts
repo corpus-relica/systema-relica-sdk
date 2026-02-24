@@ -212,10 +212,17 @@ describe('Auth Context', () => {
       const scoped = sdk.withToken(createScopedToken({
         defaultCollectionId: 555,
         visibleCollections: [555, 556],
+        environmentId: 'env-read',
       }));
 
       expect(scoped.getDefaultCollectionId()).toBe(555);
       expect(scoped.getVisibleCollections()).toEqual([555, 556]);
+      expect(scoped.getEnvironmentId()).toBe('env-read');
+      expect(scoped.getSessionContext()).toEqual({
+        userId: 'user-a',
+        collectionContext: { visibleCollections: [555, 556], defaultCollectionId: 555 },
+        environmentId: 'env-read',
+      });
     });
 
     it('should create independent domain operation instances', () => {
@@ -335,6 +342,16 @@ describe('Auth Context', () => {
 
       expect(() => sdk.withToken(token)).toThrow(AuthenticationError);
       expect(() => sdk.withToken(token)).toThrow('defaultCollectionId must be included in visibleCollections');
+    });
+
+    it('should reject token without environmentId claim', () => {
+      const token = createJwtTokenFromPayload({
+        defaultCollectionId: 100,
+        visibleCollections: [100, 101],
+      });
+
+      expect(() => sdk.withToken(token)).toThrow(AuthenticationError);
+      expect(() => sdk.withToken(token)).toThrow('environmentId');
     });
 
     it('should throw AuthenticationError for direct PortalClient data call without user token', async () => {
