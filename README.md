@@ -5,6 +5,7 @@ A dual-architecture SDK for building semantic knowledge applications with Relica
 **Version:** `v2.0.0`
 
 `v2.0.0` includes breaking auth/session-scoping behavior (collection scope now resolved from JWT claims by the SDK).
+Scoped JWTs are expected to include `defaultCollectionId`, `visibleCollections`, and `environmentId`.
 
 ## Overview
 
@@ -124,6 +125,27 @@ const event = await sdk.getEntity(uid);
 console.log(event.name); // Property access
 // Example domain method (from frontend behaviors)
 await event.connect(otherUid);
+```
+
+### Session Context API
+
+```typescript
+// Read SDK-managed scope
+const session = sdk.getSessionContext();
+const visibleCollections = sdk.getVisibleCollections();
+const defaultCollectionId = sdk.getDefaultCollectionId();
+const environmentId = sdk.getEnvironmentId();
+
+// React to refresh/re-auth/switch-driven scope changes
+const unsubscribe = sdk.onSessionContextChanged((next) => {
+  console.log('Session context changed:', next);
+});
+
+// Switch environment through backend token re-issuance flow
+await sdk.switchEnvironment('env-b');
+
+// Update active default collection in current SDK session context
+sdk.setDefaultCollectionId(101);
 ```
 
 ### Pull Specs (EntitySpec)

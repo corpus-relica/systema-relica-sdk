@@ -73,6 +73,21 @@ export interface EnvironmentContext {
 }
 
 /**
+ * Session scope context exposed by SDK APIs.
+ *
+ * This is the app-facing view of the currently active scope and identity
+ * that the SDK is using for cache partitioning and request scoping.
+ *
+ * For token-derived SDK sessions, both `collectionContext` and
+ * `environmentId` are required scope claims.
+ */
+export interface SessionContext {
+  userId?: string;
+  collectionContext: CollectionContext;
+  environmentId: string;
+}
+
+/**
  * Canonical cache key components for scope-aware caching.
  */
 export interface CacheKeyComponents {

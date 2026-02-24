@@ -1,6 +1,16 @@
 import { RelicaFrontendSDK } from '../core/frontend-sdk';
 
 describe('Frontend Context And Cache Scoping', () => {
+  const createScopedToken = (payload: Record<string, unknown>) => {
+    const encode = (value: object) => (globalThis as any).Buffer
+      .from(JSON.stringify(value))
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
+    return `${encode({ alg: 'none', typ: 'JWT' })}.${encode(payload)}.signature`;
+  };
+
   const createEntityData = (uid: number) => ({
     _uid: uid,
     _taxonomy: [],
@@ -13,6 +23,7 @@ describe('Frontend Context And Cache Scoping', () => {
 
   it('should warn when collectionContext is supplied directly in config', () => {
     (RelicaFrontendSDK as any).hasWarnedDeprecatedCollectionContext = false;
+    (RelicaFrontendSDK as any).hasWarnedDeprecatedEnvironmentId = false;
     const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     new RelicaFrontendSDK('http://mock-backend', {
@@ -22,6 +33,52 @@ describe('Frontend Context And Cache Scoping', () => {
 
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy.mock.calls[0][0]).toContain('collectionContext is deprecated');
+  });
+
+  it('should warn when environmentId is supplied directly in config', () => {
+    (RelicaFrontendSDK as any).hasWarnedDeprecatedCollectionContext = false;
+    (RelicaFrontendSDK as any).hasWarnedDeprecatedEnvironmentId = false;
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    new RelicaFrontendSDK('http://mock-backend', {
+      token: 'token-a',
+      environmentId: 'env-a',
+    });
+
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0][0]).toContain('environmentId is deprecated');
+  });
+
+  it('should derive session context from JWT claims', () => {
+    const token = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 100,
+      visibleCollections: [100, 101],
+      environmentId: 'env-a',
+    });
+    const sdk = new RelicaFrontendSDK('http://mock-backend', { token });
+
+    expect(sdk.getSessionContext()).toEqual({
+      userId: '123',
+      collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
+      environmentId: 'env-a',
+    });
+    expect(sdk.getVisibleCollections()).toEqual([100, 101]);
+    expect(sdk.getDefaultCollectionId()).toBe(100);
+    expect(sdk.getEnvironmentId()).toBe('env-a');
+  });
+
+  it('should fail closed when JWT scope claims omit environmentId', () => {
+    const token = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 100,
+      visibleCollections: [100, 101],
+    });
+
+    expect(() => new RelicaFrontendSDK('http://mock-backend', { token }))
+      .toThrow('environmentId');
   });
 
   it('should expose configured collection and environment context', () => {
