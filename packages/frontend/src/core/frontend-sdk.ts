@@ -98,8 +98,9 @@ export class RelicaFrontendSDK implements EntityConsumer {
     } else {
       RelicaFrontendSDK.hasWarnedDeprecatedCollectionContext = true;
       console.warn(
-        '[RelicaFrontendSDK] FrontendSDKConfig.collectionContext is deprecated. ' +
-        'Collection scope should be resolved by SDK-managed session context and will be removed in a future release.'
+        '[RelicaFrontendSDK] FrontendSDKConfig.collectionContext is deprecated and will be removed in a future prerelease. ' +
+        'Collection scope should be token-derived and read via sdk.getSessionContext(), sdk.getVisibleCollections(), ' +
+        'and sdk.getDefaultCollectionId().'
       );
     }
 
@@ -109,15 +110,18 @@ export class RelicaFrontendSDK implements EntityConsumer {
 
     RelicaFrontendSDK.hasWarnedDeprecatedEnvironmentId = true;
     console.warn(
-      '[RelicaFrontendSDK] FrontendSDKConfig.environmentId is deprecated. ' +
-      'Environment scope should be resolved by SDK-managed session context and will be removed in a future release.'
+      '[RelicaFrontendSDK] FrontendSDKConfig.environmentId is deprecated and will be removed in a future prerelease. ' +
+      'Environment scope should be token-derived and read via sdk.getSessionContext()/sdk.getEnvironmentId(); ' +
+      'use sdk.switchEnvironment() for server-authorized environment changes.'
     );
   }
 
+  /** @deprecated Read from sdk.getSessionContext() or sdk.getVisibleCollections()/sdk.getDefaultCollectionId(). */
   get collectionContext(): CollectionContext | undefined {
     return this.config.collectionContext;
   }
 
+  /** @deprecated Read from sdk.getSessionContext() or sdk.getEnvironmentId(). */
   get environmentId(): string | undefined {
     return this.config.environmentId;
   }

@@ -7,6 +7,33 @@ A dual-architecture SDK for building semantic knowledge applications with Relica
 `v2.0.0` includes breaking auth/session-scoping behavior (collection scope now resolved from JWT claims by the SDK).
 Scoped JWTs are expected to include `defaultCollectionId`, `visibleCollections`, and `environmentId`.
 
+## Deprecation Notice (Frontend Scope Config)
+
+`FrontendSDKConfig.collectionContext` and `FrontendSDKConfig.environmentId` are deprecated.
+
+- Do not pass app-supplied scope in frontend config.
+- Use token-derived scope and SessionContext read APIs instead.
+- Use SDK helpers for server-authorized scope changes:
+  - `sdk.switchEnvironment(environmentId)`
+  - `sdk.setDefaultCollectionId(collectionId)`
+
+Deprecated pattern:
+
+```typescript
+const sdk = new RelicaFrontendSDK('http://localhost:4001', {
+  token,
+  collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 }, // deprecated
+  environmentId: 'env-a', // deprecated
+});
+```
+
+Preferred pattern:
+
+```typescript
+const sdk = new RelicaFrontendSDK('http://localhost:4001', { token });
+const session = sdk.getSessionContext();
+```
+
 ## Overview
 
 This SDK is a thin, typed layer over Portal's fact model. The backend SDK translates domain intent (create, relate, move, connect) into Portal fact operations and broadcasts state changes; the frontend SDK consumes those events and exposes rich semantic entities with domain methods.
@@ -107,24 +134,21 @@ import { RelicaFrontendSDK } from '@corpus-relica/sdk-frontend';
 import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 
 // Initialize SDK
-const sdk = new RelicaFrontendSDK({
-  backendUrl: 'http://localhost:4001',
+const sdk = new RelicaFrontendSDK('http://localhost:4001', {
   token: 'your-jwt-token'
 });
 
-// Subscribe to entities
-sdk.subscribeToKind(QuintessentialTypes.OCCURRENCE);
+// Query entities (SDK auto-subscribes to updates for loaded entities/kinds)
+const events = await sdk.getByKind(QuintessentialTypes.OCCURRENCE);
 
 // Listen for updates
-sdk.on('entity:created', (entity) => {
-  console.log('New entity:', entity);
+sdk.onEntityUpdate((entity) => {
+  console.log('Updated entity:', entity.getUid());
 });
 
 // Get entity with rich methods
-const event = await sdk.getEntity(uid);
-console.log(event.name); // Property access
-// Example domain method (from frontend behaviors)
-await event.connect(otherUid);
+const event = await sdk.get(uid);
+console.log(event.name);
 ```
 
 ### Session Context API

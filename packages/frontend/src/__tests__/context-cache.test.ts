@@ -33,6 +33,7 @@ describe('Frontend Context And Cache Scoping', () => {
 
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy.mock.calls[0][0]).toContain('collectionContext is deprecated');
+    expect(warnSpy.mock.calls[0][0]).toContain('getSessionContext');
   });
 
   it('should warn when environmentId is supplied directly in config', () => {
@@ -47,6 +48,7 @@ describe('Frontend Context And Cache Scoping', () => {
 
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy.mock.calls[0][0]).toContain('environmentId is deprecated');
+    expect(warnSpy.mock.calls[0][0]).toContain('switchEnvironment');
   });
 
   it('should derive session context from JWT claims', () => {
