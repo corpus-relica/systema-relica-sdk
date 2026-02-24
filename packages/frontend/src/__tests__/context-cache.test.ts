@@ -17,48 +17,43 @@ describe('Frontend Context And Cache Scoping', () => {
     name: { value: `entity-${uid}` },
   });
 
+  const createValidToken = (overrides: Record<string, unknown> = {}) => createScopedToken({
+    sub: '123',
+    userId: '123',
+    defaultCollectionId: 100,
+    visibleCollections: [100, 101],
+    environmentId: 'env-a',
+    ...overrides,
+  });
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it('should warn when collectionContext is supplied directly in config', () => {
-    (RelicaFrontendSDK as any).hasWarnedDeprecatedCollectionContext = false;
-    (RelicaFrontendSDK as any).hasWarnedDeprecatedEnvironmentId = false;
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-
-    new RelicaFrontendSDK('http://mock-backend', {
+  it('should reject collectionContext when supplied directly in config', () => {
+    expect(() => new RelicaFrontendSDK('http://mock-backend', {
       token: 'token-a',
       collectionContext: { visibleCollections: [100], defaultCollectionId: 100 },
-    });
-
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0][0]).toContain('collectionContext is deprecated');
-    expect(warnSpy.mock.calls[0][0]).toContain('getSessionContext');
+    } as any)).toThrow('no longer accepted');
   });
 
-  it('should warn when environmentId is supplied directly in config', () => {
-    (RelicaFrontendSDK as any).hasWarnedDeprecatedCollectionContext = false;
-    (RelicaFrontendSDK as any).hasWarnedDeprecatedEnvironmentId = false;
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-
-    new RelicaFrontendSDK('http://mock-backend', {
+  it('should reject environmentId when supplied directly in config', () => {
+    expect(() => new RelicaFrontendSDK('http://mock-backend', {
       token: 'token-a',
       environmentId: 'env-a',
-    });
+    } as any)).toThrow('no longer accepted');
+  });
 
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0][0]).toContain('environmentId is deprecated');
-    expect(warnSpy.mock.calls[0][0]).toContain('switchEnvironment');
+  it('should reject when both legacy scope fields are supplied directly in config', () => {
+    expect(() => new RelicaFrontendSDK('http://mock-backend', {
+      token: 'token-a',
+      collectionContext: { visibleCollections: [100], defaultCollectionId: 100 },
+      environmentId: 'env-a',
+    } as any)).toThrow('no longer accepted');
   });
 
   it('should derive session context from JWT claims', () => {
-    const token = createScopedToken({
-      sub: '123',
-      userId: '123',
-      defaultCollectionId: 100,
-      visibleCollections: [100, 101],
-      environmentId: 'env-a',
-    });
+    const token = createValidToken();
     const sdk = new RelicaFrontendSDK('http://mock-backend', { token });
 
     expect(sdk.getSessionContext()).toEqual({
@@ -72,20 +67,8 @@ describe('Frontend Context And Cache Scoping', () => {
   });
 
   it('should apply re-issued token context for default-collection selection flow', () => {
-    const initialToken = createScopedToken({
-      sub: '123',
-      userId: '123',
-      defaultCollectionId: 100,
-      visibleCollections: [100, 101],
-      environmentId: 'env-a',
-    });
-    const switchedDefaultToken = createScopedToken({
-      sub: '123',
-      userId: '123',
-      defaultCollectionId: 101,
-      visibleCollections: [100, 101],
-      environmentId: 'env-a',
-    });
+    const initialToken = createValidToken();
+    const switchedDefaultToken = createValidToken({ defaultCollectionId: 101 });
     const sdk = new RelicaFrontendSDK('http://mock-backend', { token: initialToken });
     const onSessionContextChanged = jest.fn();
     sdk.onSessionContextChanged(onSessionContextChanged);
@@ -117,27 +100,13 @@ describe('Frontend Context And Cache Scoping', () => {
       .toThrow('environmentId');
   });
 
-  it('should expose configured collection and environment context', () => {
+  it('should include token-derived collection and environment metadata in request headers', () => {
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
-      token: 'token-a',
-      userId: 'user-a',
-      collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
-      environmentId: 'env-a',
-    });
-
-    expect(sdk.collectionContext).toEqual({ visibleCollections: [100, 101], defaultCollectionId: 100 });
-    expect(sdk.environmentId).toBe('env-a');
-  });
-
-  it('should include collection and environment metadata in request headers', () => {
-    const sdk = new RelicaFrontendSDK('http://mock-backend', {
-      token: 'token-a',
-      collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
-      environmentId: 'env-a',
+      token: createValidToken(),
     });
 
     const headers = (sdk as any).getHeaders();
-    expect(headers['Authorization']).toBe('Bearer token-a');
+    expect(headers['Authorization']).toContain('Bearer ');
     expect(headers['x-default-collection-id']).toBe('100');
     expect(headers['x-visible-collections']).toBe('100,101');
     expect(headers['x-environment-id']).toBe('env-a');
@@ -145,10 +114,7 @@ describe('Frontend Context And Cache Scoping', () => {
 
   it('should generate scope-aware cache keys', () => {
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
-      token: 'token-a',
-      userId: 'user-a',
-      collectionContext: { visibleCollections: [100], defaultCollectionId: 100 },
-      environmentId: 'env-a',
+      token: createValidToken({ userId: 'user-a', visibleCollections: [100], defaultCollectionId: 100 }),
     });
 
     const key = (sdk as any).getScopedCacheKey(42);
@@ -160,10 +126,7 @@ describe('Frontend Context And Cache Scoping', () => {
 
   it('should clear only active scope entries by default', () => {
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
-      token: 'token-a',
-      userId: 'user-a',
-      collectionContext: { visibleCollections: [100], defaultCollectionId: 100 },
-      environmentId: 'env-a',
+      token: createValidToken({ userId: 'user-a', visibleCollections: [100], defaultCollectionId: 100 }),
     });
 
     const activeKey = (sdk as any).getScopedCacheKey(1);
@@ -178,11 +141,16 @@ describe('Frontend Context And Cache Scoping', () => {
   });
 
   it('should clear all scopes when session context changes', () => {
+    const initialToken = createValidToken({ userId: 'user-a', visibleCollections: [100], defaultCollectionId: 100 });
+    const updatedToken = createValidToken({
+      userId: 'user-b',
+      sub: 'user-b',
+      visibleCollections: [200],
+      defaultCollectionId: 200,
+      environmentId: 'env-b',
+    });
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
-      token: 'token-a',
-      userId: 'user-a',
-      collectionContext: { visibleCollections: [100], defaultCollectionId: 100 },
-      environmentId: 'env-a',
+      token: initialToken,
     });
 
     const activeKey = (sdk as any).getScopedCacheKey(5);
@@ -191,29 +159,24 @@ describe('Frontend Context And Cache Scoping', () => {
     (sdk as any).cache.set(foreignKey, sdk._createEntity(createEntityData(5)));
 
     sdk.updateSessionContext({
-      userId: 'user-b',
-      collectionContext: { visibleCollections: [200], defaultCollectionId: 200 },
-      environmentId: 'env-b',
+      token: updatedToken,
     });
 
     expect((sdk as any).cache.size).toBe(0);
   });
 
   it('should not clear cache when session scope values are unchanged', () => {
+    const initialToken = createValidToken({ userId: 'user-a' });
+    const reorderedToken = createValidToken({ userId: 'user-a', visibleCollections: [101, 100] });
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
-      token: 'token-a',
-      userId: 'user-a',
-      collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
-      environmentId: 'env-a',
+      token: initialToken,
     });
 
     const activeKey = (sdk as any).getScopedCacheKey(6);
     (sdk as any).cache.set(activeKey, sdk._createEntity(createEntityData(6)));
 
     sdk.updateSessionContext({
-      collectionContext: { visibleCollections: [101, 100], defaultCollectionId: 100 },
-      environmentId: 'env-a',
-      userId: 'user-a',
+      token: reorderedToken,
     });
 
     expect((sdk as any).cache.size).toBe(1);
@@ -222,10 +185,7 @@ describe('Frontend Context And Cache Scoping', () => {
 
   it('should clear cache when collection context is explicitly unset', () => {
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
-      token: 'token-a',
-      userId: 'user-a',
-      collectionContext: { visibleCollections: [100], defaultCollectionId: 100 },
-      environmentId: 'env-a',
+      token: createValidToken({ userId: 'user-a', visibleCollections: [100], defaultCollectionId: 100 }),
     });
 
     const activeKey = (sdk as any).getScopedCacheKey(7);

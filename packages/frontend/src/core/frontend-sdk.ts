@@ -25,19 +25,21 @@ import { io } from 'socket.io-client';
 export interface FrontendSDKConfig {
   token: string;
   userId?: string;
-  /** @deprecated Session collection scope should come from SDK-managed auth lifecycle. */
-  collectionContext?: CollectionContext;
-  /** @deprecated Session environment scope should come from SDK-managed auth lifecycle. */
-  environmentId?: string;
   refreshToken?: () => Promise<string>;
   optimisticUpdates?: boolean;
   debug?: boolean;
   staleTTL?: number;
 }
 
+interface FrontendSessionState extends FrontendSDKConfig {
+  collectionContext?: CollectionContext;
+  environmentId?: string;
+}
+
+type SessionContextUpdate = Partial<Pick<FrontendSessionState, 'token' | 'userId' | 'collectionContext' | 'environmentId'>>;
+
 export class RelicaFrontendSDK implements EntityConsumer {
-  private static hasWarnedDeprecatedCollectionContext = false;
-  private static hasWarnedDeprecatedEnvironmentId = false;
+  private config: FrontendSessionState;
   private cache: Map<string, SemanticEntity> = new Map();
   private eventHandlers: Set<(entity: SemanticEntity) => void> = new Set();
   private tokenRefreshedHandlers: Set<(token: string) => void> = new Set();
@@ -67,9 +69,10 @@ export class RelicaFrontendSDK implements EntityConsumer {
 
   constructor(
     private backendUrl: string,
-    private config: FrontendSDKConfig
+    config: FrontendSDKConfig
   ) {
-    this.warnIfDeprecatedScopeConfig(config);
+    this.assertNoLegacyScopeConfig(config as FrontendSDKConfig & Record<string, unknown>);
+    this.config = { ...config };
     this.hydrateSessionContextFromToken(config.token);
 
     console.log('[RelicaFrontendSDK] Constructor called');
@@ -92,38 +95,18 @@ export class RelicaFrontendSDK implements EntityConsumer {
     }
   }
 
-  private warnIfDeprecatedScopeConfig(config: FrontendSDKConfig) {
-    if (RelicaFrontendSDK.hasWarnedDeprecatedCollectionContext || !config.collectionContext) {
-      // noop
-    } else {
-      RelicaFrontendSDK.hasWarnedDeprecatedCollectionContext = true;
-      console.warn(
-        '[RelicaFrontendSDK] FrontendSDKConfig.collectionContext is deprecated and will be removed in a future prerelease. ' +
-        'Collection scope should be token-derived and read via sdk.getSessionContext(), sdk.getVisibleCollections(), ' +
-        'and sdk.getDefaultCollectionId().'
-      );
-    }
-
-    if (RelicaFrontendSDK.hasWarnedDeprecatedEnvironmentId || !config.environmentId) {
+  private assertNoLegacyScopeConfig(config: FrontendSDKConfig & Record<string, unknown>) {
+    const hasCollectionContext = Object.prototype.hasOwnProperty.call(config, 'collectionContext');
+    const hasEnvironmentId = Object.prototype.hasOwnProperty.call(config, 'environmentId');
+    if (!hasCollectionContext && !hasEnvironmentId) {
       return;
     }
 
-    RelicaFrontendSDK.hasWarnedDeprecatedEnvironmentId = true;
-    console.warn(
-      '[RelicaFrontendSDK] FrontendSDKConfig.environmentId is deprecated and will be removed in a future prerelease. ' +
-      'Environment scope should be token-derived and read via sdk.getSessionContext()/sdk.getEnvironmentId(); ' +
-      'use sdk.switchEnvironment() for server-authorized environment changes.'
+    throw new Error(
+      '[RelicaFrontendSDK] FrontendSDKConfig.collectionContext and FrontendSDKConfig.environmentId are no longer accepted. ' +
+      'Session scope must be token-derived. Use sdk.getSessionContext(), sdk.getVisibleCollections(), ' +
+      'sdk.getDefaultCollectionId(), sdk.getEnvironmentId(), sdk.setDefaultCollectionId(), and sdk.switchEnvironment().'
     );
-  }
-
-  /** @deprecated Read from sdk.getSessionContext() or sdk.getVisibleCollections()/sdk.getDefaultCollectionId(). */
-  get collectionContext(): CollectionContext | undefined {
-    return this.config.collectionContext;
-  }
-
-  /** @deprecated Read from sdk.getSessionContext() or sdk.getEnvironmentId(). */
-  get environmentId(): string | undefined {
-    return this.config.environmentId;
   }
 
   /**
@@ -244,7 +227,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
    * Used by refresh/re-auth flows to replace scope metadata after
    * receiving updated session context from the server.
    */
-  updateSessionContext(context: Partial<Pick<FrontendSDKConfig, 'token' | 'userId' | 'collectionContext' | 'environmentId'>>) {
+  updateSessionContext(context: SessionContextUpdate) {
     const normalizedContext = this.normalizeSessionContextUpdate(context);
 
     const hasUserIdUpdate = Object.prototype.hasOwnProperty.call(normalizedContext, 'userId')
@@ -267,9 +250,9 @@ export class RelicaFrontendSDK implements EntityConsumer {
   }
 
   private normalizeSessionContextUpdate(
-    context: Partial<Pick<FrontendSDKConfig, 'token' | 'userId' | 'collectionContext' | 'environmentId'>>
-  ): Partial<Pick<FrontendSDKConfig, 'token' | 'userId' | 'collectionContext' | 'environmentId'>> {
-    const normalizedContext: Partial<Pick<FrontendSDKConfig, 'token' | 'userId' | 'collectionContext' | 'environmentId'>> = {
+    context: SessionContextUpdate
+  ): SessionContextUpdate {
+    const normalizedContext: SessionContextUpdate = {
       ...context,
     };
 
@@ -1018,13 +1001,11 @@ export class RelicaFrontendSDK implements EntityConsumer {
       'Authorization': `Bearer ${this.config.token}`
     };
 
-    if (this.config.collectionContext) {
-      headers['x-default-collection-id'] = String(this.config.collectionContext.defaultCollectionId);
-      headers['x-visible-collections'] = this.config.collectionContext.visibleCollections.join(',');
-    }
-
-    if (this.config.environmentId) {
-      headers['x-environment-id'] = this.config.environmentId;
+    const sessionContext = this.getOptionalSessionContext();
+    if (sessionContext) {
+      headers['x-default-collection-id'] = String(sessionContext.collectionContext.defaultCollectionId);
+      headers['x-visible-collections'] = sessionContext.collectionContext.visibleCollections.join(',');
+      headers['x-environment-id'] = sessionContext.environmentId;
     }
 
     return headers;
@@ -1058,25 +1039,27 @@ export class RelicaFrontendSDK implements EntityConsumer {
   }
 
   private getCollectionScopeComponent(): string {
-    if (!this.config.collectionContext) {
+    const sessionContext = this.getOptionalSessionContext();
+    if (!sessionContext) {
       return 'collection:none';
     }
 
-    if (typeof this.config.collectionContext.defaultCollectionId === 'number') {
-      return `collection:default:${this.config.collectionContext.defaultCollectionId}`;
+    if (typeof sessionContext.collectionContext.defaultCollectionId === 'number') {
+      return `collection:default:${sessionContext.collectionContext.defaultCollectionId}`;
     }
 
-    const normalizedVisibleCollections = [...this.config.collectionContext.visibleCollections]
+    const normalizedVisibleCollections = [...sessionContext.collectionContext.visibleCollections]
       .sort((a, b) => a - b)
       .join(',');
     return `collection:visible:${this.hashValue(normalizedVisibleCollections)}`;
   }
 
   private getEnvironmentScopeComponent(): string {
-    if (!this.config.environmentId) {
+    const sessionContext = this.getOptionalSessionContext();
+    if (!sessionContext) {
       return 'environment:none';
     }
-    return `environment:${this.config.environmentId}`;
+    return `environment:${sessionContext.environmentId}`;
   }
 
   private getCurrentScopePrefix(): string {
@@ -1105,13 +1088,11 @@ export class RelicaFrontendSDK implements EntityConsumer {
       access_token: this.config.token,
     };
 
-    if (this.config.collectionContext) {
-      payload.defaultCollectionId = this.config.collectionContext.defaultCollectionId;
-      payload.visibleCollections = this.config.collectionContext.visibleCollections;
-    }
-
-    if (this.config.environmentId) {
-      payload.environmentId = this.config.environmentId;
+    const sessionContext = this.getOptionalSessionContext();
+    if (sessionContext) {
+      payload.defaultCollectionId = sessionContext.collectionContext.defaultCollectionId;
+      payload.visibleCollections = sessionContext.collectionContext.visibleCollections;
+      payload.environmentId = sessionContext.environmentId;
     }
 
     return payload;
