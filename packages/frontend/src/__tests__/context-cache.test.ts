@@ -69,6 +69,40 @@ describe('Frontend Context And Cache Scoping', () => {
     expect(sdk.getEnvironmentId()).toBe('env-a');
   });
 
+  it('should apply re-issued token context for default-collection selection flow', () => {
+    const initialToken = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 100,
+      visibleCollections: [100, 101],
+      environmentId: 'env-a',
+    });
+    const switchedDefaultToken = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 101,
+      visibleCollections: [100, 101],
+      environmentId: 'env-a',
+    });
+    const sdk = new RelicaFrontendSDK('http://mock-backend', { token: initialToken });
+    const onSessionContextChanged = jest.fn();
+    sdk.onSessionContextChanged(onSessionContextChanged);
+
+    const activeKey = (sdk as any).getScopedCacheKey(8);
+    (sdk as any).cache.set(activeKey, sdk._createEntity(createEntityData(8)));
+
+    sdk.updateSessionContext({ token: switchedDefaultToken });
+
+    expect(sdk.getDefaultCollectionId()).toBe(101);
+    expect((sdk as any).cache.size).toBe(0);
+    expect(onSessionContextChanged).toHaveBeenCalledTimes(1);
+
+    const headers = (sdk as any).getHeaders();
+    expect(headers['x-default-collection-id']).toBe('101');
+    expect(headers['x-visible-collections']).toBe('100,101');
+    expect(headers['x-environment-id']).toBe('env-a');
+  });
+
   it('should fail closed when JWT scope claims omit environmentId', () => {
     const token = createScopedToken({
       sub: '123',
