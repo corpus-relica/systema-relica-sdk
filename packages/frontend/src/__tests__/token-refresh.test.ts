@@ -275,12 +275,17 @@ describe('Frontend Token Refresh Lifecycle', () => {
   });
 
   it('should re-auth websocket after refresh and apply ack session context', async () => {
+    const startingToken = createScopedToken({
+      sub: '123',
+      userId: '123',
+      defaultCollectionId: 1,
+      visibleCollections: [1],
+      environmentId: 'env-a',
+    });
     const refreshToken = jest.fn(async () => 'new-token');
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
-      token: 'stale-token',
+      token: startingToken,
       refreshToken,
-      collectionContext: { visibleCollections: [1], defaultCollectionId: 1 },
-      environmentId: 'env-a',
     });
 
     const wsClient = {
@@ -315,8 +320,11 @@ describe('Frontend Token Refresh Lifecycle', () => {
     }));
     expect((wsClient.reauthenticate as jest.Mock).mock.calls[0][0]).not.toHaveProperty('token');
     expect(wsClient.reconnect).not.toHaveBeenCalled();
-    expect(sdk.collectionContext).toEqual({ visibleCollections: [2, 3], defaultCollectionId: 2 });
-    expect(sdk.environmentId).toBe('env-b');
+    expect(sdk.getSessionContext()).toEqual({
+      userId: '123',
+      collectionContext: { visibleCollections: [2, 3], defaultCollectionId: 2 },
+      environmentId: 'env-b',
+    });
   });
 
   it('should fallback to reconnect if websocket re-auth fails', async () => {

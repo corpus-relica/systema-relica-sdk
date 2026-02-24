@@ -10,22 +10,12 @@
 
 ---
 
-## v2 Session Scope Migration (Frontend)
+## v2.1 Session Scope Migration (Frontend)
 
-`FrontendSDKConfig.collectionContext` and `FrontendSDKConfig.environmentId` are deprecated.
-Session scope is now SDK-managed and token-derived.
+Manual frontend scope config has been removed.
+Session scope is SDK-managed and token-derived.
 
-### Before (Deprecated)
-
-```typescript
-const sdk = new RelicaFrontendSDK('http://localhost:4001', {
-  token,
-  collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
-  environmentId: 'env-a',
-});
-```
-
-### After (Recommended)
+### Required Pattern
 
 ```typescript
 const sdk = new RelicaFrontendSDK('http://localhost:4001', { token });
@@ -43,7 +33,7 @@ sdk.setDefaultCollectionId(101);
 
 - Scope should be treated as server-authorized state, not app-threaded config.
 - Prefer token refresh / token re-issuance flows for scope changes.
-- Deprecated config fields will be removed in a prerelease follow-up.
+- Frontend SDK constructor rejects legacy manual scope config input.
 
 ---
 

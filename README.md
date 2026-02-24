@@ -2,32 +2,16 @@
 
 A dual-architecture SDK for building semantic knowledge applications with Relica, grounded in Portal facts and a shared protocol.
 
-**Version:** `v2.0.0`
+**Version:** `v2.1.0`
 
-`v2.0.0` includes breaking auth/session-scoping behavior (collection scope now resolved from JWT claims by the SDK).
-Scoped JWTs are expected to include `defaultCollectionId`, `visibleCollections`, and `environmentId`.
+`v2.1.0` removes app-supplied frontend scope config in `RelicaFrontendSDK`.
+Session scope is token-derived and scoped JWTs are expected to include:
 
-## Deprecation Notice (Frontend Scope Config)
+- `defaultCollectionId`
+- `visibleCollections`
+- `environmentId`
 
-`FrontendSDKConfig.collectionContext` and `FrontendSDKConfig.environmentId` are deprecated.
-
-- Do not pass app-supplied scope in frontend config.
-- Use token-derived scope and SessionContext read APIs instead.
-- Use SDK helpers for server-authorized scope changes:
-  - `sdk.switchEnvironment(environmentId)`
-  - `sdk.setDefaultCollectionId(collectionId)`
-
-Deprecated pattern:
-
-```typescript
-const sdk = new RelicaFrontendSDK('http://localhost:4001', {
-  token,
-  collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 }, // deprecated
-  environmentId: 'env-a', // deprecated
-});
-```
-
-Preferred pattern:
+Frontend usage:
 
 ```typescript
 const sdk = new RelicaFrontendSDK('http://localhost:4001', { token });
