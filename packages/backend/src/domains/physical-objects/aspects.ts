@@ -9,7 +9,7 @@
  * - UNRELATED then DELETED when removed (removeAspect) - aspects have no independent existence
  */
 
-import { EntityData } from '@corpus-relica/sdk-protocol';
+import { EntityData, ScalarKinds } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /** Relation UID for "has as aspect" */
@@ -70,8 +70,14 @@ export async function addAspect(
     name?: string;
   }
 ): Promise<{ aspectUid: number; factUid: number }> {
+  // Default scalarKind to RATIONAL_NUMBER for quantified aspects
+  const resolvedData = {
+    ...data,
+    scalarKind: data.scalarKind ?? ScalarKinds.RATIONAL_NUMBER,
+  };
+
   // 1. Create the aspect entity using SDK primitive (scaffold + persist)
-  const aspectUid = await ctx.sdk.createAspect(aspectKindUid, data);
+  const aspectUid = await ctx.sdk.createAspect(aspectKindUid, resolvedData);
 
   // 2. Relate aspect to physical object via HAS_AS_ASPECT
   const factUid = await ctx.sdk.relateEntities(objectUid, HAS_AS_ASPECT, aspectUid);
