@@ -276,4 +276,75 @@ export class AspectOperations extends DomainOperations {
     const qualifications = await this.getQualificationsForKind(aspectKindUid);
     return qualifications.length > 0;
   }
+
+  /**
+   * Find aspect kinds that have a matching qualification (reverse lookup)
+   *
+   * Given a qualification name (e.g. "blue"), finds which aspect kind(s)
+   * have it as a valid qualification. Supports the conversational write path
+   * where the LLM may know a value but not which aspect kind it belongs to.
+   *
+   * Uses GEL query: "? > IS_A_QUALIFICATION_OF > ?" with text filter on lh_object_name.
+   * Each result fact has: lh = qualification entity, rh = aspect kind.
+   *
+   * @param qualificationName - Name to search for (e.g. "blue", "ceramic")
+   * @param options - Optional search options (mode: 'contains' | 'prefix' | 'fuzzy')
+   * @returns Array of { aspectKind, qualification } matches (empty if none found)
+   *
+   * @example
+   * ```typescript
+   * const results = await sdk.aspects.findKindByQualification('blue');
+   * // [{ aspectKind: { uid: 123, name: 'colour' }, qualification: { uid: 456, name: 'blue' } }]
+   *
+   * const multi = await sdk.aspects.findKindByQualification('high');
+   * // [{ aspectKind: { uid: 111, name: 'priority' }, qualification: { uid: 222, name: 'high' } },
+   * //  { aspectKind: { uid: 333, name: 'temperature range' }, qualification: { uid: 444, name: 'high' } }]
+   * ```
+   */
+  async findKindByQualification(
+    qualificationName: string,
+    options?: SearchKindsOptions
+  ): Promise<Array<{
+    aspectKind: { uid: number; name: string };
+    qualification: { uid: number; name: string };
+  }>> {
+    // GEL query: "? > IS_A_QUALIFICATION_OF > ?"
+    // Finds all "is a qualification of" relations, filtered by qualification name
+    const query = `? > ${IS_A_QUALIFICATION_OF} > ?`;
+
+    const response = await this.portal.queryExecute(
+      this.userToken,
+      query,
+      {
+        page: 1,
+        pageSize: 5000,
+        filterOptions: {
+          search: {
+            field: 'lh_object_name',
+            term: qualificationName,
+            mode: options?.mode || 'contains',
+          },
+        },
+      }
+    );
+
+    const facts = response.data?.data?.facts || response.data?.facts || [];
+
+    if (!response.success || !Array.isArray(facts)) {
+      return [];
+    }
+
+    // Transform Portal facts to structured format
+    // lh = qualification entity, rh = aspect kind
+    return facts.map((fact: any) => ({
+      aspectKind: {
+        uid: fact.rh_object_uid,
+        name: fact.rh_object_name,
+      },
+      qualification: {
+        uid: fact.lh_object_uid,
+        name: fact.lh_object_name,
+      },
+    }));
+  }
 }
