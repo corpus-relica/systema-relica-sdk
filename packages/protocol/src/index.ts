@@ -25,5 +25,8 @@ export * from './relations';
 // Relation direction constants
 export * from './constants';
 
+// Scalar kinds
+export * from './scalars';
+
 // Errors
 export * from './errors';

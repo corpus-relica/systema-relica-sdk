@@ -1,3 +1,5 @@
+import { ScalarKinds } from '../scalars';
+
 describe('Protocol Package', () => {
   it('should pass smoke test', () => {
     expect(true).toBe(true);
@@ -10,5 +12,10 @@ describe('Protocol Package', () => {
       expect(protocol).toBeDefined();
     };
     return testImport();
+  });
+
+  it('should export ScalarKinds with correct RATIONAL_NUMBER UID', () => {
+    expect(ScalarKinds).toBeDefined();
+    expect(ScalarKinds.RATIONAL_NUMBER).toBe(928234);
   });
 });
