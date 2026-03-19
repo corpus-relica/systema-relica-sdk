@@ -64,7 +64,9 @@ import {
   removeAspect as removeAspectFn,
   getAspects as getAspectsFn,
   hasAspect as hasAspectFn,
+  getAspectsStructured as getAspectsStructuredFn,
   AspectOperationsContext,
+  StructuredAspect,
 } from './aspects';
 
 /**
@@ -1062,5 +1064,29 @@ export class PhysicalObjectOperations extends DomainOperations {
     aspectUid: number
   ): Promise<{ hasAspect: boolean }> {
     return hasAspectFn(this.operationContext, objectUid, aspectUid);
+  }
+
+  /**
+   * Get aspects of a physical object in a structured format
+   *
+   * Returns typed StructuredAspect objects that distinguish qualified (categorical)
+   * from quantified (numeric) aspects with resolved values and names.
+   * Uses a single pull to avoid N+1 queries.
+   *
+   * @param objectUid - UID of the physical object
+   * @returns Array of structured aspect objects
+   *
+   * @example
+   * const aspects = await sdk.physicalObjectOps.getAspectsStructured(tableUid);
+   * for (const a of aspects) {
+   *   if (a.isQualified) {
+   *     console.log(`${a.kindName}: ${a.qualificationName}`); // "color: blue"
+   *   } else {
+   *     console.log(`${a.kindName}: ${a.value} ${a.unitName}`); // "width: 120 cm"
+   *   }
+   * }
+   */
+  async getAspectsStructured(objectUid: number): Promise<StructuredAspect[]> {
+    return getAspectsStructuredFn(this.operationContext, objectUid);
   }
 }
