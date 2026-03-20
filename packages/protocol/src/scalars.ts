@@ -15,8 +15,8 @@
  */
 export const ScalarKinds = {
   RATIONAL_NUMBER: 928234,
+  INTEGER: 920005,
   // TODO: verify these UIDs against the KG
-  // INTEGER: TBD,
   // NATURAL_NUMBER: TBD,
   // REAL_NUMBER: TBD,
 } as const;

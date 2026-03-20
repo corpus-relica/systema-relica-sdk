@@ -27,6 +27,7 @@ import {
   INVOLVEMENT_AS_PARTICIPANT,
   IS_IN_STATE,
   AuthenticationError,
+  ScalarKinds,
 } from '@corpus-relica/sdk-protocol';
 import { createHash } from 'crypto';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
@@ -44,6 +45,28 @@ import {
   FactOperations,
   ScaleOperations,
 } from '../domains';
+
+/**
+ * Format a numeric value for the appropriate Gellish scalar kind.
+ *
+ * - RATIONAL_NUMBER (928234): 2 decimal places → "120.00", "3.10"
+ * - INTEGER (920005): no decimals → "42", "120"
+ * - Unknown scalar kind: passthrough as string
+ */
+function formatNumericValue(value: any, scalarKindUid: number): string {
+  const num = Number(value);
+
+  if (scalarKindUid === ScalarKinds.RATIONAL_NUMBER) {
+    return isNaN(num) ? String(value) : num.toFixed(2);
+  }
+
+  if (scalarKindUid === ScalarKinds.INTEGER) {
+    return isNaN(num) ? String(value) : Math.round(num).toString();
+  }
+
+  // Unknown scalar kind — passthrough
+  return String(value);
+}
 
 export interface PortalRequestContext {
   collectionContext?: CollectionContext;
@@ -2211,51 +2234,71 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   ): Promise<number> {
     const token = this.ensureToken();
 
-    // Determine aspect type and select appropriate spec
+    // Determine aspect type
     const isQuantified = data.value !== undefined;
     const isQualified = !isQuantified && data.qualification !== undefined;
 
-    // For qualified aspects, scaffold the bare aspect entity (no qualification),
-    // then relate to the existing qualification entity via IS_QUALIFIED_AS.
-    // Scaffold can't link to existing entities — it always creates new ones.
-    const baseSpec = QUANTIFIED_ASPECT_SPEC;
+    // For quantified aspects with a scalar kind, try to find an existing
+    // number entity (qualification of the scalar kind) before creating one.
+    // In Gellish, numbers like "120.00" are entities qualified as
+    // "rational number with two decimals" (928234). Reusing existing
+    // number entities avoids creating duplicates in the KG.
+    let existingValueUid: number | undefined;
+    let formattedValue: string | undefined;
 
-    // Enrich spec with runtime UIDs
+    if (isQuantified && data.scalarKind !== undefined) {
+      formattedValue = formatNumericValue(data.value, data.scalarKind);
+      existingValueUid = await this.findExistingNumberEntity(
+        token,
+        data.scalarKind,
+        formattedValue
+      );
+      this.debug('Value lookup:', { formattedValue, existingValueUid });
+    }
+
+    // Scaffold the aspect entity.
+    // If we found an existing value entity, scaffold WITHOUT value
+    // (we'll link via relateEntities). Same approach as qualifications.
+    const baseSpec = QUANTIFIED_ASPECT_SPEC;
     const runtimeSpec: any = {
       ...baseSpec,
       _type: [1225, aspectKindUid], // IS_CLASSIFIED_AS + aspect kind
     };
 
-    if (isQuantified && data.scalarKind !== undefined) {
-      runtimeSpec.value = {
-        _via: 5025, // HAS_ON_SCALE_AS_VALUE
-        name: { _field: 'rh_object_name' }, // nested — Portal maps payload.value.name → rh_object_name
-        _type: [1726, data.scalarKind], // IS_A_QUALIFICATION_OF + scalar kind
-        uom_name: { _field: 'uom_name' },
-        uom_uid: { _field: 'uom_uid' },
-      };
-    } else if (isQuantified) {
-      runtimeSpec.value = {
-        _via: 5025, // HAS_ON_SCALE_AS_VALUE
-        name: { _field: 'rh_object_name' },
-        uom_name: { _field: 'uom_name' },
-        uom_uid: { _field: 'uom_uid' },
-      };
+    if (isQuantified && !existingValueUid) {
+      // Need to scaffold a new value entity
+      const valueName = formattedValue ?? String(data.value);
+      if (data.scalarKind !== undefined) {
+        runtimeSpec.value = {
+          _via: 5025, // HAS_ON_SCALE_AS_VALUE
+          name: { _field: 'rh_object_name' },
+          _type: [1726, data.scalarKind], // IS_A_QUALIFICATION_OF + scalar kind
+          uom_name: { _field: 'uom_name' },
+          uom_uid: { _field: 'uom_uid' },
+        };
+      } else {
+        runtimeSpec.value = {
+          _via: 5025,
+          name: { _field: 'rh_object_name' },
+          uom_name: { _field: 'uom_name' },
+          uom_uid: { _field: 'uom_uid' },
+        };
+      }
     } else {
-      // Qualified or bare — don't include value in spec
+      // Existing value entity found, or qualified/bare — no value in scaffold
       delete runtimeSpec.value;
     }
 
-    // Build payload matching spec structure
+    // Build payload
     const payload: any = {
-      _uid: 1, // Temp UID for aspect
+      _uid: 1,
       name: data.name || `aspect-${aspectKindUid}`,
     };
 
-    if (isQuantified) {
+    if (isQuantified && !existingValueUid) {
       payload.value = {
         _uid: 2,
-        name: String(data.value),
+        name: formattedValue ?? String(data.value),
       };
       if (data.unit !== undefined) {
         payload.value.uom_uid = data.unit;
@@ -2268,7 +2311,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Creating aspect with spec:', JSON.stringify(runtimeSpec, null, 2));
     this.debug('Payload:', JSON.stringify(payload, null, 2));
 
-    // Scaffold - OSM layer transforms spec + payload → facts
+    // Scaffold + persist the aspect entity
     const scaffoldResponse = await this.portal.modelScaffold(token, runtimeSpec, payload);
 
     if (!scaffoldResponse.success) {
@@ -2277,7 +2320,6 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
 
-    // Persist - Portal assigns real UIDs and stores facts
     const persistResponse = await this.portal.modelPersist(token, scaffoldResponse.data.facts);
 
     this.debug('Persist response:', JSON.stringify(persistResponse, null, 2));
@@ -2286,7 +2328,6 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       throw new Error(`Aspect persist failed: ${persistResponse.error}`);
     }
 
-    // Return aspect UID from created entities (coerce to number - Portal may return string)
     const rawAspectUid = persistResponse.data?.created?.[0]?.lh_object_uid;
     if (rawAspectUid === undefined || rawAspectUid === null) {
       throw new Error('Failed to get aspect UID after creation');
@@ -2294,14 +2335,71 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     const aspectUid = Number(rawAspectUid);
     this.debug('Created aspect UID:', aspectUid);
 
-    // For qualified aspects, relate to existing qualification entity
-    // via IS_QUALIFIED_AS (5020). This must be done after scaffold+persist
-    // because scaffold can only create new entities, not link to existing ones.
+    // Post-scaffold relations for existing entities
+    if (isQuantified && existingValueUid) {
+      // Link aspect to existing number entity via HAS_ON_SCALE_AS_VALUE (5025)
+      await this.relateEntities(aspectUid, 5025, existingValueUid);
+    }
+
     if (isQualified) {
+      // Link aspect to existing qualification entity via IS_QUALIFIED_AS (5020)
       await this.relateEntities(aspectUid, 5020, data.qualification!);
     }
 
     return aspectUid;
+  }
+
+  /**
+   * Search for an existing number entity that is a qualification of the given scalar kind.
+   *
+   * In Gellish, numeric values are entities — e.g. "120.00" is a qualification of
+   * "rational number with two decimals" (928234). This avoids creating duplicate
+   * number entities when the same value is used across multiple aspects.
+   *
+   * @param token - Auth token
+   * @param scalarKindUid - Scalar kind UID (e.g. 928234 for rational, 920005 for integer)
+   * @param formattedValue - The formatted value string to search for (e.g. "120.00")
+   * @returns UID of existing number entity, or undefined if not found
+   */
+  private async findExistingNumberEntity(
+    token: string,
+    scalarKindUid: number,
+    formattedValue: string
+  ): Promise<number | undefined> {
+    // GEL query: find qualifications of this scalar kind, filtered by name
+    const query = `? > 1726 > ${scalarKindUid}`;
+
+    try {
+      const response = await this.portal.queryExecute(
+        token,
+        query,
+        {
+          page: 1,
+          pageSize: 10,
+          filterOptions: {
+            search: {
+              field: 'lh_object_name',
+              term: formattedValue,
+              mode: 'prefix',
+            },
+          },
+        }
+      );
+
+      if (!response.success || !response.data?.facts) {
+        return undefined;
+      }
+
+      // Look for an exact match in the results
+      const match = response.data.facts.find(
+        (f: any) => String(f.lh_object_name).trim() === formattedValue
+      );
+
+      return match ? Number(match.lh_object_uid) : undefined;
+    } catch (e) {
+      this.debug('Number entity lookup failed (will create new):', e);
+      return undefined;
+    }
   }
 
   /**

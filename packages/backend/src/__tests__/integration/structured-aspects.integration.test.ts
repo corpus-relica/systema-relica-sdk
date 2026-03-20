@@ -114,7 +114,7 @@ describe('getAspectsStructured Integration Tests', () => {
       expect(width!.kindName).toBeTruthy(); // "breadth" in Gellish
 
       // Value and UOM
-      expect(width!.value).toBe('120');
+      expect(width!.value).toBe('120.00');
       expect(width!.unitUid).toBe(CM_UNIT);
 
       // Should NOT have qualification fields
@@ -252,7 +252,7 @@ describe('getAspectsStructured Integration Tests', () => {
       expect(width).toBeDefined();
       expect(width!.isQualified).toBe(false);
       expect(width!.kindUid).toBe(WIDTH_KIND_UID);
-      expect(width!.value).toBe('200');
+      expect(width!.value).toBe('200.00');
       expect(width!.unitUid).toBe(CM_UNIT);
 
       // Verify height (quantified)
@@ -260,7 +260,7 @@ describe('getAspectsStructured Integration Tests', () => {
       expect(height).toBeDefined();
       expect(height!.isQualified).toBe(false);
       expect(height!.kindUid).toBe(HEIGHT_KIND_UID);
-      expect(height!.value).toBe('75');
+      expect(height!.value).toBe('75.00');
       expect(height!.unitUid).toBe(CM_UNIT);
 
       // Verify colour (qualified)

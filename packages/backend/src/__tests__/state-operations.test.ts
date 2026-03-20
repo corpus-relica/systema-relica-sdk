@@ -175,7 +175,7 @@ describe('State Management Operations', () => {
       expect(spec.value._type).toEqual([1726, 928234]); // IS_A_QUALIFICATION_OF + scalar kind
 
       // Verify payload structure
-      expect(payload.value.name).toBe('10'); // Magnitude as string in name field
+      expect(payload.value.name).toBe('10.00'); // Formatted for rational number (2 decimal places)
       expect(payload.value.uom_uid).toBe(920245); // Unit UID
       expect(payload.value._uid).toBe(2); // Temp UID for value entity
       expect(payload._uid).toBe(1); // Temp UID for aspect
