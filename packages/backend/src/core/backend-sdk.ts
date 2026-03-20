@@ -2213,7 +2213,12 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     // Determine aspect type and select appropriate spec
     const isQuantified = data.value !== undefined;
-    const baseSpec = isQuantified ? QUANTIFIED_ASPECT_SPEC : QUALIFIED_ASPECT_SPEC;
+    const isQualified = !isQuantified && data.qualification !== undefined;
+
+    // For qualified aspects, scaffold the bare aspect entity (no qualification),
+    // then relate to the existing qualification entity via IS_QUALIFIED_AS.
+    // Scaffold can't link to existing entities — it always creates new ones.
+    const baseSpec = QUANTIFIED_ASPECT_SPEC;
 
     // Enrich spec with runtime UIDs
     const runtimeSpec: any = {
@@ -2221,23 +2226,24 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       _type: [1225, aspectKindUid], // IS_CLASSIFIED_AS + aspect kind
     };
 
-    // Add scalar kind classification if provided
     if (isQuantified && data.scalarKind !== undefined) {
       runtimeSpec.value = {
         _via: 5025, // HAS_ON_SCALE_AS_VALUE
-        _field: 'rh_object_name',
+        name: { _field: 'rh_object_name' }, // nested — Portal maps payload.value.name → rh_object_name
         _type: [1726, data.scalarKind], // IS_A_QUALIFICATION_OF + scalar kind
         uom_name: { _field: 'uom_name' },
         uom_uid: { _field: 'uom_uid' },
       };
     } else if (isQuantified) {
-      // No scalar kind - omit type classification
       runtimeSpec.value = {
         _via: 5025, // HAS_ON_SCALE_AS_VALUE
-        _field: 'rh_object_name',
+        name: { _field: 'rh_object_name' },
         uom_name: { _field: 'uom_name' },
         uom_uid: { _field: 'uom_uid' },
       };
+    } else {
+      // Qualified or bare — don't include value in spec
+      delete runtimeSpec.value;
     }
 
     // Build payload matching spec structure
@@ -2249,7 +2255,6 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     if (isQuantified) {
       payload.value = {
         _uid: 2,
-        value: String(data.value),
         name: String(data.value),
       };
       if (data.unit !== undefined) {
@@ -2258,9 +2263,6 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
           payload.value.uom_name = data.unitName;
         }
       }
-    } else if (data.qualification !== undefined) {
-      // Portal will resolve qualification name from UID
-      payload.qualification = { _uid: data.qualification };
     }
 
     this.debug('Creating aspect with spec:', JSON.stringify(runtimeSpec, null, 2));
@@ -2291,6 +2293,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     }
     const aspectUid = Number(rawAspectUid);
     this.debug('Created aspect UID:', aspectUid);
+
+    // For qualified aspects, relate to existing qualification entity
+    // via IS_QUALIFIED_AS (5020). This must be done after scaffold+persist
+    // because scaffold can only create new entities, not link to existing ones.
+    if (isQualified) {
+      await this.relateEntities(aspectUid, 5020, data.qualification!);
+    }
+
     return aspectUid;
   }
 

@@ -37,6 +37,15 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
       };
     };
 
+    // Mock relate for qualified aspect creation (IS_QUALIFIED_AS)
+    (mockPortalClient as any).relate = async (...args: any[]) => {
+      (mockPortalClient as any).calls.push({ method: 'relate', args, timestamp: Date.now() });
+      return {
+        success: true,
+        data: { success: true, fact: { fact_uid: 88001, lh_object_uid: args[1], rel_type_uid: args[2], rh_object_uid: args[3] } },
+      };
+    };
+
     const sdk = new RelicaBackendSDK(
       mockPortalClient,
       createTestCacheAdapter(),
