@@ -2367,7 +2367,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     formattedValue: string
   ): Promise<number | undefined> {
     // GEL query: find qualifications of this scalar kind, filtered by name
-    const query = `? > 1726 > ${scalarKindUid}`;
+    const query = `?1 > 1726 > ${scalarKindUid}`;
 
     try {
       const response = await this.portal.queryExecute(

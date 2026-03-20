@@ -235,7 +235,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   async searchKinds(term: string, options?: SearchKindsOptions): Promise<any[]> {
     // GEL query: "? > IS_SPECIALIZATION_OF > PHYSICAL_OBJECT"
     // This finds all specializations of PHYSICAL_OBJECT
-    const query = `? > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.PHYSICAL_OBJECT}`;
+    const query = `?1 > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.PHYSICAL_OBJECT}`;
 
     const response = await this.portal.queryExecute(
       this.userToken,

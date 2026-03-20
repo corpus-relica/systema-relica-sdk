@@ -176,7 +176,7 @@ export class AspectOperations extends DomainOperations {
   async searchKinds(term: string, options?: SearchKindsOptions): Promise<any[]> {
     // GEL query: "? > IS_SPECIALIZATION_OF > ASPECT"
     // This finds all specializations of ASPECT
-    const query = `? > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.ASPECT}`;
+    const query = `?1 > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.ASPECT}`;
 
     const response = await this.portal.queryExecute(
       this.userToken,
@@ -231,7 +231,7 @@ export class AspectOperations extends DomainOperations {
   async getQualificationsForKind(aspectKindUid: number): Promise<Qualification[]> {
     // GEL query: "? > IS_A_QUALIFICATION_OF > {aspectKindUid}"
     // This finds all things that qualify this aspect kind
-    const query = `? > ${IS_A_QUALIFICATION_OF} > ${aspectKindUid}`;
+    const query = `?1 > ${IS_A_QUALIFICATION_OF} > ${aspectKindUid}`;
 
     const response = await this.portal.queryExecute(
       this.userToken,
@@ -310,7 +310,7 @@ export class AspectOperations extends DomainOperations {
   }>> {
     // GEL query: "? > IS_A_QUALIFICATION_OF > ?"
     // Finds all "is a qualification of" relations, filtered by qualification name
-    const query = `? > ${IS_A_QUALIFICATION_OF} > ?`;
+    const query = `?1 > ${IS_A_QUALIFICATION_OF} > ?2`;
 
     const response = await this.portal.queryExecute(
       this.userToken,

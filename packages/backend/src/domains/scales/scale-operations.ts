@@ -55,8 +55,7 @@ export class ScaleOperations extends DomainOperations {
    * ```
    */
   async getUOMs(): Promise<UnitOfMeasure[]> {
-    // Query: "what > IS_A_QUALIFICATION_OF > Scale"
-    const query = `1.? > ${IS_A_QUALIFICATION_OF} > ${SCALE}`;
+    const query = `?1 > ${IS_A_QUALIFICATION_OF} > ${SCALE}`;
 
     const response = await this.portal.queryExecute(
       this.userToken,
@@ -102,9 +101,7 @@ export class ScaleOperations extends DomainOperations {
    * ```
    */
   async searchUOMs(term: string, options?: SearchUOMsOptions): Promise<UnitOfMeasure[]> {
-    // GEL query: "? > IS_A_QUALIFICATION_OF > SCALE"
-    // This finds all qualifications of Scale (i.e., UOMs)
-    const query = `? > ${IS_A_QUALIFICATION_OF} > ${SCALE}`;
+    const query = `?1 > ${IS_A_QUALIFICATION_OF} > ${SCALE}`;
 
     const response = await this.portal.queryExecute(
       this.userToken,
@@ -119,7 +116,7 @@ export class ScaleOperations extends DomainOperations {
             mode: options?.mode || 'contains',
           },
         },
-      }
+      },
     );
 
     // Portal response structure: { success, data: { success, data: { facts } } }

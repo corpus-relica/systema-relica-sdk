@@ -62,7 +62,7 @@ describe('AspectOperations - findKindByQualification', () => {
     const calls = mockPortalClient.getCallsTo('queryExecute');
     expect(calls).toHaveLength(1);
     const [, query, options] = calls[0].args;
-    expect(query).toBe('? > 1726 > ?');
+    expect(query).toBe('?1 > 1726 > ?2');
     expect(options.filterOptions.search.field).toBe('lh_object_name');
     expect(options.filterOptions.search.term).toBe('blue');
   });
