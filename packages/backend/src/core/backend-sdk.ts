@@ -2386,12 +2386,15 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         }
       );
 
-      if (!response.success || !response.data?.facts) {
+      // Portal response may be double-nested: data.data.facts or data.facts
+      const facts = response.data?.data?.facts || response.data?.facts || [];
+
+      if (!response.success || !Array.isArray(facts) || facts.length === 0) {
         return undefined;
       }
 
       // Look for an exact match in the results
-      const match = response.data.facts.find(
+      const match = facts.find(
         (f: any) => String(f.lh_object_name).trim() === formattedValue
       );
 

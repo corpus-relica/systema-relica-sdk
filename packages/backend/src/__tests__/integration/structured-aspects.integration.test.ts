@@ -283,4 +283,85 @@ describe('getAspectsStructured Integration Tests', () => {
       console.log(`  colour: isQualified=${colour!.isQualified}, kindUid=${colour!.kindUid}, kindName=${colour!.kindName}`);
     }, 45000);
   });
+
+  describe('Number entity reuse', () => {
+    let table2Uid: number;
+    let aspect1Uid: number;
+    let aspect2Uid: number;
+
+    beforeAll(async () => {
+      // Create a second physical object
+      const entities = await createTestEntities(portalClient, [
+        { kind: 730044, name: 'test-reuse-obj-001' },
+      ]);
+      table2Uid = entities[0].uid;
+      testEntityUids.push(table2Uid);
+    }, 30000);
+
+    afterAll(async () => {
+      for (const uid of [aspect1Uid, aspect2Uid]) {
+        if (uid) {
+          try { await sdk.physicalObjectOps.removeAspect(tableUid, uid); } catch (_) { /* ignore */ }
+          try { await sdk.physicalObjectOps.removeAspect(table2Uid, uid); } catch (_) { /* ignore */ }
+        }
+      }
+    }, 30000);
+
+    test('should reuse existing number entity when same value is added twice', async () => {
+      // Add width = 120 cm to first object
+      const result1 = await sdk.physicalObjectOps.addAspect(
+        tableUid,
+        WIDTH_KIND_UID,
+        { value: 120, scalarKind: SCALAR_RATIONAL, unit: CM_UNIT, name: 'reuse-width-1' }
+      );
+      aspect1Uid = result1.aspectUid;
+
+      // Get the value entity UID from the first aspect
+      const structured1 = await sdk.physicalObjectOps.getAspectsStructured(tableUid);
+      const width1 = structured1.find((a) => a.uid === aspect1Uid);
+      expect(width1).toBeDefined();
+      expect(width1!.value).toBe('120.00');
+
+      // Pull the raw aspect to get the value entity UID
+      const rawAspect1 = await sdk.get(tableUid, {
+        aspects: {
+          _via: 1727,
+          _array: true,
+          value: { _via: 5025 },
+        },
+      });
+      const rawWidth1 = (rawAspect1.aspects as any[])?.find((a: any) => a._uid === aspect1Uid);
+      const valueUid1 = rawWidth1?.value?._uid;
+      expect(valueUid1).toBeGreaterThan(0);
+
+      console.log(`First aspect: aspectUid=${aspect1Uid}, valueUid=${valueUid1}`);
+
+      // Add width = 120 cm to second object (same value)
+      const result2 = await sdk.physicalObjectOps.addAspect(
+        table2Uid,
+        WIDTH_KIND_UID,
+        { value: 120, scalarKind: SCALAR_RATIONAL, unit: CM_UNIT, name: 'reuse-width-2' }
+      );
+      aspect2Uid = result2.aspectUid;
+
+      // Get the value entity UID from the second aspect
+      const rawAspect2 = await sdk.get(table2Uid, {
+        aspects: {
+          _via: 1727,
+          _array: true,
+          value: { _via: 5025 },
+        },
+      });
+      const rawWidth2 = (rawAspect2.aspects as any[])?.find((a: any) => a._uid === aspect2Uid);
+      const valueUid2 = rawWidth2?.value?._uid;
+      expect(valueUid2).toBeGreaterThan(0);
+
+      console.log(`Second aspect: aspectUid=${aspect2Uid}, valueUid=${valueUid2}`);
+
+      // THE KEY ASSERTION: both aspects should reference the SAME value entity
+      expect(valueUid2).toBe(valueUid1);
+
+      console.log(`✓ Number entity reused: both aspects point to value entity ${valueUid1}`);
+    }, 45000);
+  });
 });
