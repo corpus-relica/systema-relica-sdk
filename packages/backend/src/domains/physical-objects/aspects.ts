@@ -9,7 +9,7 @@
  * - UNRELATED then DELETED when removed (removeAspect) - aspects have no independent existence
  */
 
-import { EntityData, ScalarKinds, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import { EntityData, ScalarKinds, QuintessentialTypes, IS_CLASSIFIED_AS } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /** Relation UID for "has as aspect" */
@@ -288,6 +288,10 @@ export async function getAspectsStructured(
       _via: HAS_AS_ASPECT,
       _array: true,
       name: { _field: 'rh_object_name' },
+      kind: {
+        _via: IS_CLASSIFIED_AS as number,
+        name: { _field: 'rh_object_name' },
+      },
       value: {
         _via: HAS_ON_SCALE_AS_VALUE,
         name: { _field: 'rh_object_name' },
@@ -305,11 +309,10 @@ export async function getAspectsStructured(
   const aspects = (entity.aspects || []) as EntityData[];
 
   return aspects.map((aspect) => {
-    const taxonomy = (aspect._taxonomy || []) as number[];
-    const kindUid = extractKindUid(taxonomy);
-    const kindName = typeof aspect.name === 'object' && aspect.name !== null
-      ? (aspect.name as any).value ?? String(aspect.name)
-      : String(aspect.name || '');
+    // Kind info from IS_CLASSIFIED_AS traversal
+    const kindData = aspect.kind as EntityData | undefined;
+    const kindUid = kindData?._uid as number ?? extractKindUid((aspect._taxonomy || []) as number[]);
+    const kindName = extractFieldValue(kindData?.name) || extractFieldValue(aspect.name) || '';
 
     const qualification = aspect.qualification as EntityData | undefined;
     const valueData = aspect.value as EntityData | undefined;
@@ -317,18 +320,14 @@ export async function getAspectsStructured(
     const hasQualification = qualification != null && qualification._uid != null;
 
     if (hasQualification) {
-      const qualName = typeof qualification!.name === 'object' && qualification!.name !== null
-        ? (qualification!.name as any).value ?? String(qualification!.name)
-        : String(qualification!.name || '');
-
       return {
         uid: aspect._uid,
         kindUid,
         kindName,
         isQualified: true,
-        qualificationName: qualName,
+        qualificationName: extractFieldValue(qualification!.name) || '',
         qualificationUid: qualification!._uid,
-      };
+      } as StructuredAspect;
     }
 
     // Quantified (or empty aspect with no value yet)
@@ -340,19 +339,32 @@ export async function getAspectsStructured(
     };
 
     if (valueData != null && valueData._uid != null) {
-      const valueName = typeof valueData.name === 'object' && valueData.name !== null
-        ? (valueData.name as any).value ?? String(valueData.name)
-        : String(valueData.name || '');
+      result.value = extractFieldValue(valueData.name) || undefined;
+      result.unitName = extractFieldValue(valueData.uom_name) || undefined;
 
-      result.value = valueName;
-      result.unitName = typeof valueData.uom_name === 'object' && valueData.uom_name !== null
-        ? (valueData.uom_name as any).value ?? String(valueData.uom_name)
-        : valueData.uom_name != null ? String(valueData.uom_name) : undefined;
-      result.unitUid = typeof valueData.uom_uid === 'object' && valueData.uom_uid !== null
+      const rawUomUid = typeof valueData.uom_uid === 'object' && valueData.uom_uid !== null
         ? (valueData.uom_uid as any).value
-        : valueData.uom_uid as number | undefined;
+        : valueData.uom_uid;
+      result.unitUid = typeof rawUomUid === 'number' ? rawUomUid : undefined;
     }
 
     return result;
   });
+}
+
+/**
+ * Extract a scalar value from a Portal Pull API V2 field.
+ *
+ * Fields come back as either:
+ *   - `{ _factUid: number, value: string }` (standard Pull V2 wrapper)
+ *   - A plain string (in some contexts)
+ *   - null/undefined
+ */
+function extractFieldValue(field: unknown): string | undefined {
+  if (field == null) return undefined;
+  if (typeof field === 'string') return field;
+  if (typeof field === 'object' && 'value' in (field as any)) {
+    return String((field as any).value);
+  }
+  return String(field);
 }

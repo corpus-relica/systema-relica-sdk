@@ -194,6 +194,40 @@ describe('PhysicalObjectOperations - getAspectsStructured', () => {
     });
   });
 
+  it('should use kind from IS_CLASSIFIED_AS when available', async () => {
+    const { sdk } = createSdk({
+      [OBJECT_UID]: {
+        _uid: OBJECT_UID,
+        _taxonomy: [730000, 730044],
+        aspects: [
+          {
+            _uid: WIDTH_ASPECT_UID,
+            // No _taxonomy on nested aspect (matches real Portal behavior)
+            name: { value: 'width-instance' },
+            kind: {
+              _uid: WIDTH_KIND_UID,
+              name: { value: 'breadth' },
+            },
+            value: {
+              _uid: WIDTH_VALUE_UID,
+              name: { value: '120' },
+              uom_uid: { value: 570423 },
+              uom_name: { value: 'mm' },
+            },
+          },
+        ],
+      },
+    });
+
+    const result = await sdk.physicalObjectOps.getAspectsStructured(OBJECT_UID);
+
+    expect(result).toHaveLength(1);
+    // kindUid and kindName come from the `kind` field (IS_CLASSIFIED_AS), not _taxonomy
+    expect(result[0].kindUid).toBe(WIDTH_KIND_UID);
+    expect(result[0].kindName).toBe('breadth');
+    expect(result[0].value).toBe('120');
+  });
+
   it('should fall back to ASPECT UID when taxonomy has only top-level entries', async () => {
     const { sdk } = createSdk({
       [OBJECT_UID]: {

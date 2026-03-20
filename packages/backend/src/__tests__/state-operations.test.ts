@@ -175,7 +175,7 @@ describe('State Management Operations', () => {
       expect(spec.value._type).toEqual([1726, 928234]); // IS_A_QUALIFICATION_OF + scalar kind
 
       // Verify payload structure
-      expect(payload.value.value).toBe('10'); // Magnitude as string
+      expect(payload.value.name).toBe('10.00'); // Formatted for rational number (2 decimal places)
       expect(payload.value.uom_uid).toBe(920245); // Unit UID
       expect(payload.value._uid).toBe(2); // Temp UID for value entity
       expect(payload._uid).toBe(1); // Temp UID for aspect
@@ -224,7 +224,7 @@ describe('State Management Operations', () => {
       const payload = scaffoldCall[2];
 
       // Verify coordinate value as string in nested value object
-      expect(payload.value.value).toBe('30,0,20');
+      expect(payload.value.name).toBe('30,0,20');
 
       expect(aspectUid).toBe(1000086);
     });
@@ -270,12 +270,12 @@ describe('State Management Operations', () => {
       // Verify spec does NOT have scalar kind classification
       expect(spec.value._type).toBeUndefined();
 
-      // Should only have _via and _field for value without scalar kind
+      // Should only have _via and name._field for value without scalar kind
       expect(spec.value._via).toBe(5025); // HAS_ON_SCALE_AS_VALUE
-      expect(spec.value._field).toBe('rh_object_name');
+      expect(spec.value.name._field).toBe('rh_object_name');
 
       // Verify payload structure
-      expect(payload.value.value).toBe('42');
+      expect(payload.value.name).toBe('42');
       expect(payload.value.uom_uid).toBeUndefined(); // No unit
 
       expect(aspectUid).toBe(1000086);
@@ -283,7 +283,8 @@ describe('State Management Operations', () => {
   });
 
   describe('createAspect - Qualified', () => {
-    it('should create qualified aspect', async () => {
+    it('should create qualified aspect via scaffold + relateEntities', async () => {
+      // Scaffold creates bare aspect (no qualification in spec)
       mockPortal.modelScaffold.mockResolvedValue({
         success: true,
         data: {
@@ -293,11 +294,6 @@ describe('State Management Operations', () => {
               rel_type_uid: 1225,
               rh_object_uid: 123456
             },
-            {
-              lh_object_uid: 1,
-              rel_type_uid: 5020,
-              rh_object_uid: 789
-            }
           ]
         }
       });
@@ -306,6 +302,15 @@ describe('State Management Operations', () => {
         success: true,
         data: {
           created: [{ lh_object_uid: 1000088 }]
+        }
+      });
+
+      // relateEntities creates IS_QUALIFIED_AS relation to existing entity
+      mockPortal.relate.mockResolvedValue({
+        success: true,
+        data: {
+          success: true,
+          fact: { fact_uid: 9999, lh_object_uid: 1000088, rel_type_uid: 5020, rh_object_uid: 789 }
         }
       });
 
@@ -320,11 +325,22 @@ describe('State Management Operations', () => {
       // Verify spec has runtime-enriched type
       expect(spec._type).toEqual([1225, 123456]); // IS_CLASSIFIED_AS + color kind
 
-      // Verify spec has qualification via
-      expect(spec.qualification._via).toBe(5020); // IS_QUALIFIED_AS
+      // Qualified aspects don't include qualification in scaffold spec
+      expect(spec.qualification).toBeUndefined();
+      expect(spec.value).toBeUndefined();
 
-      // Verify payload has qualification UID
-      expect(payload.qualification._uid).toBe(789);
+      // Payload has no qualification (it's created via relateEntities)
+      expect(payload.qualification).toBeUndefined();
+
+      // Verify relateEntities was called with IS_QUALIFIED_AS
+      expect(mockPortal.relate).toHaveBeenCalledWith(
+        expect.any(String), // token
+        1000088,            // aspect UID
+        5020,               // IS_QUALIFIED_AS
+        789,                // qualification UID (green)
+        expect.objectContaining({ effective_from: expect.any(String) }), // metadata
+        expect.anything()   // request context
+      );
 
       expect(aspectUid).toBe(1000088);
     });
