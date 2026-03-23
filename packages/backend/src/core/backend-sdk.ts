@@ -28,6 +28,8 @@ import {
   IS_IN_STATE,
   AuthenticationError,
   ScalarKinds,
+  MethodInvokeParams,
+  MethodInvokeResult,
 } from '@corpus-relica/sdk-protocol';
 import { createHash } from 'crypto';
 import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
@@ -224,6 +226,18 @@ export interface PortalAPIClient {
     },
     requestContext?: PortalRequestContext
   ): Promise<any>;
+
+  /**
+   * Invoke a method on the Archivist method runtime
+   * Maps to POST /method/invoke
+   */
+  invokeMethod(
+    userToken: string,
+    entityUid: number,
+    methodName: string,
+    params?: Record<string, unknown>,
+    requestContext?: PortalRequestContext
+  ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }>;
 
   login(input: BackendAuthLoginInput): Promise<any>;
   refresh(input: BackendAuthRefreshInput): Promise<any>;
@@ -632,6 +646,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ) => this.executePortalWithRefresh(
         userToken,
         token => baseClient.queryExecute(token, query, options, resolveRequestContext(requestContextOverride))
+      ),
+      invokeMethod: (
+        userToken: string,
+        entityUid: number,
+        methodName: string,
+        params?: Record<string, unknown>,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.invokeMethod(token, entityUid, methodName, params, resolveRequestContext(requestContextOverride))
       ),
       login: (input: BackendAuthLoginInput) => baseClient.login(input),
       refresh: (input: BackendAuthRefreshInput) => baseClient.refresh(input),

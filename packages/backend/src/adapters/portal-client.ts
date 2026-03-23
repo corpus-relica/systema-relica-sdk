@@ -6,7 +6,15 @@
  */
 
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
-import { Fact, FactBatchResult, AuthenticationError, CollectionContext } from '@corpus-relica/sdk-protocol';
+import {
+  Fact,
+  FactBatchResult,
+  AuthenticationError,
+  CollectionContext,
+  MethodInvokeResult,
+  MethodRuntimeUnavailableError,
+  MethodInvokeError,
+} from '@corpus-relica/sdk-protocol';
 import type {
   BackendAuthLoginInput,
   BackendAuthLogoutInput,
@@ -553,6 +561,47 @@ export class PortalClient {
     }
 
     return this.makeRequest('POST', '/query/execute', body, userToken, true, requestContext);
+  }
+
+  /**
+   * Invoke a method on the Archivist method runtime
+   * Maps to POST /method/invoke
+   */
+  async invokeMethod(
+    userToken: string,
+    entityUid: number,
+    methodName: string,
+    params?: Record<string, unknown>,
+    requestContext?: PortalRequestContext
+  ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }> {
+    const response = await this.makeRequest<{ createdFacts?: number[]; deletedFacts?: number[]; entityUid?: number }>(
+      'POST',
+      '/method/invoke',
+      { entityUid, methodName, params },
+      userToken,
+      true,
+      requestContext
+    );
+
+    if (!response.success) {
+      // Distinguish "endpoint not found" from "method execution failed"
+      if (response.statusCode === 404 || response.error?.includes('Cannot POST')) {
+        throw new MethodRuntimeUnavailableError(
+          `Method runtime endpoint not available: ${response.error}`,
+          methodName
+        );
+      }
+      throw new MethodInvokeError(
+        response.error || `Method '${methodName}' invocation failed`,
+        methodName,
+        entityUid
+      );
+    }
+
+    return {
+      success: true,
+      data: response.data,
+    };
   }
 
   /**

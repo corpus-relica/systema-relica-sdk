@@ -5,7 +5,7 @@
  * for unit testing domain methods without actual Portal API calls.
  */
 
-import { Fact, FactBatchResult, EntityData } from '@corpus-relica/sdk-protocol';
+import { Fact, FactBatchResult, EntityData, MethodInvokeResult } from '@corpus-relica/sdk-protocol';
 import {
   BackendAuthLoginInput,
   BackendAuthLogoutInput,
@@ -33,6 +33,9 @@ export interface MockPortalConfig {
 
   /** Mock data to return from subtypes() queries */
   subtypesData?: Record<number, any[]>;
+
+  /** Mock result for invokeMethod() */
+  invokeMethodResult?: { success: boolean; data?: MethodInvokeResult; error?: string };
 
   /** Track method calls for assertions */
   trackCalls?: boolean;
@@ -327,6 +330,29 @@ export class MockPortalAPIClient implements PortalAPIClient {
     return {
       success: true,
       facts: [],
+    };
+  }
+
+  async invokeMethod(
+    userToken: string,
+    entityUid: number,
+    methodName: string,
+    params?: Record<string, unknown>,
+    requestContext?: PortalRequestContext
+  ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }> {
+    this.recordCall('invokeMethod', [userToken, entityUid, methodName, params, requestContext]);
+
+    if (this.config.invokeMethodResult) {
+      return this.config.invokeMethodResult;
+    }
+
+    // Default: return success with a mock entity UID
+    return {
+      success: true,
+      data: {
+        createdFacts: [Math.floor(Math.random() * 1000000)],
+        entityUid: Math.floor(Math.random() * 1000000),
+      },
     };
   }
 
