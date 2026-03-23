@@ -124,15 +124,20 @@ export async function addAspect(
     const scalarKind = data.scalarKind ?? ScalarKinds.RATIONAL_NUMBER;
     const valueStr = data.value != null ? String(data.value) : '0';
 
-    const response = await ctx.portal.invokeMethod(token, objectUid, 'addQuantitativeAspect', {
+    const params: Record<string, unknown> = {
       aspectKindUid,
       valueStr,
       scalarKind,
-      unit: data.unit,
-      unitName: data.unitName,
-    });
+    };
+    if (data.unit != null) params.unit = data.unit;
+    if (data.unitName != null) params.unitName = data.unitName;
+
+    const response = await ctx.portal.invokeMethod(token, objectUid, 'addQuantitativeAspect', params);
     result = response.data!;
   }
+
+  // Invalidate cache for the parent object since its aspects changed
+  await ctx.sdk.invalidateCache(objectUid);
 
   return {
     aspectUid: result.entityUid!,

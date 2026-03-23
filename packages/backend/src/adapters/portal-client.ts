@@ -598,9 +598,15 @@ export class PortalClient {
       );
     }
 
+    // Portal returns UIDs as strings from the REST endpoint — coerce to numbers
+    const raw = response.data;
     return {
       success: true,
-      data: response.data,
+      data: {
+        createdFacts: raw?.createdFacts?.map(Number),
+        deletedFacts: raw?.deletedFacts?.map(Number),
+        entityUid: raw?.entityUid != null ? Number(raw.entityUid) : undefined,
+      },
     };
   }
 
