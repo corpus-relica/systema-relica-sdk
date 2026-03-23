@@ -209,14 +209,10 @@ describe('Frontend Token Refresh Lifecycle', () => {
     await sdk.get(9);
 
     expect(seenHeaders[0].Authorization).toBe(`Bearer ${staleToken}`);
-    expect(seenHeaders[0]['x-default-collection-id']).toBe('11');
-    expect(seenHeaders[0]['x-visible-collections']).toBe('11,12');
     expect(seenHeaders[0]['x-environment-id']).toBe('env-a');
 
     const finalHeaders = seenHeaders[seenHeaders.length - 1];
     expect(finalHeaders.Authorization).toBe(`Bearer ${refreshedToken}`);
-    expect(finalHeaders['x-default-collection-id']).toBe('22');
-    expect(finalHeaders['x-visible-collections']).toBe('22,23');
     expect(finalHeaders['x-environment-id']).toBe('env-b');
   });
 
@@ -268,9 +264,7 @@ describe('Frontend Token Refresh Lifecycle', () => {
     await sdk.get(1); // must fetch again under new scope
 
     expect(uidHeaders.get(1)).toHaveLength(2);
-    expect(uidHeaders.get(1)?.[0]['x-default-collection-id']).toBe('11');
     expect(uidHeaders.get(1)?.[0]['x-environment-id']).toBe('env-a');
-    expect(uidHeaders.get(1)?.[1]['x-default-collection-id']).toBe('22');
     expect(uidHeaders.get(1)?.[1]['x-environment-id']).toBe('env-b');
   });
 

@@ -185,6 +185,7 @@ export interface PortalAPIClient {
     lhUid: number,
     relTypeUid: number,
     rhUid: number,
+    additionalFields?: Record<string, any>,
     requestContext?: PortalRequestContext
   ): Promise<any>;
 
@@ -607,10 +608,11 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         lhUid: number,
         relTypeUid: number,
         rhUid: number,
+        additionalFields?: Record<string, any>,
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
         userToken,
-        token => baseClient.unrelate(token, lhUid, relTypeUid, rhUid, resolveRequestContext(requestContextOverride))
+        token => baseClient.unrelate(token, lhUid, relTypeUid, rhUid, additionalFields, resolveRequestContext(requestContextOverride))
       ),
       submitBatch: (
         userToken: string,
@@ -979,6 +981,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
   private getCollectionContext(): CollectionContext | undefined {
     return this.authContext?.collectionContext;
+  }
+
+  /**
+   * Returns the default collection ID for write operations, or undefined if not set.
+   * Used to auto-inject collection_uid into fact payloads.
+   */
+  private getCollectionUidForWrite(): number | undefined {
+    return this.getCollectionContext()?.defaultCollectionId;
   }
 
   private getRequiredCollectionContext(): CollectionContext {
@@ -1673,8 +1683,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
     this.debug('Scaffold facts:', JSON.stringify(scaffoldResponse.data.facts, null, 2));
 
+    // Stamp collection_uid onto scaffolded facts before persist
+    const collectionUid = this.getCollectionUidForWrite();
+    const factsToPresist = collectionUid != null
+      ? scaffoldResponse.data.facts.map((f: any) => ({ ...f, collection_uid: collectionUid }))
+      : scaffoldResponse.data.facts;
+
     // Persist
-    const persistResponse = await this.portal.modelPersist(token, scaffoldResponse.data.facts);
+    const persistResponse = await this.portal.modelPersist(token, factsToPresist);
 
     if (!persistResponse.success) {
       throw new Error(`Event persist failed: ${persistResponse.error}`);
@@ -1742,15 +1758,21 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       throw new Error(`Scaffold failed: ${scaffoldResponse.error}`);
     }
 
+    // Stamp collection_uid onto scaffolded facts before persist
+    const collectionUid = this.getCollectionUidForWrite();
+    const factsToPresist = collectionUid != null
+      ? scaffoldResponse.data.facts.map((f: any) => ({ ...f, collection_uid: collectionUid }))
+      : scaffoldResponse.data.facts;
+
     // Persist
-    const persistResponse = await this.portal.modelPersist(token, scaffoldResponse.data.facts);
+    const persistResponse = await this.portal.modelPersist(token, factsToPresist);
 
     if (!persistResponse.success) {
       throw new Error(`Persist failed: ${persistResponse.error}`);
     }
 
     // Pull back to get full entity
-    const uid = scaffoldResponse.data.facts[0]?.lh_object_uid;
+    const uid = factsToPresist[0]?.lh_object_uid;
     if (!uid) {
       throw new Error('Failed to get entity UID after creation');
     }
@@ -2077,8 +2099,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     const rel = Number(relTypeUid);
     const rh = Number(rhUid);
 
-    // Build metadata with auto-defaulted effective_from
+    // Build metadata with auto-defaulted effective_from and collection_uid
+    const collectionUid = this.getCollectionUidForWrite();
     const enrichedMetadata: Partial<Fact> = {
+      ...(collectionUid != null ? { collection_uid: collectionUid } : {}),
       ...metadata,
       effective_from: metadata?.effective_from || new Date().toISOString(),
     };
@@ -2130,9 +2154,13 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     const rel = Number(relTypeUid);
     const rh = Number(rhUid);
 
+    const collectionUid = this.getCollectionUidForWrite();
     this.debug('Removing relation:', { lhUid: lh, relTypeUid: rel, rhUid: rh });
 
-    const response = await this.portal.unrelate(token, lh, rel, rh);
+    const response = await this.portal.unrelate(
+      token, lh, rel, rh,
+      collectionUid != null ? { collection_uid: collectionUid } : undefined
+    );
 
     if (!response.success) {
       throw new Error(`Failed to remove relation: ${response.error}`);
@@ -2187,9 +2215,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     }
 
     const token = this.ensureToken();
-    this.debug('Submitting batch of', facts.length, 'facts');
+    const collectionUid = this.getCollectionUidForWrite();
 
-    const result = await this.portal.submitBatch(token, facts);
+    // Auto-inject collection_uid onto facts that don't already have one
+    const enrichedFacts = collectionUid != null
+      ? facts.map(f => f.collection_uid != null ? f : { ...f, collection_uid: collectionUid })
+      : facts;
+
+    this.debug('Submitting batch of', enrichedFacts.length, 'facts');
+
+    const result = await this.portal.submitBatch(token, enrichedFacts);
 
     this.debug('Batch submission result:', result);
     return result;
@@ -2344,7 +2379,13 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
 
-    const persistResponse = await this.portal.modelPersist(token, scaffoldResponse.data.facts);
+    // Stamp collection_uid onto scaffolded facts before persist
+    const collectionUid = this.getCollectionUidForWrite();
+    const factsToPresist = collectionUid != null
+      ? scaffoldResponse.data.facts.map((f: any) => ({ ...f, collection_uid: collectionUid }))
+      : scaffoldResponse.data.facts;
+
+    const persistResponse = await this.portal.modelPersist(token, factsToPresist);
 
     this.debug('Persist response:', JSON.stringify(persistResponse, null, 2));
 

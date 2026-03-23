@@ -1003,8 +1003,6 @@ export class RelicaFrontendSDK implements EntityConsumer {
 
     const sessionContext = this.getOptionalSessionContext();
     if (sessionContext) {
-      headers['x-default-collection-id'] = String(sessionContext.collectionContext.defaultCollectionId);
-      headers['x-visible-collections'] = sessionContext.collectionContext.visibleCollections.join(',');
       headers['x-environment-id'] = sessionContext.environmentId;
     }
 

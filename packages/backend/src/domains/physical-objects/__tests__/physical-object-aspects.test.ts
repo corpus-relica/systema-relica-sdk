@@ -64,6 +64,7 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
       expect(params.valueStr).toBe('120');
       expect(params.scalarKind).toBe(ScalarKinds.RATIONAL_NUMBER);
       expect(params.unit).toBe(920245);
+      expect(params.collectionUid).toBe(100); // from TEST_USER_TOKEN defaultCollectionId
 
       expect(result.aspectUid).toBe(MOCK_ASPECT_UID);
       expect(result.factUid).toBe(MOCK_FACT_UID);
@@ -106,6 +107,7 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
       expect(methodName).toBe('addQualifiedAspect');
       expect(params.aspectKindUid).toBe(ASPECT_KIND_UID);
       expect(params.qualificationUid).toBe(QUALIFICATION_UID);
+      expect(params.collectionUid).toBe(100); // from TEST_USER_TOKEN defaultCollectionId
 
       expect(result.aspectUid).toBe(MOCK_ASPECT_UID);
       expect(result.factUid).toBe(MOCK_FACT_UID);

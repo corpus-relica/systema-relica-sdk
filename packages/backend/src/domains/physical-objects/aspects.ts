@@ -107,17 +107,22 @@ export async function addAspect(
     name?: string;
   }
 ): Promise<{ aspectUid: number; factUid: number }> {
-  const token = ctx.sdk._resolveAuthContext().token;
+  const authContext = ctx.sdk._resolveAuthContext();
+  const token = authContext.token;
+  const collectionUid = authContext.collectionContext?.defaultCollectionId;
   const isQualified = data.qualification != null;
 
   let result: MethodInvokeResult;
 
   if (isQualified) {
     // Qualified aspect (e.g., colour=green) → addQualifiedAspect
-    const response = await ctx.portal.invokeMethod(token, objectUid, 'addQualifiedAspect', {
+    const params: Record<string, unknown> = {
       aspectKindUid,
       qualificationUid: data.qualification!,
-    });
+    };
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await ctx.portal.invokeMethod(token, objectUid, 'addQualifiedAspect', params);
     result = response.data!;
   } else {
     // Quantitative aspect (e.g., width=120cm) → addQuantitativeAspect
@@ -131,6 +136,7 @@ export async function addAspect(
     };
     if (data.unit != null) params.unit = data.unit;
     if (data.unitName != null) params.unitName = data.unitName;
+    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await ctx.portal.invokeMethod(token, objectUid, 'addQuantitativeAspect', params);
     result = response.data!;
