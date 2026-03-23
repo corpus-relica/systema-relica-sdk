@@ -214,6 +214,9 @@ export interface Fact {
 
   /** Text value for partial definition facts (descriptions) */
   partial_definition?: string;
+
+  /** Collection UID for scoping facts to a specific collection */
+  collection_uid?: number;
 }
 
 /**

@@ -277,7 +277,7 @@ describe('Auth Context', () => {
         { effective_from: '2024-01-01T00:00:00Z' },
         scopedContext
       );
-      expect(mockPortal.unrelate).toHaveBeenCalledWith(token, 1, 2, 3, scopedContext);
+      expect(mockPortal.unrelate).toHaveBeenCalledWith(token, 1, 2, 3, undefined, scopedContext);
       expect(mockPortal.submitBatch).toHaveBeenCalledWith(token, [], scopedContext);
       expect(mockPortal.subtypes).toHaveBeenCalledWith(token, 2, scopedContext);
       expect(mockPortal.queryExecute).toHaveBeenCalledWith(token, '1.? > 1726 > 1733', undefined, scopedContext);

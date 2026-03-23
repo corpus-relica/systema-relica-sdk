@@ -10,7 +10,6 @@ import {
   Fact,
   FactBatchResult,
   AuthenticationError,
-  CollectionContext,
   MethodInvokeResult,
   MethodRuntimeUnavailableError,
   MethodInvokeError,
@@ -34,7 +33,6 @@ export interface PortalClientConfig {
   baseUrl: string;
   apiToken?: string;
   debug?: boolean;
-  collectionContext?: CollectionContext;
   environmentId?: string;
 }
 
@@ -78,12 +76,7 @@ export class PortalClient {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const effectiveCollectionContext = requestContext?.collectionContext || this.config.collectionContext;
     const effectiveEnvironmentId = requestContext?.environmentId || this.config.environmentId;
-    if (effectiveCollectionContext) {
-      headers['x-default-collection-id'] = String(effectiveCollectionContext.defaultCollectionId);
-      headers['x-visible-collections'] = effectiveCollectionContext.visibleCollections.join(',');
-    }
     if (effectiveEnvironmentId) {
       headers['x-environment-id'] = effectiveEnvironmentId;
     }
@@ -293,6 +286,7 @@ export class PortalClient {
     lhUid: number,
     relTypeUid: number,
     rhUid: number,
+    additionalFields?: Record<string, any>,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
@@ -302,6 +296,7 @@ export class PortalClient {
         lh_object_uid: lhUid,
         rel_type_uid: relTypeUid,
         rh_object_uid: rhUid,
+        ...additionalFields,
       },
       userToken,
       true,

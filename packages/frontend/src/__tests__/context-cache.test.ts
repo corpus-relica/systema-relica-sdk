@@ -83,9 +83,10 @@ describe('Frontend Context And Cache Scoping', () => {
     expect(onSessionContextChanged).toHaveBeenCalledTimes(1);
 
     const headers = (sdk as any).getHeaders();
-    expect(headers['x-default-collection-id']).toBe('101');
-    expect(headers['x-visible-collections']).toBe('100,101');
     expect(headers['x-environment-id']).toBe('env-a');
+    // collection headers removed — collection flows on payload, not headers
+    expect(headers['x-default-collection-id']).toBeUndefined();
+    expect(headers['x-visible-collections']).toBeUndefined();
   });
 
   it('should fail closed when JWT scope claims omit environmentId', () => {
@@ -100,16 +101,17 @@ describe('Frontend Context And Cache Scoping', () => {
       .toThrow('environmentId');
   });
 
-  it('should include token-derived collection and environment metadata in request headers', () => {
+  it('should include token-derived environment metadata in request headers', () => {
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
       token: createValidToken(),
     });
 
     const headers = (sdk as any).getHeaders();
     expect(headers['Authorization']).toContain('Bearer ');
-    expect(headers['x-default-collection-id']).toBe('100');
-    expect(headers['x-visible-collections']).toBe('100,101');
     expect(headers['x-environment-id']).toBe('env-a');
+    // collection headers removed — collection flows on payload, not headers
+    expect(headers['x-default-collection-id']).toBeUndefined();
+    expect(headers['x-visible-collections']).toBeUndefined();
   });
 
   it('should generate scope-aware cache keys', () => {

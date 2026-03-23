@@ -208,7 +208,8 @@ describe('Core Primitive Operations', () => {
         5448,
         87,
         expect.objectContaining({
-          effective_from: expect.any(String)
+          effective_from: expect.any(String),
+          collection_uid: 100,
         }),
         testScopeContext
       );
@@ -285,9 +286,11 @@ describe('Core Primitive Operations', () => {
 
       const result = await sdk.submitFactBatch(facts);
 
+      // Facts should have collection_uid auto-injected
+      const expectedFacts = facts.map(f => ({ ...f, collection_uid: 100 }));
       expect(mockPortal.submitBatch).toHaveBeenCalledWith(
         TEST_USER_TOKEN,
-        facts,
+        expectedFacts,
         testScopeContext
       );
       expect(result.success).toBe(true);
