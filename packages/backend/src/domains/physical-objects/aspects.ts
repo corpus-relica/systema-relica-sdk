@@ -9,7 +9,13 @@
  * - UNRELATED then DELETED when removed (removeAspect) - aspects have no independent existence
  */
 
-import { EntityData, ScalarKinds, QuintessentialTypes, IS_CLASSIFIED_AS } from '@corpus-relica/sdk-protocol';
+import {
+  EntityData,
+  ScalarKinds,
+  QuintessentialTypes,
+  IS_CLASSIFIED_AS,
+  MethodInvokeResult,
+} from '@corpus-relica/sdk-protocol';
 import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /** Relation UID for "has as aspect" */
@@ -101,19 +107,42 @@ export async function addAspect(
     name?: string;
   }
 ): Promise<{ aspectUid: number; factUid: number }> {
-  // Default scalarKind to RATIONAL_NUMBER for quantified aspects
-  const resolvedData = {
-    ...data,
-    scalarKind: data.scalarKind ?? ScalarKinds.RATIONAL_NUMBER,
+  const token = ctx.sdk._resolveAuthContext().token;
+  const isQualified = data.qualification != null;
+
+  let result: MethodInvokeResult;
+
+  if (isQualified) {
+    // Qualified aspect (e.g., colour=green) → addQualifiedAspect
+    const response = await ctx.portal.invokeMethod(token, objectUid, 'addQualifiedAspect', {
+      aspectKindUid,
+      qualificationUid: data.qualification!,
+    });
+    result = response.data!;
+  } else {
+    // Quantitative aspect (e.g., width=120cm) → addQuantitativeAspect
+    const scalarKind = data.scalarKind ?? ScalarKinds.RATIONAL_NUMBER;
+    const valueStr = data.value != null ? String(data.value) : '0';
+
+    const params: Record<string, unknown> = {
+      aspectKindUid,
+      valueStr,
+      scalarKind,
+    };
+    if (data.unit != null) params.unit = data.unit;
+    if (data.unitName != null) params.unitName = data.unitName;
+
+    const response = await ctx.portal.invokeMethod(token, objectUid, 'addQuantitativeAspect', params);
+    result = response.data!;
+  }
+
+  // Invalidate cache for the parent object since its aspects changed
+  await ctx.sdk.invalidateCache(objectUid);
+
+  return {
+    aspectUid: result.entityUid!,
+    factUid: result.createdFacts?.[0] ?? 0,
   };
-
-  // 1. Create the aspect entity using SDK primitive (scaffold + persist)
-  const aspectUid = await ctx.sdk.createAspect(aspectKindUid, resolvedData);
-
-  // 2. Relate aspect to physical object via HAS_AS_ASPECT
-  const factUid = await ctx.sdk.relateEntities(objectUid, HAS_AS_ASPECT, aspectUid);
-
-  return { aspectUid, factUid };
 }
 
 /**

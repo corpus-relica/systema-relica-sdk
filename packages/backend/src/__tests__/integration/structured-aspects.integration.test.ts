@@ -23,7 +23,7 @@ import {
 const COLOUR_KIND_UID = 550003;   // "colour" — qualified aspect kind
 const WIDTH_KIND_UID = 550464;    // "width" / "breadth" — quantified aspect kind
 const HEIGHT_KIND_UID = 550465;   // "height" — quantified aspect kind
-const CM_UNIT = 920245;           // centimeter UOM
+const CM_UNIT = 570399;           // centimeter UOM
 const SCALAR_RATIONAL = 928234;   // rational number with two decimals
 
 describe('getAspectsStructured Integration Tests', () => {

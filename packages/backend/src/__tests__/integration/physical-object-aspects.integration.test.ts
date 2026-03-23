@@ -27,7 +27,7 @@ const HEIGHT_ASPECT_KIND = 550465;
 const SCALAR_RATIONAL_TWO_DECIMALS = 928234;
 
 // Unit of measure UIDs
-const CM_UNIT = 920245;
+const CM_UNIT = 570399;
 
 describe('Physical Object Aspect Integration Tests', () => {
   let portalClient: PortalAPITestClient;

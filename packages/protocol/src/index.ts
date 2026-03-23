@@ -30,3 +30,6 @@ export * from './scalars';
 
 // Errors
 export * from './errors';
+
+// Method runtime
+export * from './methods';

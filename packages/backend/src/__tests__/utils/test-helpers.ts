@@ -4,7 +4,7 @@
  * Utility functions for unit tests
  */
 
-import { EntityData, Fact } from '@corpus-relica/sdk-protocol';
+import { EntityData, Fact, MethodInvokeResult } from '@corpus-relica/sdk-protocol';
 import { MockPortalAPIClient, createMockPortalClient } from '../../adapters/__mocks__/portal-adapter.mock';
 import { InMemoryCacheAdapter } from '../../adapters/cache-adapter';
 import { InMemoryPubSubAdapter } from '../../adapters/pubsub-adapter';
@@ -18,6 +18,7 @@ export function createTestPortalClient(config?: {
   scaffoldData?: EntityData;
   submitBatchResult?: any;
   subtypesData?: Record<number, any[]>;
+  invokeMethodResult?: { success: boolean; data?: MethodInvokeResult; error?: string };
 }): MockPortalAPIClient {
   return createMockPortalClient(config);
 }
