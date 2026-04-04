@@ -604,6 +604,9 @@ export class PortalClient {
         createdFacts: raw?.createdFacts?.map(Number),
         deletedFacts: raw?.deletedFacts?.map(Number),
         entityUid: raw?.entityUid != null ? Number(raw.entityUid) : undefined,
+        // Pass through resolution layer data for read operations
+        entities: responseData?.entities,
+        facts: responseData?.facts,
       },
     };
   }
