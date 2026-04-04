@@ -147,11 +147,26 @@ export class OccurrenceOperations extends DomainOperations {
     occurrenceUid: number,
     participantUid: number
   ): Promise<number> {
-    return await this.sdk.relateEntities(
+    const authContext = this.sdk._resolveAuthContext();
+    const params: Record<string, unknown> = {
+      participantUid,
+    };
+
+    const collectionUid = authContext.collectionContext?.defaultCollectionId;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      authContext.token,
       occurrenceUid,
-      INVOLVEMENT_AS_PARTICIPANT,
-      participantUid
+      'addParticipant',
+      params
     );
+
+    // Invalidate cache for both entities since their relations changed
+    await this.sdk.invalidateCache(occurrenceUid);
+    await this.sdk.invalidateCache(participantUid);
+
+    return response.data?.createdFacts?.[0] ?? 0;
   }
 
   /**

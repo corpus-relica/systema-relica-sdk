@@ -32,9 +32,16 @@ const BOLT_UID = 20005; // Another screw-level part
 
 describe('PhysicalObjectOperations - Composition Operations', () => {
   describe('makePartOf()', () => {
-    it('should call portal.relate with correct arguments (part, IS_PART_OF, whole)', async () => {
+    it('should call portal.invokeMethod with correct arguments', async () => {
       // Arrange
-      const mockPortalClient = createTestPortalClient({});
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: {
+            createdFacts: [91001],
+          },
+        },
+      });
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
@@ -44,35 +51,48 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const result = await sdk.physicalObjectOps.makePartOf(SCREW_UID, WHEEL_UID);
 
       // Assert
-      const calls = mockPortalClient.getCallsTo('relate');
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
       expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
-      expect(calls[0].args[1]).toBe(SCREW_UID); // Left-hand: part
-      expect(calls[0].args[2]).toBe(IS_PART_OF); // Relation type
-      expect(calls[0].args[3]).toBe(WHEEL_UID); // Right-hand: whole
-      expect(result).toHaveProperty('factUid');
+      expect(calls[0].args[1]).toBe(SCREW_UID);
+      expect(calls[0].args[2]).toBe('makePartOf');
+      expect(calls[0].args[3]).toEqual({
+        wholeUid: WHEEL_UID,
+        collectionUid: 100,
+      });
+      expect(result.factUid).toBe(91001);
     });
   });
 
   describe('addPart()', () => {
-    it('should be an alias for makePartOf with reversed argument order', async () => {
+    it('should delegate to makePartOf with reversed argument order', async () => {
       // Arrange
-      const mockPortalClient = createTestPortalClient({});
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: {
+            createdFacts: [91002],
+          },
+        },
+      });
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
       const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
-      // Act - addPart(whole, part) should create same fact as makePartOf(part, whole)
+      // Act - addPart(whole, part) should delegate to makePartOf(part, whole)
       const result = await sdk.physicalObjectOps.addPart(WHEEL_UID, SCREW_UID);
 
-      // Assert - same fact should be created: SCREW is part of WHEEL
-      const calls = mockPortalClient.getCallsTo('relate');
+      // Assert - same invokeMethod call as makePartOf(SCREW, WHEEL)
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      expect(calls[0].args[1]).toBe(SCREW_UID); // Part (left-hand)
-      expect(calls[0].args[2]).toBe(IS_PART_OF);
-      expect(calls[0].args[3]).toBe(WHEEL_UID); // Whole (right-hand)
-      expect(result).toHaveProperty('factUid');
+      expect(calls[0].args[1]).toBe(SCREW_UID);
+      expect(calls[0].args[2]).toBe('makePartOf');
+      expect(calls[0].args[3]).toEqual({
+        wholeUid: WHEEL_UID,
+        collectionUid: 100,
+      });
+      expect(result.factUid).toBe(91002);
     });
   });
 
