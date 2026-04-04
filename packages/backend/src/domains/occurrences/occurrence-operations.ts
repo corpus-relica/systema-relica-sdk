@@ -141,9 +141,8 @@ export class OccurrenceOperations extends DomainOperations {
       kindUid: data.kindUid ?? QuintessentialTypes.OCCURRENCE,
     };
 
-    if (data.participants && data.participants.length > 0) {
-      params.participants = data.participants;
-    }
+    // Always pass participants array (method runtime's for_each requires it)
+    params.participants = data.participants ?? [];
 
     if (data.startMs != null) {
       params.startTime = data.startMs.toString();

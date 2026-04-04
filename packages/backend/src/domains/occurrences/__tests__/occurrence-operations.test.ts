@@ -207,9 +207,9 @@ describe('OccurrenceOperations', () => {
       expect(calls[0].args[3]).toEqual({
         name: 'Team Standup',
         kindUid: QuintessentialTypes.OCCURRENCE,
+        participants: [123, 456],
         startTime: '1000000',
         endTime: '2000000',
-        participants: [123, 456],
         collectionUid: 100,
       });
     });
@@ -242,6 +242,8 @@ describe('OccurrenceOperations', () => {
       const params = calls[0].args[3];
       expect(params.startTime).toBeUndefined();
       expect(params.endTime).toBeUndefined();
+      // participants always sent (method runtime requires it for for_each)
+      expect(params.participants).toEqual([]);
     });
 
     it('should default endTime to startTime when endMs not provided', async () => {
