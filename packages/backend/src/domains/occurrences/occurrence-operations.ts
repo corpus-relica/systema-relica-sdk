@@ -147,16 +147,15 @@ export class OccurrenceOperations extends DomainOperations {
     occurrenceUid: number,
     participantUid: number
   ): Promise<number> {
-    const authContext = this.sdk._resolveAuthContext();
+    const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = {
       participantUid,
     };
 
-    const collectionUid = authContext.collectionContext?.defaultCollectionId;
     if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
-      authContext.token,
+      token,
       occurrenceUid,
       'addParticipant',
       params
@@ -286,11 +285,28 @@ export class OccurrenceOperations extends DomainOperations {
       throw new Error('Name is required');
     }
 
-    const newKindUid = await this.sdk.specializeKind(
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = {
+      name: data.name,
+      supertypeUid: QuintessentialTypes.OCCURRENCE,
+    };
+    if (data.description) params.description = data.description;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
       QuintessentialTypes.OCCURRENCE,
-      data.name,
-      data.description
+      'createKind',
+      params
     );
+
+    const newKindUid = response.data?.entityUid;
+    if (!newKindUid) {
+      throw new Error('Failed to create kind \u2014 no entityUid in response');
+    }
+
+    // Invalidate cache for the supertype (its subtypes list changed)
+    await this.sdk.invalidateCache(QuintessentialTypes.OCCURRENCE);
 
     const spec = {
       name: { _field: 'lh_object_name' },

@@ -129,12 +129,28 @@ export class AspectOperations extends DomainOperations {
       throw new Error('Name is required');
     }
 
-    // Use specializeKind primitive to create the kind atomically
-    const newKindUid = await this.sdk.specializeKind(
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = {
+      name: data.name,
+      supertypeUid: QuintessentialTypes.ASPECT,
+    };
+    if (data.description) params.description = data.description;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
       QuintessentialTypes.ASPECT,
-      data.name,
-      data.description
+      'createKind',
+      params
     );
+
+    const newKindUid = response.data?.entityUid;
+    if (!newKindUid) {
+      throw new Error('Failed to create kind \u2014 no entityUid in response');
+    }
+
+    // Invalidate cache for the supertype (its subtypes list changed)
+    await this.sdk.invalidateCache(QuintessentialTypes.ASPECT);
 
     // Pull back full entity data with basic spec
     const spec = {

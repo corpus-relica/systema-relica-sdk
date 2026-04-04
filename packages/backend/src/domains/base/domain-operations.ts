@@ -45,4 +45,19 @@ export abstract class DomainOperations {
   protected get portal(): PortalAPIClient {
     return this.sdk.portal;
   }
+
+  /**
+   * Get method-runtime invocation context from the SDK auth context.
+   */
+  protected getMethodInvocationContext(): {
+    token: string;
+    collectionUid?: number;
+  } {
+    const authContext = this.sdk._resolveAuthContext();
+
+    return {
+      token: authContext.token,
+      collectionUid: authContext.collectionContext?.defaultCollectionId,
+    };
+  }
 }
