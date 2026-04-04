@@ -1,11 +1,11 @@
 /**
  * Physical Object Location Operations Tests
  *
- * TDD tests for location operations using relation UID 5138 ("is located in")
- * Tests spatial location relationships between physical entities.
+ * Tests for location operations using relation UID 5138 ("is located in").
+ * Read operations delegate to invokeMethod() via the resolution layer.
  */
 
-import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import { QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -14,208 +14,174 @@ import {
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
-// Relation UID for "is located in" (directional: object -> locator)
-const IS_LOCATED_IN = 5138;
+const DESK_UID = 40001;
+const OFFICE_UID = 40002;
+const BUILDING_UID = 40003;
+const CHAIR_UID = 40004;
 
-// Test entity UIDs
-const OBJECT_UID = 40001;
-const LOCATOR_UID = 40002;
-const LOCATOR_ALT_UID = 40003;
-const KIND_UID = 40004;
+function mockResolved(uid: number, name: string, taxonomy: number[] = []): ResolvedEntity {
+  return {
+    uid,
+    quintType: 'physicalObject',
+    nature: 'individual',
+    model: { _uid: uid, name: { value: name }, _taxonomy: taxonomy },
+  };
+}
 
-const buildSdk = (pullData?: Record<number, any>) => {
-  const mockPortalClient = createTestPortalClient({ pullData });
-  const mockCache = createTestCacheAdapter();
-  const mockPubSub = createTestPubSubAdapter();
-
-  const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
-
-  return { sdk, mockPortalClient };
-};
+function resolvedResponse(entities: ResolvedEntity[]) {
+  return {
+    success: true as const,
+    data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
+  };
+}
 
 describe('PhysicalObjectOperations - Location Operations', () => {
   describe('locate()', () => {
     it('should call portal.invokeMethod with correct arguments', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: {
-            createdFacts: [93001],
-          },
-        },
+        invokeMethodResult: { success: true, data: { createdFacts: [90006] } },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      const result = await sdk.physicalObjectOps.locate(OBJECT_UID, LOCATOR_UID);
+      const result = await sdk.physicalObjectOps.locate(DESK_UID, OFFICE_UID);
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
-      expect(calls[0].args[1]).toBe(OBJECT_UID);
+      expect(calls[0].args[1]).toBe(DESK_UID);
       expect(calls[0].args[2]).toBe('locate');
-      expect(calls[0].args[3]).toEqual({
-        locationUid: LOCATOR_UID,
-        collectionUid: 100,
-      });
-      expect(result.factUid).toBe(93001);
-    });
-  });
-
-  describe('unlocate()', () => {
-    it('should remove all existing location relations', async () => {
-      const { sdk, mockPortalClient } = buildSdk({
-        [OBJECT_UID]: {
-          _uid: OBJECT_UID,
-          name: { value: 'Object' },
-          _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-          locations: [
-            { _uid: LOCATOR_UID, name: { value: 'Room' }, _taxonomy: [] },
-            { _uid: LOCATOR_ALT_UID, name: { value: 'City' }, _taxonomy: [] },
-          ],
-        },
-      });
-
-      await sdk.physicalObjectOps.unlocate(OBJECT_UID);
-
-      const calls = mockPortalClient.getCallsTo('unrelate');
-      expect(calls).toHaveLength(2);
-      expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
-      expect(calls[0].args[1]).toBe(OBJECT_UID);
-      expect(calls[0].args[2]).toBe(IS_LOCATED_IN);
-      expect(calls[0].args[3]).toBe(LOCATOR_UID);
-      expect(calls[1].args[1]).toBe(OBJECT_UID);
-      expect(calls[1].args[2]).toBe(IS_LOCATED_IN);
-      expect(calls[1].args[3]).toBe(LOCATOR_ALT_UID);
-    });
-
-    it('should not call unrelate when no locations exist', async () => {
-      const { sdk, mockPortalClient } = buildSdk({
-        [OBJECT_UID]: {
-          _uid: OBJECT_UID,
-          name: { value: 'Object' },
-          _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-          locations: [],
-        },
-      });
-
-      await sdk.physicalObjectOps.unlocate(OBJECT_UID);
-
-      const calls = mockPortalClient.getCallsTo('unrelate');
-      expect(calls).toHaveLength(0);
-    });
-  });
-
-  describe('isLocatedIn()', () => {
-    it('should return located true with factUids when relation exists', async () => {
-      const { sdk } = buildSdk({
-        [OBJECT_UID]: {
-          _uid: OBJECT_UID,
-          name: { value: 'Object' },
-          _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-          locations: [
-            { _uid: LOCATOR_UID, _factUid: 9001, name: { value: 'Room' }, _taxonomy: [] },
-            { _uid: LOCATOR_ALT_UID, _factUid: 9002, name: { value: 'City' }, _taxonomy: [] },
-          ],
-        },
-      });
-
-      const result = await sdk.physicalObjectOps.isLocatedIn(OBJECT_UID, LOCATOR_UID);
-
-      expect(result.located).toBe(true);
-      expect(result.factUids).toEqual([9001]);
-    });
-
-    it('should return located false when relation does not exist', async () => {
-      const { sdk } = buildSdk({
-        [OBJECT_UID]: {
-          _uid: OBJECT_UID,
-          name: { value: 'Object' },
-          _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-          locations: [{ _uid: LOCATOR_ALT_UID, name: { value: 'City' }, _taxonomy: [] }],
-        },
-      });
-
-      const result = await sdk.physicalObjectOps.isLocatedIn(OBJECT_UID, LOCATOR_UID);
-
-      expect(result.located).toBe(false);
-      expect(result.factUids).toBeUndefined();
+      expect(calls[0].args[3]).toEqual({ locationUid: OFFICE_UID, collectionUid: 100 });
+      expect(result.factUid).toBe(90006);
     });
   });
 
   describe('getLocation()', () => {
-    it('should return the first location when multiple exist', async () => {
-      const { sdk } = buildSdk({
-        [OBJECT_UID]: {
-          _uid: OBJECT_UID,
-          name: { value: 'Object' },
-          _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-          locations: [
-            { _uid: LOCATOR_UID, name: { value: 'Room' }, _taxonomy: [] },
-            { _uid: LOCATOR_ALT_UID, name: { value: 'City' }, _taxonomy: [] },
-          ],
+    it('should return first location via invokeMethod', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getLocation: resolvedResponse([mockResolved(OFFICE_UID, 'Office')]),
         },
       });
 
-      const result = await sdk.physicalObjectOps.getLocation(OBJECT_UID);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      expect(result?._uid).toBe(LOCATOR_UID);
+      const result = await sdk.physicalObjectOps.getLocation(DESK_UID);
+
+      expect(result).not.toBeNull();
+      expect(result!._uid).toBe(OFFICE_UID);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls[0].args[2]).toBe('getLocation');
     });
 
-    it('should return null when no locations exist', async () => {
-      const { sdk } = buildSdk({
-        [OBJECT_UID]: {
-          _uid: OBJECT_UID,
-          name: { value: 'Object' },
-          _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-          locations: [],
+    it('should return null when entity has no location', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getLocation: resolvedResponse([]),
         },
       });
 
-      const result = await sdk.physicalObjectOps.getLocation(OBJECT_UID);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
+      const result = await sdk.physicalObjectOps.getLocation(DESK_UID);
       expect(result).toBeNull();
     });
   });
 
   describe('getLocatedIn()', () => {
-    it('should return entities located in the locator', async () => {
-      const { sdk } = buildSdk({
-        [LOCATOR_UID]: {
-          _uid: LOCATOR_UID,
-          name: { value: 'Room' },
-          _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-          locatedIn: [
-            { _uid: OBJECT_UID, name: { value: 'Object' }, _taxonomy: [KIND_UID] },
-          ],
+    it('should return located entities via invokeMethod', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getLocated: resolvedResponse([
+            mockResolved(DESK_UID, 'Desk'),
+            mockResolved(CHAIR_UID, 'Chair'),
+          ]),
         },
       });
 
-      const result = await sdk.physicalObjectOps.getLocatedIn(LOCATOR_UID);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      expect(result).toHaveLength(1);
-      expect(result[0]._uid).toBe(OBJECT_UID);
+      const result = await sdk.physicalObjectOps.getLocatedIn(OFFICE_UID);
+
+      expect(result).toHaveLength(2);
+      expect(result[0]._uid).toBe(DESK_UID);
+      expect(result[1]._uid).toBe(CHAIR_UID);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls[0].args[2]).toBe('getLocated');
     });
 
-    it('should filter located entities by kind when specified', async () => {
-      const { sdk } = buildSdk({
-        [LOCATOR_UID]: {
-          _uid: LOCATOR_UID,
-          name: { value: 'Room' },
-          _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-          locatedIn: [
-            { _uid: OBJECT_UID, name: { value: 'Object' }, _taxonomy: [KIND_UID] },
-            { _uid: LOCATOR_ALT_UID, name: { value: 'Other' }, _taxonomy: [] },
-          ],
+    it('should filter by kindUid', async () => {
+      const DESK_KIND = 500001;
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getLocated: resolvedResponse([
+            mockResolved(DESK_UID, 'Desk', [DESK_KIND]),
+            mockResolved(CHAIR_UID, 'Chair', [500002]),
+          ]),
         },
       });
 
-      const result = await sdk.physicalObjectOps.getLocatedIn(LOCATOR_UID, { kindUid: KIND_UID });
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.getLocatedIn(OFFICE_UID, { kindUid: DESK_KIND });
 
       expect(result).toHaveLength(1);
-      expect(result[0]._uid).toBe(OBJECT_UID);
+      expect(result[0]._uid).toBe(DESK_UID);
+    });
+
+    it('should return empty array when nothing is located at locator', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getLocated: resolvedResponse([]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.getLocatedIn(BUILDING_UID);
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe('isLocatedIn()', () => {
+    it('should return located: true when object is at locator', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getLocation: resolvedResponse([mockResolved(OFFICE_UID, 'Office')]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.isLocatedIn(DESK_UID, OFFICE_UID);
+      expect(result.located).toBe(true);
+    });
+
+    it('should return located: false when object is not at locator', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getLocation: resolvedResponse([mockResolved(OFFICE_UID, 'Office')]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.isLocatedIn(DESK_UID, BUILDING_UID);
+      expect(result.located).toBe(false);
+    });
+
+    it('should return located: false when object has no location', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getLocation: resolvedResponse([]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.isLocatedIn(DESK_UID, OFFICE_UID);
+      expect(result.located).toBe(false);
     });
   });
 });

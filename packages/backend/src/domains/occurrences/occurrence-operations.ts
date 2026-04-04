@@ -12,6 +12,7 @@ import {
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { EVENT_SPEC } from '../../specs/event-spec';
+import { extractResolvedEntities } from '../../utils/resolved-mapper';
 
 /**
  * Default spec for occurrence queries
@@ -242,8 +243,10 @@ export class OccurrenceOperations extends DomainOperations {
    * console.log(participants); // [{ _uid: 123, name: "John" }, ...]
    */
   async getParticipants(occurrenceUid: number): Promise<EntityData[]> {
-    const event = await this.getEvent(occurrenceUid);
-    return event.participants || [];
+    const { token } = this.getMethodInvocationContext();
+
+    const response = await this.portal.invokeMethod(token, occurrenceUid, 'getParticipants', {});
+    return extractResolvedEntities(response.data);
   }
 
   /**
@@ -258,12 +261,15 @@ export class OccurrenceOperations extends DomainOperations {
    * console.log(kinds); // [{ uid: 123, name: "Meeting", ... }, ...]
    */
   async getKinds(): Promise<any[]> {
-    const response = await this.portal.subtypes(
-      this.userToken,
-      QuintessentialTypes.OCCURRENCE
-    );
+    const { token } = this.getMethodInvocationContext();
 
-    return response.data?.subtypes || [];
+    const response = await this.portal.invokeMethod(
+      token,
+      QuintessentialTypes.OCCURRENCE,
+      'getSubtypes',
+      {}
+    );
+    return extractResolvedEntities(response.data);
   }
 
   /**

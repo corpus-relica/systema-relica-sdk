@@ -32,12 +32,62 @@ export interface MethodInvokeParams {
 }
 
 /**
- * Result of a successful method invocation.
+ * Result of a successful method invocation (write operations).
  */
 export interface MethodInvokeResult {
   createdFacts?: number[];
   deletedFacts?: number[];
   entityUid?: number;
+  /** Hydrated entities from the resolution layer (read operations). */
+  entities?: ResolvedEntity[];
+  /** Resolved facts from the resolution layer (read operations). */
+  facts?: ResolvedFact[];
+}
+
+// =====================================================
+// RESOLUTION LAYER TYPES
+// =====================================================
+
+/** Quintessential type categories. */
+export type QuintessentialTypeName =
+  | 'physicalObject'
+  | 'aspect'
+  | 'occurrence'
+  | 'role'
+  | 'relation'
+  | 'state';
+
+/** Entity nature: individual instance or kind (type). */
+export type EntityNature = 'individual' | 'kind';
+
+/**
+ * A resolved entity from the method runtime resolution layer.
+ * Contains the entity UID, its detected type/nature, and the
+ * hydrated model pulled with the canonical spec.
+ */
+export interface ResolvedEntity {
+  uid: number;
+  quintType: QuintessentialTypeName;
+  nature: EntityNature;
+  /** Hydrated model from Pull with canonical spec. */
+  model: Record<string, any>;
+  /**
+   * Relation fact UID from the query that found this entity.
+   * Present on read-operation results — the fact that relates this entity
+   * to the queried entity. Needed for removal operations (disconnect, takeOut, etc.).
+   * Stitched by PortalClient from raw.queryResults.
+   */
+  _queryFactUid?: number;
+}
+
+/**
+ * A resolved fact from the method runtime resolution layer.
+ */
+export interface ResolvedFact {
+  _factUid: number;
+  lh: { _uid: number; name: string };
+  rel: { _uid: number; name: string };
+  rh: { _uid: number; name: string };
 }
 
 // =====================================================

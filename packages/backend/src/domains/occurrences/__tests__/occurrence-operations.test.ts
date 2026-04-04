@@ -4,7 +4,7 @@
  * Tests for addParticipant delegation to method runtime.
  */
 
-import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import { QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -277,6 +277,90 @@ describe('OccurrenceOperations', () => {
       const result = await sdk.occurrences.createEvent({ name: 'Pull Test' });
 
       expect(result._uid).toBe(MOCK_EVENT_UID);
+    });
+  });
+
+  describe('getParticipants()', () => {
+    function mockResolved(uid: number, name: string): ResolvedEntity {
+      return {
+        uid,
+        quintType: 'physicalObject',
+        nature: 'individual',
+        model: { _uid: uid, name: { value: name }, _taxonomy: [] },
+      };
+    }
+
+    function resolvedResponse(entities: ResolvedEntity[]) {
+      return {
+        success: true as const,
+        data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
+      };
+    }
+
+    it('should return participants via invokeMethod', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getParticipants: resolvedResponse([
+            mockResolved(50010, 'Alice'),
+            mockResolved(50011, 'Bob'),
+          ]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.occurrences.getParticipants(OCCURRENCE_UID);
+
+      expect(result).toHaveLength(2);
+      expect(result[0]._uid).toBe(50010);
+      expect(result[1]._uid).toBe(50011);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls[0].args[2]).toBe('getParticipants');
+    });
+
+    it('should return empty array when no participants', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getParticipants: resolvedResponse([]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.occurrences.getParticipants(OCCURRENCE_UID);
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe('getKinds()', () => {
+    function resolvedResponse(entities: ResolvedEntity[]) {
+      return {
+        success: true as const,
+        data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
+      };
+    }
+
+    it('should call invokeMethod with getSubtypes on OCCURRENCE kind', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getSubtypes: resolvedResponse([
+            { uid: 70001, quintType: 'occurrence', nature: 'kind', model: { _uid: 70001, name: { value: 'Meeting' }, _taxonomy: [] } },
+            { uid: 70002, quintType: 'occurrence', nature: 'kind', model: { _uid: 70002, name: { value: 'Workshop' }, _taxonomy: [] } },
+          ]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.occurrences.getKinds();
+
+      expect(result).toHaveLength(2);
+      expect(result[0]._uid).toBe(70001);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls[0].args[1]).toBe(QuintessentialTypes.OCCURRENCE);
+      expect(calls[0].args[2]).toBe('getSubtypes');
     });
   });
 });
