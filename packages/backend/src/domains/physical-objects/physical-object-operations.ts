@@ -15,49 +15,20 @@ import {
 import { DomainOperations } from '../base/domain-operations';
 import { PHYSICAL_OBJECT_SPEC } from '../../specs/physical-object-spec';
 import { TABLE_SPEC } from '../../specs/table-spec';
+import { extractResolvedEntities, extractSingleResolvedEntity } from '../../utils/resolved-mapper';
 
-// Import connection operations
-import {
-  areConnected as areConnectedFn,
-  getConnections as getConnectionsFn,
-  getMutualConnections as getMutualConnectionsFn,
-  ConnectionOperationsContext,
-} from './connections';
-
-// Import composition operations
-import {
-  isPartOf as isPartOfFn,
-  getParts as getPartsFn,
-  getWholes as getWholesFn,
-  CompositionOperationsContext,
-} from './composition';
-
-// Import containment operations
-import {
-  contains as containsFn,
-  getContents as getContentsFn,
-  getContainers as getContainersFn,
-  ContainmentOperationsContext,
-} from './containment';
-
-// Import location operations
-import {
-  unlocate as unlocateFn,
-  isLocatedIn as isLocatedInFn,
-  getLocation as getLocationFn,
-  getLocatedIn as getLocatedInFn,
-  LocationOperationsContext,
-} from './location';
-
-// Import aspect operations
+// Import write-only operations from domain files
 import {
   addAspect as addAspectFn,
-  getAspects as getAspectsFn,
-  hasAspect as hasAspectFn,
   getAspectsStructured as getAspectsStructuredFn,
   AspectOperationsContext,
   StructuredAspect,
 } from './aspects';
+
+import {
+  unlocate as unlocateFn,
+  LocationOperationsContext,
+} from './location';
 
 /**
  * Default spec for physical object queries
@@ -87,7 +58,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Get operation context for delegating to standalone functions
    */
-  private get operationContext(): ConnectionOperationsContext & CompositionOperationsContext & ContainmentOperationsContext & LocationOperationsContext & AspectOperationsContext {
+  private get operationContext(): LocationOperationsContext & AspectOperationsContext {
     return {
       sdk: this.sdk,
       portal: this.portal,
@@ -517,7 +488,8 @@ export class PhysicalObjectOperations extends DomainOperations {
    * }
    */
   async areConnected(aUid: number, bUid: number): Promise<boolean> {
-    return areConnectedFn(this.operationContext, aUid, bUid);
+    const connections = await this.getConnections(aUid, { direction: 'both' });
+    return connections.some(c => (c._uid as number) === bUid);
   }
 
   /**
@@ -561,7 +533,43 @@ export class PhysicalObjectOperations extends DomainOperations {
       kindUid?: number;
     }
   ): Promise<EntityData[]> {
-    return getConnectionsFn(this.operationContext, uid, options);
+    const { token } = this.getMethodInvocationContext();
+    const direction = options?.direction ?? 'outbound';
+    const kindUid = options?.kindUid;
+
+    // Depth > 1 not supported by method runtime — limit to 1
+
+    let connections: EntityData[] = [];
+
+    if (direction === 'outbound' || direction === 'both') {
+      const fwd = await this.portal.invokeMethod(token, uid, 'getConnected', {});
+      connections.push(...extractResolvedEntities(fwd.data));
+    }
+
+    if (direction === 'inbound' || direction === 'both') {
+      const rev = await this.portal.invokeMethod(token, uid, 'getConnections', {});
+      const inbound = extractResolvedEntities(rev.data);
+      if (direction === 'both') {
+        // Deduplicate
+        const seenUids = new Set(connections.map(c => c._uid as number));
+        for (const conn of inbound) {
+          if (!seenUids.has(conn._uid as number)) {
+            connections.push(conn);
+          }
+        }
+      } else {
+        connections = inbound;
+      }
+    }
+
+    // Filter by kind if specified
+    if (kindUid) {
+      connections = connections.filter(c =>
+        (c._taxonomy as number[])?.includes(kindUid)
+      );
+    }
+
+    return connections;
   }
 
   /**
@@ -583,7 +591,12 @@ export class PhysicalObjectOperations extends DomainOperations {
     aUid: number,
     bUid: number
   ): Promise<EntityData[]> {
-    return getMutualConnectionsFn(this.operationContext, aUid, bUid);
+    const [connectionsA, connectionsB] = await Promise.all([
+      this.getConnections(aUid, { direction: 'both' }),
+      this.getConnections(bUid, { direction: 'both' }),
+    ]);
+    const bUids = new Set(connectionsB.map(c => c._uid as number));
+    return connectionsA.filter(c => bUids.has(c._uid as number));
   }
 
   // ============================================================
@@ -689,7 +702,9 @@ export class PhysicalObjectOperations extends DomainOperations {
     partUid: number,
     wholeUid: number
   ): Promise<{ isPartOf: boolean }> {
-    return isPartOfFn(this.operationContext, partUid, wholeUid);
+    const parts = await this.getParts(wholeUid);
+    const isPartOf = parts.some(p => (p._uid as number) === partUid);
+    return { isPartOf };
   }
 
   /**
@@ -723,7 +738,17 @@ export class PhysicalObjectOperations extends DomainOperations {
       kindUid?: number;
     }
   ): Promise<EntityData[]> {
-    return getPartsFn(this.operationContext, wholeUid, options);
+    const { token } = this.getMethodInvocationContext();
+    const kindUid = options?.kindUid;
+
+    const response = await this.portal.invokeMethod(token, wholeUid, 'getParts', {});
+    let parts = extractResolvedEntities(response.data);
+
+    if (kindUid) {
+      parts = parts.filter(p => (p._taxonomy as number[])?.includes(kindUid));
+    }
+
+    return parts;
   }
 
   /**
@@ -752,7 +777,10 @@ export class PhysicalObjectOperations extends DomainOperations {
       depth?: number;
     }
   ): Promise<EntityData[]> {
-    return getWholesFn(this.operationContext, partUid, options);
+    const { token } = this.getMethodInvocationContext();
+
+    const response = await this.portal.invokeMethod(token, partUid, 'getWholes', {});
+    return extractResolvedEntities(response.data);
   }
 
   // ============================================================
@@ -858,7 +886,9 @@ export class PhysicalObjectOperations extends DomainOperations {
     containerUid: number,
     itemUid: number
   ): Promise<{ contains: boolean }> {
-    return containsFn(this.operationContext, containerUid, itemUid);
+    const contents = await this.getContents(containerUid);
+    const contains = contents.some(c => (c._uid as number) === itemUid);
+    return { contains };
   }
 
   /**
@@ -892,7 +922,17 @@ export class PhysicalObjectOperations extends DomainOperations {
       kindUid?: number;
     }
   ): Promise<EntityData[]> {
-    return getContentsFn(this.operationContext, containerUid, options);
+    const { token } = this.getMethodInvocationContext();
+    const kindUid = options?.kindUid;
+
+    const response = await this.portal.invokeMethod(token, containerUid, 'getContained', {});
+    let contents = extractResolvedEntities(response.data);
+
+    if (kindUid) {
+      contents = contents.filter(c => (c._taxonomy as number[])?.includes(kindUid));
+    }
+
+    return contents;
   }
 
   /**
@@ -921,7 +961,10 @@ export class PhysicalObjectOperations extends DomainOperations {
       depth?: number;
     }
   ): Promise<EntityData[]> {
-    return getContainersFn(this.operationContext, itemUid, options);
+    const { token } = this.getMethodInvocationContext();
+
+    const response = await this.portal.invokeMethod(token, itemUid, 'getContainers', {});
+    return extractResolvedEntities(response.data);
   }
 
   // ============================================================
@@ -995,7 +1038,20 @@ export class PhysicalObjectOperations extends DomainOperations {
     objectUid: number,
     locatorUid: number
   ): Promise<{ located: boolean; factUids?: number[] }> {
-    return isLocatedInFn(this.operationContext, objectUid, locatorUid);
+    // Query all locations of the object via method runtime
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
+    const locations = extractResolvedEntities(response.data);
+
+    const factUids: number[] = [];
+    const located = locations.some(loc => {
+      if ((loc._uid as number) === locatorUid) {
+        if (loc._factUid) factUids.push(loc._factUid as number);
+        return true;
+      }
+      return false;
+    });
+    return { located, ...(factUids.length > 0 ? { factUids } : {}) };
   }
 
   /**
@@ -1011,7 +1067,10 @@ export class PhysicalObjectOperations extends DomainOperations {
    * console.log(location?.name?.value);
    */
   async getLocation(objectUid: number): Promise<EntityData | null> {
-    return getLocationFn(this.operationContext, objectUid);
+    const { token } = this.getMethodInvocationContext();
+
+    const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
+    return extractSingleResolvedEntity(response.data);
   }
 
   /**
@@ -1035,7 +1094,17 @@ export class PhysicalObjectOperations extends DomainOperations {
       kindUid?: number;
     }
   ): Promise<EntityData[]> {
-    return getLocatedInFn(this.operationContext, locatorUid, options);
+    const { token } = this.getMethodInvocationContext();
+    const kindUid = options?.kindUid;
+
+    const response = await this.portal.invokeMethod(token, locatorUid, 'getLocated', {});
+    let located = extractResolvedEntities(response.data);
+
+    if (kindUid) {
+      located = located.filter(l => (l._taxonomy as number[])?.includes(kindUid));
+    }
+
+    return located;
   }
 
   // ============================================================
@@ -1132,7 +1201,17 @@ export class PhysicalObjectOperations extends DomainOperations {
     objectUid: number,
     options?: { kindUid?: number }
   ): Promise<EntityData[]> {
-    return getAspectsFn(this.operationContext, objectUid, options);
+    const { token } = this.getMethodInvocationContext();
+    const kindUid = options?.kindUid;
+
+    const response = await this.portal.invokeMethod(token, objectUid, 'getAspects', {});
+    let aspects = extractResolvedEntities(response.data);
+
+    if (kindUid) {
+      aspects = aspects.filter(a => (a._taxonomy as number[])?.includes(kindUid));
+    }
+
+    return aspects;
   }
 
   /**
@@ -1152,7 +1231,9 @@ export class PhysicalObjectOperations extends DomainOperations {
     objectUid: number,
     aspectUid: number
   ): Promise<{ hasAspect: boolean }> {
-    return hasAspectFn(this.operationContext, objectUid, aspectUid);
+    const aspects = await this.getAspects(objectUid);
+    const hasAspect = aspects.some(a => (a._uid as number) === aspectUid);
+    return { hasAspect };
   }
 
   /**

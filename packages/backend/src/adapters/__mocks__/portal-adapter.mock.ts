@@ -34,8 +34,11 @@ export interface MockPortalConfig {
   /** Mock data to return from subtypes() queries */
   subtypesData?: Record<number, any[]>;
 
-  /** Mock result for invokeMethod() */
+  /** Mock result for invokeMethod() — single result or per-method map */
   invokeMethodResult?: { success: boolean; data?: MethodInvokeResult; error?: string };
+
+  /** Mock results per method name for invokeMethod() — used when different methods need different responses */
+  invokeMethodResults?: Record<string, { success: boolean; data?: MethodInvokeResult; error?: string }>;
 
   /** Track method calls for assertions */
   trackCalls?: boolean;
@@ -341,6 +344,11 @@ export class MockPortalAPIClient implements PortalAPIClient {
     requestContext?: PortalRequestContext
   ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }> {
     this.recordCall('invokeMethod', [userToken, entityUid, methodName, params, requestContext]);
+
+    // Check per-method results first, then fall back to single result
+    if (this.config.invokeMethodResults && methodName && this.config.invokeMethodResults[methodName]) {
+      return this.config.invokeMethodResults[methodName];
+    }
 
     if (this.config.invokeMethodResult) {
       return this.config.invokeMethodResult;

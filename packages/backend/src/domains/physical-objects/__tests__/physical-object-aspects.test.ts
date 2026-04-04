@@ -8,7 +8,7 @@
  * - Default scalarKind (RATIONAL_NUMBER) is applied when omitted
  */
 
-import { ScalarKinds, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import { ScalarKinds, QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -139,6 +139,118 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
       expect(calls[0].args[1]).toBe(QuintessentialTypes.PHYSICAL_OBJECT);
       expect(calls[0].args[2]).toBe('removeAspect');
       expect(calls[0].args[3]).toEqual({ factUid: FACT_UID, aspectUid: ASPECT_UID });
+    });
+  });
+
+  describe('getAspects()', () => {
+    function mockAspect(uid: number, name: string, taxonomy: number[] = []): ResolvedEntity {
+      return {
+        uid,
+        quintType: 'aspect',
+        nature: 'individual',
+        model: { _uid: uid, name: { value: name }, _taxonomy: taxonomy },
+      };
+    }
+
+    function resolvedResponse(entities: ResolvedEntity[]) {
+      return {
+        success: true as const,
+        data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
+      };
+    }
+
+    it('should return aspects via invokeMethod', async () => {
+      const WIDTH_UID = 60001;
+      const HEIGHT_UID = 60002;
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getAspects: resolvedResponse([
+            mockAspect(WIDTH_UID, 'width'),
+            mockAspect(HEIGHT_UID, 'height'),
+          ]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.getAspects(OBJECT_UID);
+      expect(result).toHaveLength(2);
+      expect(result[0]._uid).toBe(WIDTH_UID);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls[0].args[2]).toBe('getAspects');
+    });
+
+    it('should filter by kindUid', async () => {
+      const WIDTH_KIND = 550464;
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getAspects: resolvedResponse([
+            mockAspect(60001, 'width', [WIDTH_KIND]),
+            mockAspect(60002, 'height', [550465]),
+          ]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.getAspects(OBJECT_UID, { kindUid: WIDTH_KIND });
+      expect(result).toHaveLength(1);
+      expect(result[0]._uid).toBe(60001);
+    });
+
+    it('should return empty array when no aspects', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getAspects: resolvedResponse([]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.getAspects(OBJECT_UID);
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe('hasAspect()', () => {
+    function resolvedResponse(entities: ResolvedEntity[]) {
+      return {
+        success: true as const,
+        data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
+      };
+    }
+
+    it('should return true when aspect exists', async () => {
+      const ASPECT_UID = 60001;
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getAspects: resolvedResponse([{
+            uid: ASPECT_UID,
+            quintType: 'aspect',
+            nature: 'individual',
+            model: { _uid: ASPECT_UID, name: { value: 'width' }, _taxonomy: [] },
+          }]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.hasAspect(OBJECT_UID, ASPECT_UID);
+      expect(result.hasAspect).toBe(true);
+    });
+
+    it('should return false when aspect does not exist', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getAspects: resolvedResponse([]),
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.hasAspect(OBJECT_UID, 99999);
+      expect(result.hasAspect).toBe(false);
     });
   });
 });

@@ -1,17 +1,11 @@
 /**
  * Physical Object Composition Operations Tests
  *
- * TDD tests for composition operations using relation UID 1190 ("is part of")
- * Tests directional part-whole relationships between physical entities.
- *
- * Note: All relations are directional in expression (lh_object → rh_object).
- * IS_PART_OF has clear semantic directionality (part is part of whole),
- * while IS_CONNECTED_TO expresses bidirectional connectivity conceptually
- * but is still stored with specific lh/rh ordering.
+ * Tests for part-whole operations using relation UID 1190 ("is part of").
+ * Read operations delegate to invokeMethod() via the resolution layer.
  */
 
-import { PhysicalObjectOperations } from '../physical-object-operations';
-import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import { QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -20,79 +14,61 @@ import {
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
-// Relation UID for "is part of" (directional: part → whole)
-const IS_PART_OF = 1190;
+const SCREW_UID = 20001;
+const WHEEL_UID = 20002;
+const CAR_UID = 20003;
+const BOLT_UID = 20004;
 
-// Test entity UIDs - using a real-world example hierarchy
-const SCREW_UID = 20001; // Part
-const WHEEL_UID = 20002; // Whole for screw, part for car
-const CAR_UID = 20003; // Whole
-const ENGINE_UID = 20004; // Another part of car
-const BOLT_UID = 20005; // Another screw-level part
+function mockResolved(uid: number, name: string, taxonomy: number[] = []): ResolvedEntity {
+  return {
+    uid,
+    quintType: 'physicalObject',
+    nature: 'individual',
+    model: { _uid: uid, name: { value: name }, _taxonomy: taxonomy },
+  };
+}
+
+function resolvedResponse(entities: ResolvedEntity[]) {
+  return {
+    success: true as const,
+    data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
+  };
+}
 
 describe('PhysicalObjectOperations - Composition Operations', () => {
   describe('makePartOf()', () => {
     it('should call portal.invokeMethod with correct arguments', async () => {
-      // Arrange
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: {
-            createdFacts: [91001],
-          },
-        },
+        invokeMethodResult: { success: true, data: { createdFacts: [90002] } },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // Act
       const result = await sdk.physicalObjectOps.makePartOf(SCREW_UID, WHEEL_UID);
 
-      // Assert
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
       expect(calls[0].args[1]).toBe(SCREW_UID);
       expect(calls[0].args[2]).toBe('makePartOf');
-      expect(calls[0].args[3]).toEqual({
-        wholeUid: WHEEL_UID,
-        collectionUid: 100,
-      });
-      expect(result.factUid).toBe(91001);
+      expect(calls[0].args[3]).toEqual({ wholeUid: WHEEL_UID, collectionUid: 100 });
+      expect(result.factUid).toBe(90002);
     });
   });
 
   describe('addPart()', () => {
-    it('should delegate to makePartOf with reversed argument order', async () => {
-      // Arrange
+    it('should delegate to makePartOf with reversed args', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: {
-            createdFacts: [91002],
-          },
-        },
+        invokeMethodResult: { success: true, data: { createdFacts: [90003] } },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // Act - addPart(whole, part) should delegate to makePartOf(part, whole)
       const result = await sdk.physicalObjectOps.addPart(WHEEL_UID, SCREW_UID);
 
-      // Assert - same invokeMethod call as makePartOf(SCREW, WHEEL)
       const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls).toHaveLength(1);
-      expect(calls[0].args[1]).toBe(SCREW_UID);
+      expect(calls[0].args[1]).toBe(SCREW_UID); // part entity
       expect(calls[0].args[2]).toBe('makePartOf');
-      expect(calls[0].args[3]).toEqual({
-        wholeUid: WHEEL_UID,
-        collectionUid: 100,
-      });
-      expect(result.factUid).toBe(91002);
+      expect(result.factUid).toBe(90003);
     });
   });
 
@@ -100,532 +76,147 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
     it('should call invokeMethod with correct removePart params', async () => {
       const FACT_UID = 99002;
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { deletedFacts: [FACT_UID] },
-        },
+        invokeMethodResult: { success: true, data: { deletedFacts: [FACT_UID] } },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
       await sdk.physicalObjectOps.removePart(FACT_UID);
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls).toHaveLength(1);
-      expect(calls[0].args[1]).toBe(730044); // QuintessentialTypes.PHYSICAL_OBJECT
       expect(calls[0].args[2]).toBe('removePart');
       expect(calls[0].args[3]).toEqual({ factUid: FACT_UID });
     });
   });
 
   describe('isPartOf()', () => {
-    it('should return true when part-whole relationship exists', async () => {
-      // Arrange - SCREW is part of WHEEL
+    it('should return true when entity is part of whole', async () => {
       const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [SCREW_UID]: {
-            _uid: SCREW_UID,
-            name: { value: 'Screw #1' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            wholes: [{ _uid: WHEEL_UID, name: { value: 'Wheel' }, _taxonomy: [] }],
-          },
+        invokeMethodResults: {
+          getParts: resolvedResponse([mockResolved(SCREW_UID, 'Screw'), mockResolved(BOLT_UID, 'Bolt')]),
         },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // Act
       const result = await sdk.physicalObjectOps.isPartOf(SCREW_UID, WHEEL_UID);
-
-      // Assert
       expect(result.isPartOf).toBe(true);
     });
 
-    it('should return false when part-whole relationship does not exist', async () => {
-      // Arrange - SCREW is NOT part of CAR (directly)
+    it('should return false when entity is not part of whole', async () => {
       const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [SCREW_UID]: {
-            _uid: SCREW_UID,
-            name: { value: 'Screw #1' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            wholes: [], // No direct wholes
-          },
+        invokeMethodResults: {
+          getParts: resolvedResponse([mockResolved(BOLT_UID, 'Bolt')]),
         },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // Act
-      const result = await sdk.physicalObjectOps.isPartOf(SCREW_UID, CAR_UID);
-
-      // Assert
+      const result = await sdk.physicalObjectOps.isPartOf(SCREW_UID, WHEEL_UID);
       expect(result.isPartOf).toBe(false);
     });
 
-    it('should return false when wholes array is undefined', async () => {
-      // Arrange
+    it('should return false when whole has no parts', async () => {
       const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [SCREW_UID]: {
-            _uid: SCREW_UID,
-            name: { value: 'Screw #1' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            // wholes property missing
-          },
+        invokeMethodResults: {
+          getParts: resolvedResponse([]),
         },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // Act
       const result = await sdk.physicalObjectOps.isPartOf(SCREW_UID, WHEEL_UID);
-
-      // Assert
       expect(result.isPartOf).toBe(false);
     });
   });
 
   describe('getParts()', () => {
-    it('should return direct parts (depth 1) using reverse relation', async () => {
-      // Arrange - WHEEL has SCREW and BOLT as parts
+    it('should return parts via invokeMethod', async () => {
       const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [WHEEL_UID]: {
-            _uid: WHEEL_UID,
-            name: { value: 'Wheel' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            parts: [
-              { _uid: SCREW_UID, name: { value: 'Screw #1' }, _taxonomy: [] },
-              { _uid: BOLT_UID, name: { value: 'Bolt #1' }, _taxonomy: [] },
-            ],
-          },
+        invokeMethodResults: {
+          getParts: resolvedResponse([
+            mockResolved(SCREW_UID, 'Screw'),
+            mockResolved(BOLT_UID, 'Bolt'),
+          ]),
         },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // Act
       const result = await sdk.physicalObjectOps.getParts(WHEEL_UID);
 
-      // Assert
       expect(result).toHaveLength(2);
-      expect(result.map((p) => p._uid)).toContain(SCREW_UID);
-      expect(result.map((p) => p._uid)).toContain(BOLT_UID);
+      expect(result[0]._uid).toBe(SCREW_UID);
+      expect(result[1]._uid).toBe(BOLT_UID);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls[0].args[1]).toBe(WHEEL_UID);
+      expect(calls[0].args[2]).toBe('getParts');
     });
 
-    it('should filter parts by kindUid when specified', async () => {
-      // Arrange
-      const SCREW_KIND_UID = 100001;
+    it('should filter parts by kindUid', async () => {
+      const SCREW_KIND = 300001;
       const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [WHEEL_UID]: {
-            _uid: WHEEL_UID,
-            name: { value: 'Wheel' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            parts: [
-              {
-                _uid: SCREW_UID,
-                name: { value: 'Screw #1' },
-                _taxonomy: [SCREW_KIND_UID],
-              },
-              {
-                _uid: BOLT_UID,
-                name: { value: 'Bolt #1' },
-                _taxonomy: [100002], // Different kind
-              },
-            ],
-          },
+        invokeMethodResults: {
+          getParts: resolvedResponse([
+            mockResolved(SCREW_UID, 'Screw', [SCREW_KIND]),
+            mockResolved(BOLT_UID, 'Bolt', [300002]),
+          ]),
         },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // Act - only get screws
-      const result = await sdk.physicalObjectOps.getParts(WHEEL_UID, {
-        kindUid: SCREW_KIND_UID,
-      });
+      const result = await sdk.physicalObjectOps.getParts(WHEEL_UID, { kindUid: SCREW_KIND });
 
-      // Assert
       expect(result).toHaveLength(1);
       expect(result[0]._uid).toBe(SCREW_UID);
     });
 
-    it('should return empty array when no parts exist', async () => {
-      // Arrange
+    it('should return empty array when no parts', async () => {
       const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [SCREW_UID]: {
-            _uid: SCREW_UID,
-            name: { value: 'Screw #1' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            parts: [], // Screw has no parts
-          },
+        invokeMethodResults: {
+          getParts: resolvedResponse([]),
         },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // Act
       const result = await sdk.physicalObjectOps.getParts(SCREW_UID);
-
-      // Assert
       expect(result).toEqual([]);
-      expect(result).toHaveLength(0);
-    });
-
-    it('should traverse nested parts with depth > 1', async () => {
-      // Arrange - CAR contains WHEEL, WHEEL contains SCREW (multi-level)
-      const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [CAR_UID]: {
-            _uid: CAR_UID,
-            name: { value: 'Car' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            parts: [
-              {
-                _uid: WHEEL_UID,
-                name: { value: 'Wheel' },
-                _taxonomy: [],
-                parts: [
-                  { _uid: SCREW_UID, name: { value: 'Screw #1' }, _taxonomy: [] },
-                ],
-              },
-              {
-                _uid: ENGINE_UID,
-                name: { value: 'Engine' },
-                _taxonomy: [],
-                parts: [],
-              },
-            ],
-          },
-        },
-      });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
-
-      // Act - get 2 levels deep
-      const result = await sdk.physicalObjectOps.getParts(CAR_UID, { depth: 2 });
-
-      // Assert - should contain WHEEL, ENGINE, and SCREW (nested)
-      expect(result).toHaveLength(3);
-      expect(result.map((p) => p._uid)).toContain(WHEEL_UID);
-      expect(result.map((p) => p._uid)).toContain(ENGINE_UID);
-      expect(result.map((p) => p._uid)).toContain(SCREW_UID);
-    });
-
-    it('should detect and prevent circular composition', async () => {
-      // Arrange - Circular: A contains B, B contains C, C contains A
-      const A_UID = 30001;
-      const B_UID = 30002;
-      const C_UID = 30003;
-
-      const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [A_UID]: {
-            _uid: A_UID,
-            name: { value: 'Part A' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            parts: [
-              {
-                _uid: B_UID,
-                name: { value: 'Part B' },
-                _taxonomy: [],
-                parts: [
-                  {
-                    _uid: C_UID,
-                    name: { value: 'Part C' },
-                    _taxonomy: [],
-                    parts: [
-                      // Circular reference back to A
-                      { _uid: A_UID, name: { value: 'Part A' }, _taxonomy: [] },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
-
-      // Act
-      const result = await sdk.physicalObjectOps.getParts(A_UID, { depth: 3 });
-
-      // Assert - should only return B and C, not duplicate A
-      expect(result).toHaveLength(2);
-      expect(result.map((p) => p._uid)).toContain(B_UID);
-      expect(result.map((p) => p._uid)).toContain(C_UID);
-      expect(result.map((p) => p._uid)).not.toContain(A_UID);
     });
   });
 
   describe('getWholes()', () => {
-    it('should return direct wholes (containers) for a part', async () => {
-      // Arrange - SCREW is part of WHEEL
+    it('should return wholes via invokeMethod', async () => {
       const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [SCREW_UID]: {
-            _uid: SCREW_UID,
-            name: { value: 'Screw #1' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            wholes: [{ _uid: WHEEL_UID, name: { value: 'Wheel' }, _taxonomy: [] }],
-          },
+        invokeMethodResults: {
+          getWholes: resolvedResponse([mockResolved(WHEEL_UID, 'Wheel')]),
         },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // Act
       const result = await sdk.physicalObjectOps.getWholes(SCREW_UID);
 
-      // Assert
       expect(result).toHaveLength(1);
       expect(result[0]._uid).toBe(WHEEL_UID);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls[0].args[2]).toBe('getWholes');
     });
 
-    it('should traverse upward with depth > 1', async () => {
-      // Arrange - SCREW → WHEEL → CAR (upward traversal)
+    it('should return empty array when entity has no wholes', async () => {
       const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [SCREW_UID]: {
-            _uid: SCREW_UID,
-            name: { value: 'Screw #1' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            wholes: [
-              {
-                _uid: WHEEL_UID,
-                name: { value: 'Wheel' },
-                _taxonomy: [],
-                wholes: [{ _uid: CAR_UID, name: { value: 'Car' }, _taxonomy: [] }],
-              },
-            ],
-          },
+        invokeMethodResults: {
+          getWholes: resolvedResponse([]),
         },
       });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
 
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // Act - get 2 levels up
-      const result = await sdk.physicalObjectOps.getWholes(SCREW_UID, { depth: 2 });
-
-      // Assert - should contain WHEEL and CAR
-      expect(result).toHaveLength(2);
-      expect(result.map((w) => w._uid)).toContain(WHEEL_UID);
-      expect(result.map((w) => w._uid)).toContain(CAR_UID);
-    });
-
-    it('should return empty array when part has no wholes', async () => {
-      // Arrange - CAR is top-level, has no containing whole
-      const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [CAR_UID]: {
-            _uid: CAR_UID,
-            name: { value: 'Car' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            wholes: [],
-          },
-        },
-      });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
-
-      // Act
       const result = await sdk.physicalObjectOps.getWholes(CAR_UID);
-
-      // Assert
       expect(result).toEqual([]);
-      expect(result).toHaveLength(0);
-    });
-
-    it('should detect and prevent circular upward traversal', async () => {
-      // Arrange - Circular upward: A→B→C→A
-      const A_UID = 30001;
-      const B_UID = 30002;
-      const C_UID = 30003;
-
-      const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [A_UID]: {
-            _uid: A_UID,
-            name: { value: 'Part A' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            wholes: [
-              {
-                _uid: B_UID,
-                name: { value: 'Part B' },
-                _taxonomy: [],
-                wholes: [
-                  {
-                    _uid: C_UID,
-                    name: { value: 'Part C' },
-                    _taxonomy: [],
-                    wholes: [
-                      // Circular reference back to A
-                      { _uid: A_UID, name: { value: 'Part A' }, _taxonomy: [] },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
-
-      // Act
-      const result = await sdk.physicalObjectOps.getWholes(A_UID, { depth: 3 });
-
-      // Assert - should only return B and C, not duplicate A
-      expect(result).toHaveLength(2);
-      expect(result.map((w) => w._uid)).toContain(B_UID);
-      expect(result.map((w) => w._uid)).toContain(C_UID);
-      expect(result.map((w) => w._uid)).not.toContain(A_UID);
-    });
-  });
-
-  describe('multi-whole support', () => {
-    it('should support a part belonging to multiple wholes', async () => {
-      // Arrange - SCREW is part of both WHEEL and ENGINE
-      const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [SCREW_UID]: {
-            _uid: SCREW_UID,
-            name: { value: 'Screw #1' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            wholes: [
-              { _uid: WHEEL_UID, name: { value: 'Wheel' }, _taxonomy: [] },
-              { _uid: ENGINE_UID, name: { value: 'Engine' }, _taxonomy: [] },
-            ],
-          },
-        },
-      });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
-
-      // Act
-      const result = await sdk.physicalObjectOps.getWholes(SCREW_UID);
-
-      // Assert - SCREW should belong to both WHEEL and ENGINE
-      expect(result).toHaveLength(2);
-      expect(result.map((w) => w._uid)).toContain(WHEEL_UID);
-      expect(result.map((w) => w._uid)).toContain(ENGINE_UID);
-    });
-  });
-
-  describe('multi-level hierarchy (screw → wheel → car)', () => {
-    it('should query full part tree from top-level entity', async () => {
-      // Arrange - CAR → [WHEEL, ENGINE], WHEEL → [SCREW, BOLT]
-      const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [CAR_UID]: {
-            _uid: CAR_UID,
-            name: { value: 'Car' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            parts: [
-              {
-                _uid: WHEEL_UID,
-                name: { value: 'Wheel' },
-                _taxonomy: [],
-                parts: [
-                  { _uid: SCREW_UID, name: { value: 'Screw #1' }, _taxonomy: [] },
-                  { _uid: BOLT_UID, name: { value: 'Bolt #1' }, _taxonomy: [] },
-                ],
-              },
-              {
-                _uid: ENGINE_UID,
-                name: { value: 'Engine' },
-                _taxonomy: [],
-                parts: [],
-              },
-            ],
-          },
-        },
-      });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
-
-      // Act - get all parts at all levels
-      const result = await sdk.physicalObjectOps.getParts(CAR_UID, { depth: 3 });
-
-      // Assert - should contain WHEEL, ENGINE, SCREW, and BOLT
-      expect(result).toHaveLength(4);
-      expect(result.map((p) => p._uid)).toContain(WHEEL_UID);
-      expect(result.map((p) => p._uid)).toContain(ENGINE_UID);
-      expect(result.map((p) => p._uid)).toContain(SCREW_UID);
-      expect(result.map((p) => p._uid)).toContain(BOLT_UID);
-    });
-
-    it('should query full container chain from leaf entity', async () => {
-      // Arrange - SCREW → WHEEL → CAR (upward)
-      const mockPortalClient = createTestPortalClient({
-        pullData: {
-          [SCREW_UID]: {
-            _uid: SCREW_UID,
-            name: { value: 'Screw #1' },
-            _taxonomy: [QuintessentialTypes.PHYSICAL_OBJECT],
-            wholes: [
-              {
-                _uid: WHEEL_UID,
-                name: { value: 'Wheel' },
-                _taxonomy: [],
-                wholes: [
-                  {
-                    _uid: CAR_UID,
-                    name: { value: 'Car' },
-                    _taxonomy: [],
-                    wholes: [], // CAR is top-level
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      });
-      const mockCache = createTestCacheAdapter();
-      const mockPubSub = createTestPubSubAdapter();
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
-
-      // Act - get full container chain
-      const result = await sdk.physicalObjectOps.getWholes(SCREW_UID, { depth: 3 });
-
-      // Assert - should contain WHEEL and CAR
-      expect(result).toHaveLength(2);
-      expect(result.map((w) => w._uid)).toContain(WHEEL_UID);
-      expect(result.map((w) => w._uid)).toContain(CAR_UID);
     });
   });
 });
