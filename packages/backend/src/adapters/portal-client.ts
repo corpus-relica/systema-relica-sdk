@@ -604,8 +604,10 @@ export class PortalClient {
         createdFacts: raw?.createdFacts?.map(Number),
         deletedFacts: raw?.deletedFacts?.map(Number),
         entityUid: raw?.entityUid != null ? Number(raw.entityUid) : undefined,
-        // Pass through resolution layer data for read operations
-        entities: responseData?.entities,
+        // Pass through resolution layer data for read operations.
+        // Stitch query-result factUids onto resolved entities so that
+        // callers can identify the relation fact (needed for removal ops).
+        entities: this.stitchQueryFactUids(responseData?.entities, raw?.queryResults),
         facts: responseData?.facts,
       },
     };
@@ -621,6 +623,45 @@ export class PortalClient {
     data?: any
   ): Promise<PortalResponse<T>> {
     return this.makeRequest<T>(method, endpoint, data, userToken, true);
+  }
+
+  /**
+   * Stitch query-result factUids onto resolved entities.
+   *
+   * The resolution layer returns entities hydrated with canonical specs,
+   * but the relation factUid (from the query that found them) is only in
+   * raw.queryResults.$results[].factUid.  We correlate by entity UID and
+   * attach _queryFactUid so callers can use it for removal operations.
+   */
+  private stitchQueryFactUids(
+    entities: any[] | undefined,
+    queryResults: Record<string, Array<{ uid: number; factUid: number }>> | undefined
+  ): any[] | undefined {
+    if (!entities || !queryResults) return entities;
+
+    // Build uid → factUid map from all query result arrays
+    const factUidMap = new Map<number, number>();
+    for (const results of Object.values(queryResults)) {
+      if (Array.isArray(results)) {
+        for (const item of results) {
+          if (item.uid != null && item.factUid != null) {
+            factUidMap.set(Number(item.uid), Number(item.factUid));
+          }
+        }
+      }
+    }
+
+    if (factUidMap.size === 0) return entities;
+
+    // Attach _queryFactUid to each resolved entity
+    return entities.map((entity: any) => {
+      const uid = entity.uid;
+      const queryFactUid = factUidMap.get(uid);
+      if (queryFactUid != null) {
+        return { ...entity, _queryFactUid: queryFactUid };
+      }
+      return entity;
+    });
   }
 
   private debugLog(...args: any[]) {
