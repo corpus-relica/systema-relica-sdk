@@ -10,4 +10,4 @@ export {
   SearchMode,
   SearchKindsOptions,
 } from './physical-object-operations';
-export * from './aspects';
+export { StructuredAspect } from './aspects';

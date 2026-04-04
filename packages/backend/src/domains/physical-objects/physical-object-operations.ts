@@ -17,14 +17,13 @@ import { PHYSICAL_OBJECT_SPEC } from '../../specs/physical-object-spec';
 import { TABLE_SPEC } from '../../specs/table-spec';
 import { extractResolvedEntities, extractSingleResolvedEntity } from '../../utils/resolved-mapper';
 
-// Import write-only operations from domain files
+// Import remaining standalone operations
 import {
   addAspect as addAspectFn,
   getAspectsStructured as getAspectsStructuredFn,
   AspectOperationsContext,
   StructuredAspect,
 } from './aspects';
-
 import {
   unlocate as unlocateFn,
   LocationOperationsContext,

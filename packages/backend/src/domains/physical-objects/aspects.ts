@@ -168,62 +168,6 @@ export async function addAspect(
  * const aspects = await getAspects(ctx, tableUid);
  * const widthAspects = await getAspects(ctx, tableUid, { kindUid: 550464 });
  */
-export async function getAspects(
-  ctx: AspectOperationsContext,
-  objectUid: number,
-  options?: { kindUid?: number }
-): Promise<EntityData[]> {
-  const spec = {
-    aspects: {
-      _via: HAS_AS_ASPECT,
-      _array: true,
-      name: { _field: 'rh_object_name' },
-      value: {
-        _via: HAS_ON_SCALE_AS_VALUE,
-        name: { _field: 'rh_object_name' },
-        uom_uid: { _field: 'uom_uid' },
-        uom_name: { _field: 'uom_name' },
-      },
-    },
-  };
-
-  const entity = await ctx.sdk.get(objectUid, spec);
-  let aspects = (entity.aspects || []) as EntityData[];
-
-  // Filter by kind if specified
-  if (options?.kindUid) {
-    aspects = aspects.filter((aspect) =>
-      (aspect._taxonomy as number[])?.includes(options.kindUid!)
-    );
-  }
-
-  return aspects;
-}
-
-/**
- * Check if a physical object has a specific aspect
- *
- * @param ctx - Operation context with SDK, Portal, and userToken
- * @param objectUid - UID of the physical object
- * @param aspectUid - UID of the aspect to check
- * @returns Object with hasAspect boolean
- *
- * @example
- * const result = await hasAspect(ctx, tableUid, widthUid);
- * if (result.hasAspect) {
- *   console.log('Table has width aspect');
- * }
- */
-export async function hasAspect(
-  ctx: AspectOperationsContext,
-  objectUid: number,
-  aspectUid: number
-): Promise<{ hasAspect: boolean }> {
-  const aspects = await getAspects(ctx, objectUid);
-  const found = aspects.some((a) => a._uid === aspectUid);
-  return { hasAspect: found };
-}
-
 /**
  * Well-known top-level UIDs to exclude when extracting aspect kind UID from taxonomy
  */
