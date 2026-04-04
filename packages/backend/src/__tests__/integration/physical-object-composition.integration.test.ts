@@ -103,9 +103,15 @@ describe('Physical Object Composition Integration Tests', () => {
       expect(engineWhole).toBeDefined();
     });
 
-    test('should remove part from whole', async () => {
-      // Remove piston from engine
-      await sdk.physicalObjectOps.removePart(engineUid, pistonUid);
+    test('should remove part from whole by factUid', async () => {
+      // Get the factUid from parts pull data
+      const parts = await sdk.physicalObjectOps.getParts(engineUid);
+      const pistonPart = parts.find((p: any) => p._uid === pistonUid);
+      expect(pistonPart).toBeDefined();
+      expect(pistonPart!._factUid).toBeGreaterThan(0);
+
+      // Remove piston from engine using factUid
+      await sdk.physicalObjectOps.removePart(pistonPart!._factUid);
 
       // Verify relationship no longer exists
       const isPartOfResult = await sdk.physicalObjectOps.isPartOf(pistonUid, engineUid);
@@ -124,7 +130,9 @@ describe('Physical Object Composition Integration Tests', () => {
       expect(isPartOfResult.isPartOf).toBe(true);
 
       // Clean up
-      await sdk.physicalObjectOps.removePart(engineUid, crankshaftUid);
+      const parts2 = await sdk.physicalObjectOps.getParts(engineUid);
+      const crankPart = parts2.find((p: any) => p._uid === crankshaftUid);
+      if (crankPart?._factUid) await sdk.physicalObjectOps.removePart(crankPart._factUid);
     });
   });
 
@@ -136,10 +144,14 @@ describe('Physical Object Composition Integration Tests', () => {
     });
 
     afterAll(async () => {
-      // Clean up hierarchy
       try {
-        await sdk.physicalObjectOps.removePart(pistonUid, cylinderUid);
-        await sdk.physicalObjectOps.removePart(engineUid, pistonUid);
+        const pistonParts = await sdk.physicalObjectOps.getParts(pistonUid);
+        const cylPart = pistonParts.find((p: any) => p._uid === cylinderUid);
+        if (cylPart?._factUid) await sdk.physicalObjectOps.removePart(cylPart._factUid);
+
+        const engineParts = await sdk.physicalObjectOps.getParts(engineUid);
+        const pistPart = engineParts.find((p: any) => p._uid === pistonUid);
+        if (pistPart?._factUid) await sdk.physicalObjectOps.removePart(pistPart._factUid);
       } catch (e) {
         // Ignore if already removed
       }
@@ -221,7 +233,9 @@ describe('Physical Object Composition Integration Tests', () => {
       expect(crankshaftPart).toBeDefined();
 
       // Clean up
-      await sdk.physicalObjectOps.removePart(engineUid, crankshaftUid);
+      const parts3 = await sdk.physicalObjectOps.getParts(engineUid);
+      const crankPart2 = parts3.find((p: any) => p._uid === crankshaftUid);
+      if (crankPart2?._factUid) await sdk.physicalObjectOps.removePart(crankPart2._factUid);
     });
   });
 

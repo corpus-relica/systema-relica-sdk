@@ -43,29 +43,6 @@ export async function connect(
 }
 
 /**
- * Disconnect two physical objects
- *
- * Removes the connection between two physical entities.
- * Uses relation UID 1487 ("is connected with").
- *
- * @param ctx - Operation context with SDK, Portal, and userToken
- * @param aUid - UID of the first entity
- * @param bUid - UID of the second entity
- * @returns Promise that resolves when connection is removed
- *
- * @example
- * await disconnect(ctx, 10001, 10002);
- */
-export async function disconnect(
-  ctx: ConnectionOperationsContext,
-  aUid: number,
-  bUid: number
-): Promise<void> {
-  // Use SDK's unrelateEntities which invalidates cache
-  await ctx.sdk.unrelateEntities(aUid, IS_CONNECTED_TO, bUid);
-}
-
-/**
  * Check if two physical objects are connected
  *
  * Verifies whether a direct connection exists between two entities

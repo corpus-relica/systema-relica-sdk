@@ -9,7 +9,6 @@ import {
   EntityData,
   EntitySpec,
   QuintessentialTypes,
-  INVOLVEMENT_AS_PARTICIPANT,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { EVENT_SPEC } from '../../specs/event-spec';
@@ -169,26 +168,23 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   /**
-   * Remove a participant from an occurrence
+   * Remove a participant from an occurrence by deprecating the participation fact
    *
-   * Removes involvement relation between occurrence and participant.
+   * Removes involvement relation by fact UID.
+   * The factUid is available from Pull results (e.g., `occurrence.participants[0]._factUid`).
    *
-   * @param occurrenceUid - UID of the occurrence
-   * @param participantUid - UID of the participant entity to remove
+   * @param factUid - UID of the participation fact to deprecate
    *
    * @example
-   * await sdk.occurrences.removeParticipant(eventUid, personUid);
+   * await sdk.occurrences.removeParticipant(participationFactUid);
    */
-  async removeParticipant(
-    occurrenceUid: number,
-    participantUid: number
-  ): Promise<void> {
-    await this.portal.unrelate(
-      this.userToken,
-      occurrenceUid,
-      INVOLVEMENT_AS_PARTICIPANT,
-      participantUid
-    );
+  async removeParticipant(factUid: number): Promise<void> {
+    const { token } = this.getMethodInvocationContext();
+
+    await this.portal.invokeMethod(token, QuintessentialTypes.OCCURRENCE, 'removeParticipant', { factUid });
+
+    // Clear all cache — fact-based removal doesn't know which entities were affected
+    await this.sdk.clearCache();
   }
 
   /**

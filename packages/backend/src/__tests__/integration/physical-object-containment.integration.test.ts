@@ -103,9 +103,15 @@ describe('Physical Object Containment Integration Tests', () => {
       expect(boxContainer).toBeDefined();
     });
 
-    test('should take item out of container', async () => {
-      // Take item1 out of box
-      await sdk.physicalObjectOps.takeOut(boxUid, item1Uid);
+    test('should take item out of container by factUid', async () => {
+      // Get the factUid from contents pull data
+      const contents = await sdk.physicalObjectOps.getContents(boxUid);
+      const item1Content = contents.find((c: any) => c._uid === item1Uid);
+      expect(item1Content).toBeDefined();
+      expect(item1Content!._factUid).toBeGreaterThan(0);
+
+      // Take item1 out of box using factUid
+      await sdk.physicalObjectOps.takeOut(item1Content!._factUid);
 
       // Verify relationship no longer exists
       const containsResult = await sdk.physicalObjectOps.contains(boxUid, item1Uid);
@@ -124,7 +130,9 @@ describe('Physical Object Containment Integration Tests', () => {
       expect(containsResult.contains).toBe(true);
 
       // Clean up
-      await sdk.physicalObjectOps.takeOut(boxUid, item2Uid);
+      const contents2 = await sdk.physicalObjectOps.getContents(boxUid);
+      const item2Content = contents2.find((c: any) => c._uid === item2Uid);
+      if (item2Content?._factUid) await sdk.physicalObjectOps.takeOut(item2Content._factUid);
     });
   });
 
@@ -136,10 +144,14 @@ describe('Physical Object Containment Integration Tests', () => {
     });
 
     afterAll(async () => {
-      // Clean up nested containment
       try {
-        await sdk.physicalObjectOps.takeOut(item1Uid, item2Uid);
-        await sdk.physicalObjectOps.takeOut(boxUid, item1Uid);
+        const item1Contents = await sdk.physicalObjectOps.getContents(item1Uid);
+        const item2C = item1Contents.find((c: any) => c._uid === item2Uid);
+        if (item2C?._factUid) await sdk.physicalObjectOps.takeOut(item2C._factUid);
+
+        const boxContents = await sdk.physicalObjectOps.getContents(boxUid);
+        const item1C = boxContents.find((c: any) => c._uid === item1Uid);
+        if (item1C?._factUid) await sdk.physicalObjectOps.takeOut(item1C._factUid);
       } catch (e) {
         // Ignore if already removed
       }
@@ -209,11 +221,11 @@ describe('Physical Object Containment Integration Tests', () => {
     });
 
     afterAll(async () => {
-      // Clean up
       try {
-        await sdk.physicalObjectOps.takeOut(boxUid, item1Uid);
-        await sdk.physicalObjectOps.takeOut(boxUid, item2Uid);
-        await sdk.physicalObjectOps.takeOut(boxUid, item3Uid);
+        const contents = await sdk.physicalObjectOps.getContents(boxUid);
+        for (const c of contents) {
+          if ((c as any)._factUid) await sdk.physicalObjectOps.takeOut((c as any)._factUid);
+        }
       } catch (e) {
         // Ignore if already removed
       }
@@ -257,7 +269,9 @@ describe('Physical Object Containment Integration Tests', () => {
       expect(item3Content).toBeDefined();
 
       // Clean up
-      await sdk.physicalObjectOps.takeOut(boxUid, item3Uid);
+      const contents3 = await sdk.physicalObjectOps.getContents(boxUid);
+      const item3C = contents3.find((c: any) => c._uid === item3Uid);
+      if (item3C?._factUid) await sdk.physicalObjectOps.takeOut(item3C._factUid);
     });
   });
 

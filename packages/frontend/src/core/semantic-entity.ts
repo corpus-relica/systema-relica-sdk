@@ -70,11 +70,11 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
-    async removeParticipant(this: SemanticEntity, participantUid: number) {
+    async removeParticipant(this: SemanticEntity, factUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.REMOVE_PARTICIPANT,
         entityUid: this.getUid(),
-        args: { participantUid }
+        args: { factUid }
       };
 
       await this._sdk.executeCommand(command);
@@ -312,14 +312,14 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
-    async removePart(this: SemanticEntity, partUid: number) {
+    async removePart(this: SemanticEntity, factUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.REMOVE_PART,
         entityUid: this.getUid(),
-        args: { partUid }
+        args: { factUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArray('parts', partUid);
+      const rollback = this._optimisticallyRemoveFromArrayByFactUid('parts', factUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -396,14 +396,14 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       return [];
     },
 
-    async disconnect(this: SemanticEntity, targetUid: number) {
+    async disconnect(this: SemanticEntity, factUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.DISCONNECT,
         entityUid: this.getUid(),
-        args: { targetUid }
+        args: { factUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArray('connections', targetUid);
+      const rollback = this._optimisticallyRemoveFromArrayByFactUid('connections', factUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -489,15 +489,14 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    async takeOut(this: SemanticEntity, itemUid: number) {
-      const containerUid = this.getUid();
+    async takeOut(this: SemanticEntity, factUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.TAKE_OUT,
-        entityUid: containerUid,
-        args: { itemUid, containerUid }
+        entityUid: this.getUid(),
+        args: { factUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArray('contained', itemUid);
+      const rollback = this._optimisticallyRemoveFromArrayByFactUid('contained', factUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -527,15 +526,14 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    async removeFrom(this: SemanticEntity, containerUid: number) {
-      const itemUid = this.getUid();
+    async removeFrom(this: SemanticEntity, factUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.TAKE_OUT,
-        entityUid: itemUid,
-        args: { itemUid, containerUid }
+        entityUid: this.getUid(),
+        args: { factUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArray('containers', containerUid);
+      const rollback = this._optimisticallyRemoveFromArrayByFactUid('containers', factUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -899,6 +897,24 @@ export class SemanticEntity {
     this._optimisticSnapshots.set(key, items.slice());
     (this._data as any)[key] = items.filter(
       (item: any) => (item?._uid ?? item?.uid) !== uid
+    );
+    this._markOptimistic();
+
+    return () => {
+      const snapshot = this._optimisticSnapshots.get(key);
+      if (snapshot) {
+        (this._data as any)[key] = snapshot;
+        this._optimisticSnapshots.delete(key);
+      }
+      this._optimistic = false;
+    };
+  }
+
+  _optimisticallyRemoveFromArrayByFactUid(key: string, factUid: number): () => void {
+    const items = this._ensureArray(key);
+    this._optimisticSnapshots.set(key, items.slice());
+    (this._data as any)[key] = items.filter(
+      (item: any) => item?._factUid !== factUid
     );
     this._markOptimistic();
 

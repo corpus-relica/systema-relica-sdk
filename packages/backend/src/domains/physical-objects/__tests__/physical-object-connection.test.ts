@@ -58,24 +58,26 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
   });
 
   describe('disconnect()', () => {
-    it('should call portal.unrelate with correct arguments', async () => {
-      // Arrange
-      const mockPortalClient = createTestPortalClient({});
+    it('should call invokeMethod with correct disconnect params', async () => {
+      const FACT_UID = 99001;
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: { deletedFacts: [FACT_UID] },
+        },
+      });
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
       const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
-      // Act
-      await sdk.physicalObjectOps.disconnect(ENTITY_A_UID, ENTITY_B_UID);
+      await sdk.physicalObjectOps.disconnect(FACT_UID);
 
-      // Assert
-      const calls = mockPortalClient.getCallsTo('unrelate');
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
-      expect(calls[0].args[1]).toBe(ENTITY_A_UID);
-      expect(calls[0].args[2]).toBe(CONNECTED_TO);
-      expect(calls[0].args[3]).toBe(ENTITY_B_UID);
+      expect(calls[0].args[1]).toBe(730044); // QuintessentialTypes.PHYSICAL_OBJECT
+      expect(calls[0].args[2]).toBe('disconnect');
+      expect(calls[0].args[3]).toEqual({ factUid: FACT_UID });
     });
   });
 

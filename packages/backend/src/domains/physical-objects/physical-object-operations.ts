@@ -18,7 +18,6 @@ import { TABLE_SPEC } from '../../specs/table-spec';
 
 // Import connection operations
 import {
-  disconnect as disconnectFn,
   areConnected as areConnectedFn,
   getConnections as getConnectionsFn,
   getMutualConnections as getMutualConnectionsFn,
@@ -27,7 +26,6 @@ import {
 
 // Import composition operations
 import {
-  removePart as removePartFn,
   isPartOf as isPartOfFn,
   getParts as getPartsFn,
   getWholes as getWholesFn,
@@ -36,7 +34,6 @@ import {
 
 // Import containment operations
 import {
-  takeOut as takeOutFn,
   contains as containsFn,
   getContents as getContentsFn,
   getContainers as getContainersFn,
@@ -483,20 +480,25 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Disconnect two physical objects
+   * Disconnect two physical objects by deprecating the connection fact
    *
-   * Removes the connection between two physical entities.
-   * Uses relation UID 1487 ("is connected with").
+   * Removes the connection between two physical entities by fact UID.
+   * The factUid is available from Pull results (e.g., `entity.getConnections()[0]._factUid`).
    *
-   * @param aUid - UID of the first entity
-   * @param bUid - UID of the second entity
+   * @param factUid - UID of the connection fact to deprecate
    * @returns Promise that resolves when connection is removed
    *
    * @example
-   * await sdk.physicalObjects.disconnect(10001, 10002);
+   * const connections = entity.getConnections();
+   * await sdk.physicalObjects.disconnect(connections[0]._factUid);
    */
-  async disconnect(aUid: number, bUid: number): Promise<void> {
-    return disconnectFn(this.operationContext, aUid, bUid);
+  async disconnect(factUid: number): Promise<void> {
+    const { token } = this.getMethodInvocationContext();
+
+    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'disconnect', { factUid });
+
+    // Clear all cache — fact-based removal doesn't know which entities were affected
+    await this.sdk.clearCache();
   }
 
   /**
@@ -648,19 +650,25 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Remove a part from a whole
+   * Remove a part from a whole by deprecating the composition fact
    *
-   * Removes the IS_PART_OF relationship between part and whole.
+   * Removes the IS_PART_OF relationship by fact UID.
+   * The factUid is available from Pull results (e.g., `entity.getParts()[0]._factUid`).
    *
-   * @param wholeUid - UID of the whole/container entity
-   * @param partUid - UID of the part entity to remove
+   * @param factUid - UID of the composition fact to deprecate
    * @returns Promise that resolves when relationship is removed
    *
    * @example
-   * await sdk.physicalObjects.removePart(wheelUid, screwUid);
+   * const parts = entity.getParts();
+   * await sdk.physicalObjects.removePart(parts[0]._factUid);
    */
-  async removePart(wholeUid: number, partUid: number): Promise<void> {
-    return removePartFn(this.operationContext, wholeUid, partUid);
+  async removePart(factUid: number): Promise<void> {
+    const { token } = this.getMethodInvocationContext();
+
+    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'removePart', { factUid });
+
+    // Clear all cache — fact-based removal doesn't know which entities were affected
+    await this.sdk.clearCache();
   }
 
   /**
@@ -811,19 +819,25 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Take an item out of a container
+   * Take an item out of a container by deprecating the containment fact
    *
-   * Removes the IS_CONTAINED_BY relationship between item and container.
+   * Removes the IS_CONTAINED_BY relationship by fact UID.
+   * The factUid is available from Pull results (e.g., `entity.getContained()[0]._factUid`).
    *
-   * @param containerUid - UID of the container entity
-   * @param itemUid - UID of the item entity to remove
+   * @param factUid - UID of the containment fact to deprecate
    * @returns Promise that resolves when relationship is removed
    *
    * @example
-   * await sdk.physicalObjects.takeOut(drawerUid, toolUid);
+   * const contained = entity.getContained();
+   * await sdk.physicalObjects.takeOut(contained[0]._factUid);
    */
-  async takeOut(containerUid: number, itemUid: number): Promise<void> {
-    return takeOutFn(this.operationContext, containerUid, itemUid);
+  async takeOut(factUid: number): Promise<void> {
+    const { token } = this.getMethodInvocationContext();
+
+    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'takeOut', { factUid });
+
+    // Clear all cache — fact-based removal doesn't know which entities were affected
+    await this.sdk.clearCache();
   }
 
   /**
