@@ -151,51 +151,6 @@ export async function addAspect(
   };
 }
 
-/**
- * Remove an aspect from a physical object with cascade delete
- *
- * Performs cascade delete because aspects have no independent existence:
- * 1. Query aspect to get its value UID (via HAS_ON_SCALE_AS_VALUE)
- * 2. Unrelate aspect from physical object
- * 3. Delete both the aspect entity AND its value entity
- *
- * This differs from removePart/disconnect which only remove relationships.
- * Here we DELETE the aspect entity entirely.
- *
- * @param ctx - Operation context with SDK, Portal, and userToken
- * @param objectUid - UID of the physical object
- * @param aspectUid - UID of the aspect to remove
- *
- * @example
- * await removeAspect(ctx, tableUid, widthAspectUid);
- * // Both the aspect and its value entity are now deleted
- */
-export async function removeAspect(
-  ctx: AspectOperationsContext,
-  objectUid: number,
-  aspectUid: number
-): Promise<void> {
-  // 1. Query aspect to get value UID
-  const valueSpec = {
-    value: {
-      _via: HAS_ON_SCALE_AS_VALUE,
-    },
-  };
-
-  const aspectData = await ctx.sdk.get(aspectUid, valueSpec);
-  const valueUid = (aspectData?.value as EntityData)?._uid as number | undefined;
-
-  // 2. Unrelate aspect from physical object
-  await ctx.sdk.unrelateEntities(objectUid, HAS_AS_ASPECT, aspectUid);
-
-  // 3. Cascade delete: aspect and its value (if exists)
-  const uidsToDelete: number[] = [aspectUid];
-  if (valueUid && typeof valueUid === 'number') {
-    uidsToDelete.push(valueUid);
-  }
-
-  await ctx.sdk.delete(uidsToDelete);
-}
 
 /**
  * Get aspects of a physical object

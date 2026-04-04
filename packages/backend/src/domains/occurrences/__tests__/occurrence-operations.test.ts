@@ -161,4 +161,122 @@ describe('OccurrenceOperations', () => {
       await expect(sdk.occurrences.createKind({ name: '' })).rejects.toThrow('Name is required');
     });
   });
+
+  describe('createEvent()', () => {
+    const MOCK_EVENT_UID = 60001;
+
+    function createEventSdk(overrides?: any) {
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [MOCK_EVENT_UID]: {
+            _uid: MOCK_EVENT_UID,
+            name: { value: 'Test Event' },
+            _taxonomy: [QuintessentialTypes.OCCURRENCE],
+          },
+        },
+        invokeMethodResult: {
+          success: true,
+          data: { entityUid: MOCK_EVENT_UID, createdFacts: [88001, 88002] },
+        },
+        ...overrides,
+      });
+
+      const sdk = new RelicaBackendSDK(
+        mockPortalClient,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      return { sdk, mockPortalClient };
+    }
+
+    it('should call invokeMethod with correct createEvent params', async () => {
+      const { sdk, mockPortalClient } = createEventSdk();
+
+      await sdk.occurrences.createEvent({
+        name: 'Team Standup',
+        startMs: 1000000,
+        endMs: 2000000,
+        participants: [123, 456],
+      });
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].args[1]).toBe(QuintessentialTypes.OCCURRENCE);
+      expect(calls[0].args[2]).toBe('createEvent');
+      expect(calls[0].args[3]).toEqual({
+        name: 'Team Standup',
+        kindUid: QuintessentialTypes.OCCURRENCE,
+        participants: [123, 456],
+        startTime: '1000000',
+        endTime: '2000000',
+        collectionUid: 100,
+      });
+    });
+
+    it('should default kindUid to QT.OCCURRENCE when not provided', async () => {
+      const { sdk, mockPortalClient } = createEventSdk();
+
+      await sdk.occurrences.createEvent({ name: 'Simple Event' });
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls[0].args[3].kindUid).toBe(QuintessentialTypes.OCCURRENCE);
+    });
+
+    it('should accept custom kindUid', async () => {
+      const { sdk, mockPortalClient } = createEventSdk();
+      const MEETING_KIND = 999999;
+
+      await sdk.occurrences.createEvent({ name: 'Meeting', kindUid: MEETING_KIND });
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls[0].args[3].kindUid).toBe(MEETING_KIND);
+    });
+
+    it('should omit startTime/endTime when startMs not provided', async () => {
+      const { sdk, mockPortalClient } = createEventSdk();
+
+      await sdk.occurrences.createEvent({ name: 'No Time Event' });
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      const params = calls[0].args[3];
+      expect(params.startTime).toBeUndefined();
+      expect(params.endTime).toBeUndefined();
+      // participants always sent (method runtime requires it for for_each)
+      expect(params.participants).toEqual([]);
+    });
+
+    it('should default endTime to startTime when endMs not provided', async () => {
+      const { sdk, mockPortalClient } = createEventSdk();
+
+      await sdk.occurrences.createEvent({ name: 'Point Event', startMs: 5000000 });
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      const params = calls[0].args[3];
+      expect(params.startTime).toBe('5000000');
+      expect(params.endTime).toBe('5000000');
+    });
+
+    it('should accept note but not pass it to invokeMethod', async () => {
+      const { sdk, mockPortalClient } = createEventSdk();
+      const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
+
+      await sdk.occurrences.createEvent({ name: 'Noted Event', note: 'Some note' });
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      const params = calls[0].args[3];
+      expect(params.note).toBeUndefined();
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('note param accepted'));
+
+      warnSpy.mockRestore();
+    });
+
+    it('should pull back the created event entity', async () => {
+      const { sdk } = createEventSdk();
+
+      const result = await sdk.occurrences.createEvent({ name: 'Pull Test' });
+
+      expect(result._uid).toBe(MOCK_EVENT_UID);
+    });
+  });
 });

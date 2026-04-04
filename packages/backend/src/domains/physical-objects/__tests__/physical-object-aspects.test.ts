@@ -8,7 +8,7 @@
  * - Default scalarKind (RATIONAL_NUMBER) is applied when omitted
  */
 
-import { ScalarKinds } from '@corpus-relica/sdk-protocol';
+import { ScalarKinds, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -111,6 +111,34 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
 
       expect(result.aspectUid).toBe(MOCK_ASPECT_UID);
       expect(result.factUid).toBe(MOCK_FACT_UID);
+    });
+  });
+
+  describe('removeAspect()', () => {
+    it('should call invokeMethod with correct removeAspect params', async () => {
+      const FACT_UID = 77001;
+      const ASPECT_UID = 88002;
+
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: { deletedFacts: [FACT_UID] },
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(
+        mockPortalClient,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      await sdk.physicalObjectOps.removeAspect(FACT_UID, ASPECT_UID);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].args[1]).toBe(QuintessentialTypes.PHYSICAL_OBJECT);
+      expect(calls[0].args[2]).toBe('removeAspect');
+      expect(calls[0].args[3]).toEqual({ factUid: FACT_UID, aspectUid: ASPECT_UID });
     });
   });
 });

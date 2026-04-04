@@ -98,15 +98,18 @@ export class OccurrenceOperations extends DomainOperations {
   /**
    * Create a new occurrence/event
    *
-   * Creates a complete event with temporal period, optional participants,
-   * and optional information/note using the SDK's createEvent method.
+   * Delegates to method runtime which handles:
+   * 1. Creates event entity and classifies it
+   * 2. Creates involvement relations for each participant
+   * 3. Creates temporal period with start/end points (if startMs provided)
    *
    * @param data - Event creation data
    * @param data.name - Name of the event
-   * @param data.startMs - Start time in milliseconds
+   * @param data.kindUid - Optional occurrence kind UID (defaults to QT.OCCURRENCE)
+   * @param data.startMs - Optional start time in milliseconds
    * @param data.endMs - Optional end time in milliseconds (defaults to startMs)
    * @param data.participants - Optional array of participant UIDs
-   * @param data.note - Optional information/description
+   * @param data.note - Optional note (accepted but not yet supported by method runtime — see systema-relica#663)
    * @returns Created event with full data
    *
    * @example
@@ -115,18 +118,57 @@ export class OccurrenceOperations extends DomainOperations {
    *   startMs: Date.now(),
    *   endMs: Date.now() + 1800000, // 30 minutes
    *   participants: [123, 456],
-   *   note: "Daily sync meeting"
    * });
    */
   async createEvent(data: {
     name: string;
-    startMs: number;
+    kindUid?: number;
+    startMs?: number;
     endMs?: number;
     participants?: number[];
     note?: string;
   }): Promise<EntityData> {
-    // Delegate to SDK's createEvent method which handles scaffold/persist
-    return await this.sdk.createEvent(data);
+    const { token, collectionUid } = this.getMethodInvocationContext();
+
+    // Log warning if note is provided (not yet supported by method runtime)
+    if (data.note) {
+      console.warn('[SDK] createEvent: note param accepted but not passed to method runtime (see systema-relica#663)');
+    }
+
+    // Map SDK params to method runtime params
+    const params: Record<string, any> = {
+      name: data.name,
+      kindUid: data.kindUid ?? QuintessentialTypes.OCCURRENCE,
+    };
+
+    // Always pass participants array (method runtime's for_each requires it)
+    params.participants = data.participants ?? [];
+
+    if (data.startMs != null) {
+      params.startTime = data.startMs.toString();
+      params.endTime = (data.endMs ?? data.startMs).toString();
+    }
+
+    if (collectionUid != null) {
+      params.collectionUid = collectionUid;
+    }
+
+    const response = await this.portal.invokeMethod(
+      token,
+      QuintessentialTypes.OCCURRENCE,
+      'createEvent',
+      params
+    );
+
+    // Extract created event UID from method response
+    const eventUid = response.data?.entityUid;
+    if (!eventUid) {
+      throw new Error('createEvent: method runtime did not return entityUid');
+    }
+
+    // Clear cache and pull back the complete event
+    await this.sdk.clearCache();
+    return await this.sdk.get(eventUid, 'EVENT_SPEC');
   }
 
   /**

@@ -318,9 +318,10 @@ export interface IBackendSDK {
 
   // Entity lifecycle
   create(kindUid: number, data: any, spec?: EntitySpec | string): Promise<EntityData>;
+  /** @deprecated Use sdk.occurrences.createEvent() instead */
   createEvent(data: {
     name: string;
-    startMs: number;
+    startMs?: number;
     endMs?: number;
     participants?: number[];
     note?: string;
@@ -1623,103 +1624,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 /**
    * Create a complete event with all aspects (period, participants, information)
    */
+  /**
+   * @deprecated Use sdk.occurrences.createEvent() instead. Kept for backward compatibility.
+   */
   async createEvent(data: {
     name: string;
-    startMs: number;
+    startMs?: number;
     endMs?: number;
     participants?: number[];
     note?: string;
   }): Promise<EntityData> {
-    const token = this.ensureToken();
-    this.debug('Creating event:', data);
-
-    // Build payload with nested structure
-    const payload: any = {
-      _uid: 1, // Temporary UID for new event
-      name: data.name,
-    };
-
-    // Add period (required for events)
-    const timeValue = data.startMs.toString();
-    const endTimeValue = (data.endMs || data.startMs).toString();
-
-    payload.period = {
-      _uid: 2,
-      start_point: {
-        _uid: 3,
-        value: timeValue, // String value, not object
-      },
-      end_point: {
-        _uid: 5,
-        value: endTimeValue, // String value, not object
-      },
-    };
-
-    // Add participants if provided
-    if (data.participants && data.participants.length > 0) {
-      payload.participants = data.participants.map((uid) => ({ _uid: uid }));
-    }
-
-    // Add information/note if provided
-    if (data.note) {
-      payload.information = [{
-        _uid: 7,
-        content: '',
-        definition: {
-          _uid: 8,
-          value: data.note,
-        },
-      }];
-    }
-
-    this.debug('Event creation payload:', JSON.stringify(payload, null, 2));
-
-    // Scaffold - cast EVENT_SPEC to any to avoid type issues
-    const scaffoldResponse = await this.portal.modelScaffold(token, EVENT_SPEC as any, payload);
-
-    if (!scaffoldResponse.success) {
-      throw new Error(`Event scaffold failed: ${scaffoldResponse.error}`);
-    }
-
-    this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
-    this.debug('Scaffold facts:', JSON.stringify(scaffoldResponse.data.facts, null, 2));
-
-    // Stamp collection_uid onto scaffolded facts before persist
-    const collectionUid = this.getCollectionUidForWrite();
-    const factsToPresist = collectionUid != null
-      ? scaffoldResponse.data.facts.map((f: any) => ({ ...f, collection_uid: collectionUid }))
-      : scaffoldResponse.data.facts;
-
-    // Persist
-    const persistResponse = await this.portal.modelPersist(token, factsToPresist);
-
-    if (!persistResponse.success) {
-      throw new Error(`Event persist failed: ${persistResponse.error}`);
-    }
-
-    this.debug('Persist response:', JSON.stringify(persistResponse.data, null, 2));
-
-    // Get the created event UID from the first created fact
-    const eventUid = persistResponse.data.created?.[0]?.lh_object_uid;
-    if (!eventUid) {
-      throw new Error('Failed to get event UID after creation');
-    }
-
-    this.debug('Created event UID:', eventUid);
-
-    // Pull back the complete event - use spec name string
-    const event = await this.get(eventUid, 'EVENT_SPEC');
-
-    // Broadcast creation event
-    await this.publishEvent({
-      type: EntityEventType.CREATED,
-      entityUid: eventUid,
-      metadata: {
-        timestamp: Date.now(),
-      }
-    });
-
-    return event;
+    return this.occurrences.createEvent(data);
   }
 
   async create(kindUid: number, data: any, spec?: EntitySpec | string): Promise<EntityData> {
@@ -1729,9 +1644,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     // Special handling for events/occurrences (kind 193671)
     if (kindUid === 193671) {
-      return this.createEvent({
+      return this.occurrences.createEvent({
         name: data.name || data.title || 'Untitled Event',
-        startMs: data.startDate ? new Date(data.startDate).getTime() : Date.now(),
+        kindUid: 193671,
+        startMs: data.startDate ? new Date(data.startDate).getTime() : undefined,
         endMs: data.endDate ? new Date(data.endDate).getTime() : undefined,
         participants: data.participants,
         note: data.note,
@@ -2689,7 +2605,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.removeAspect',
           token,
-          objectUid: command.entityUid,
+          factUid: command.args.factUid,
           aspectUid: command.args.aspectUid
         }];
 
@@ -2781,7 +2697,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         );
 
       case 'physicalObject.removeAspect':
-        await this.physicalObjectOps.removeAspect(op.objectUid, op.aspectUid);
+        await this.physicalObjectOps.removeAspect(op.factUid, op.aspectUid);
         return { success: true };
 
       case 'occurrence.removeParticipant':
