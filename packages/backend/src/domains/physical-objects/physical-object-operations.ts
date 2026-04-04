@@ -99,21 +99,6 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Get method-runtime invocation context from the SDK auth context.
-   */
-  private getMethodInvocationContext(): {
-    token: string;
-    collectionUid?: number;
-  } {
-    const authContext = this.sdk._resolveAuthContext();
-
-    return {
-      token: authContext.token,
-      collectionUid: authContext.collectionContext?.defaultCollectionId,
-    };
-  }
-
-  /**
    * Get a table entity with full dimensional data
    *
    * Convenience method using TABLE_SPEC for fetching table entities
@@ -334,12 +319,28 @@ export class PhysicalObjectOperations extends DomainOperations {
       throw new Error('Name is required');
     }
 
-    // Use specializeKind primitive to create the kind atomically
-    const newKindUid = await this.sdk.specializeKind(
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = {
+      name: data.name,
+      supertypeUid: QuintessentialTypes.PHYSICAL_OBJECT,
+    };
+    if (data.description) params.description = data.description;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
       QuintessentialTypes.PHYSICAL_OBJECT,
-      data.name,
-      data.description
+      'createKind',
+      params
     );
+
+    const newKindUid = response.data?.entityUid;
+    if (!newKindUid) {
+      throw new Error('Failed to create kind — no entityUid in response');
+    }
+
+    // Invalidate cache for the supertype (its subtypes list changed)
+    await this.sdk.invalidateCache(QuintessentialTypes.PHYSICAL_OBJECT);
 
     // Pull back full entity data with basic spec
     const spec = {
@@ -420,12 +421,27 @@ export class PhysicalObjectOperations extends DomainOperations {
       throw new Error('Name is required');
     }
 
-    // Use instantiateKind primitive to create the instance atomically
-    const newInstanceUid = await this.sdk.instantiateKind(
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = {
+      name: data.name,
+      kindUid: data.kindUid,
+    };
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
       data.kindUid,
-      data.name,
-      data.description
+      'create',
+      params
     );
+
+    const newInstanceUid = response.data?.entityUid;
+    if (!newInstanceUid) {
+      throw new Error('Failed to create instance — no entityUid in response');
+    }
+
+    // Invalidate cache for the kind (its instances list changed)
+    await this.sdk.invalidateCache(data.kindUid);
 
     // Pull back full entity data with PHYSICAL_OBJECT_DEFAULT_SPEC
     const result = await this.portal.modelPull(

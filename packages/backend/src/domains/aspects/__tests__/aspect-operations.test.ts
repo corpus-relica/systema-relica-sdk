@@ -5,6 +5,7 @@
  * Verifies that qualification names are correctly mapped to their aspect kinds.
  */
 
+import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -135,5 +136,88 @@ describe('AspectOperations - findKindByQualification', () => {
 
     const calls = mockPortalClient.getCallsTo('queryExecute');
     expect(calls[0].args[2].filterOptions.search.mode).toBe('prefix');
+  });
+});
+
+describe('AspectOperations - createKind', () => {
+  it('should call invokeMethod with correct createKind params', async () => {
+    const createdKind = {
+      _uid: 800001,
+      name: { value: 'pressure' },
+      _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ASPECT, 800001],
+    };
+
+    const mockPortalClient = createTestPortalClient({
+      pullData: {
+        [800001]: createdKind,
+      },
+      invokeMethodResult: {
+        success: true,
+        data: { createdFacts: [99020], entityUid: 800001 },
+      },
+    });
+
+    const sdk = new RelicaBackendSDK(
+      mockPortalClient,
+      createTestCacheAdapter(),
+      createTestPubSubAdapter()
+    ).withToken(TEST_USER_TOKEN);
+
+    const result = await sdk.aspects.createKind({
+      name: 'pressure',
+      description: 'Force per unit area',
+    });
+
+    expect(result).toEqual(createdKind);
+
+    const calls = mockPortalClient.getCallsTo('invokeMethod');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args[1]).toBe(QuintessentialTypes.ASPECT);
+    expect(calls[0].args[2]).toBe('createKind');
+    expect(calls[0].args[3]).toEqual({
+      name: 'pressure',
+      supertypeUid: QuintessentialTypes.ASPECT,
+      description: 'Force per unit area',
+      collectionUid: 100,
+    });
+  });
+
+  it('should omit description when not provided', async () => {
+    const createdKind = {
+      _uid: 800002,
+      name: { value: 'temperature' },
+      _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ASPECT, 800002],
+    };
+
+    const mockPortalClient = createTestPortalClient({
+      pullData: {
+        [800002]: createdKind,
+      },
+      invokeMethodResult: {
+        success: true,
+        data: { createdFacts: [99021], entityUid: 800002 },
+      },
+    });
+
+    const sdk = new RelicaBackendSDK(
+      mockPortalClient,
+      createTestCacheAdapter(),
+      createTestPubSubAdapter()
+    ).withToken(TEST_USER_TOKEN);
+
+    await sdk.aspects.createKind({ name: 'temperature' });
+
+    const calls = mockPortalClient.getCallsTo('invokeMethod');
+    expect(calls[0].args[3]).not.toHaveProperty('description');
+  });
+
+  it('should throw error when name is empty', async () => {
+    const sdk = new RelicaBackendSDK(
+      createTestPortalClient(),
+      createTestCacheAdapter(),
+      createTestPubSubAdapter()
+    ).withToken(TEST_USER_TOKEN);
+
+    await expect(sdk.aspects.createKind({ name: '' })).rejects.toThrow('Name is required');
   });
 });

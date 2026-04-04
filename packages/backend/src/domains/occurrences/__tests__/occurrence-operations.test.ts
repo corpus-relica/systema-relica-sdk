@@ -4,6 +4,7 @@
  * Tests for addParticipant delegation to method runtime.
  */
 
+import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -49,6 +50,89 @@ describe('OccurrenceOperations', () => {
       });
 
       expect(result).toBe(MOCK_FACT_UID);
+    });
+  });
+
+  describe('createKind()', () => {
+    it('should call invokeMethod with correct createKind params', async () => {
+      const createdKind = {
+        _uid: 900001,
+        name: { value: 'Workshop' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.OCCURRENCE, 900001],
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [900001]: createdKind,
+        },
+        invokeMethodResult: {
+          success: true,
+          data: { createdFacts: [99030], entityUid: 900001 },
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(
+        mockPortalClient,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.occurrences.createKind({
+        name: 'Workshop',
+        description: 'Educational session',
+      });
+
+      expect(result).toEqual(createdKind);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].args[1]).toBe(QuintessentialTypes.OCCURRENCE);
+      expect(calls[0].args[2]).toBe('createKind');
+      expect(calls[0].args[3]).toEqual({
+        name: 'Workshop',
+        supertypeUid: QuintessentialTypes.OCCURRENCE,
+        description: 'Educational session',
+        collectionUid: 100,
+      });
+    });
+
+    it('should omit description when not provided', async () => {
+      const createdKind = {
+        _uid: 900002,
+        name: { value: 'Meeting' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.OCCURRENCE, 900002],
+      };
+
+      const mockPortalClient = createTestPortalClient({
+        pullData: {
+          [900002]: createdKind,
+        },
+        invokeMethodResult: {
+          success: true,
+          data: { createdFacts: [99031], entityUid: 900002 },
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(
+        mockPortalClient,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      await sdk.occurrences.createKind({ name: 'Meeting' });
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls[0].args[3]).not.toHaveProperty('description');
+    });
+
+    it('should throw error when name is empty', async () => {
+      const sdk = new RelicaBackendSDK(
+        createTestPortalClient(),
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      await expect(sdk.occurrences.createKind({ name: '' })).rejects.toThrow('Name is required');
     });
   });
 });
