@@ -593,8 +593,11 @@ export class PortalClient {
       );
     }
 
-    // Portal returns UIDs as strings from the REST endpoint — coerce to numbers
-    const raw = response.data;
+    // Portal returns UIDs as strings from the REST endpoint — coerce to numbers.
+    // The resolution layer wraps results: { type, facts, entities, raw: { createdFacts, ... } }
+    // Support both the new resolved shape and the legacy flat shape.
+    const responseData = response.data as any;
+    const raw = responseData?.raw ?? responseData;
     return {
       success: true,
       data: {

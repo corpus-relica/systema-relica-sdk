@@ -26,9 +26,16 @@ const ENTITY_D_UID = 10004;
 
 describe('PhysicalObjectOperations - Connection Operations', () => {
   describe('connect()', () => {
-    it('should call portal.relate with correct arguments', async () => {
+    it('should call portal.invokeMethod with correct arguments', async () => {
       // Arrange
-      const mockPortalClient = createTestPortalClient({});
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: {
+            createdFacts: [90001],
+          },
+        },
+      });
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
@@ -38,12 +45,15 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
       await sdk.physicalObjectOps.connect(ENTITY_A_UID, ENTITY_B_UID);
 
       // Assert
-      const calls = mockPortalClient.getCallsTo('relate');
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
       expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
       expect(calls[0].args[1]).toBe(ENTITY_A_UID);
-      expect(calls[0].args[2]).toBe(CONNECTED_TO);
-      expect(calls[0].args[3]).toBe(ENTITY_B_UID);
+      expect(calls[0].args[2]).toBe('connect');
+      expect(calls[0].args[3]).toEqual({
+        targetUid: ENTITY_B_UID,
+        collectionUid: 100,
+      });
     });
   });
 

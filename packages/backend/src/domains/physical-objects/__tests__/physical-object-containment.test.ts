@@ -32,47 +32,67 @@ const WRENCH_UID = 30005; // Another tool
 
 describe('PhysicalObjectOperations - Containment Operations', () => {
   describe('putIn()', () => {
-    it('should call portal.relate with correct arguments (item, IS_CONTAINED_BY, container)', async () => {
+    it('should call portal.invokeMethod with correct arguments', async () => {
       // Arrange
-      const mockPortalClient = createTestPortalClient({});
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: {
+            createdFacts: [92001],
+          },
+        },
+      });
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
       const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
-      // Act - putIn(container, item) creates item IS_CONTAINED_BY container
+      // Act - putIn(container, item) delegates to method runtime on the item
       const result = await sdk.physicalObjectOps.putIn(DRAWER_UID, TOOL_UID);
 
       // Assert
-      const calls = mockPortalClient.getCallsTo('relate');
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
       expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
-      expect(calls[0].args[1]).toBe(TOOL_UID); // Left-hand: item
-      expect(calls[0].args[2]).toBe(IS_CONTAINED_BY); // Relation type
-      expect(calls[0].args[3]).toBe(DRAWER_UID); // Right-hand: container
-      expect(result).toHaveProperty('factUid');
+      expect(calls[0].args[1]).toBe(TOOL_UID);
+      expect(calls[0].args[2]).toBe('putIn');
+      expect(calls[0].args[3]).toEqual({
+        containerUid: DRAWER_UID,
+        collectionUid: 100,
+      });
+      expect(result.factUid).toBe(92001);
     });
   });
 
   describe('putInto()', () => {
-    it('should be an alias for putIn with reversed argument order', async () => {
+    it('should delegate to putIn with reversed argument order', async () => {
       // Arrange
-      const mockPortalClient = createTestPortalClient({});
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: {
+            createdFacts: [92002],
+          },
+        },
+      });
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
       const sdk = new RelicaBackendSDK(mockPortalClient, mockCache, mockPubSub).withToken(TEST_USER_TOKEN);
 
-      // Act - putInto(item, container) should create same fact as putIn(container, item)
+      // Act - putInto(item, container) should delegate to putIn(container, item)
       const result = await sdk.physicalObjectOps.putInto(TOOL_UID, DRAWER_UID);
 
-      // Assert - same fact should be created: TOOL is contained by DRAWER
-      const calls = mockPortalClient.getCallsTo('relate');
+      // Assert - same invokeMethod call as putIn(DRAWER, TOOL)
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      expect(calls[0].args[1]).toBe(TOOL_UID); // Item (left-hand)
-      expect(calls[0].args[2]).toBe(IS_CONTAINED_BY);
-      expect(calls[0].args[3]).toBe(DRAWER_UID); // Container (right-hand)
-      expect(result).toHaveProperty('factUid');
+      expect(calls[0].args[1]).toBe(TOOL_UID);
+      expect(calls[0].args[2]).toBe('putIn');
+      expect(calls[0].args[3]).toEqual({
+        containerUid: DRAWER_UID,
+        collectionUid: 100,
+      });
+      expect(result.factUid).toBe(92002);
     });
   });
 

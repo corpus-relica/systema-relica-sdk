@@ -18,7 +18,6 @@ import { TABLE_SPEC } from '../../specs/table-spec';
 
 // Import connection operations
 import {
-  connect as connectFn,
   disconnect as disconnectFn,
   areConnected as areConnectedFn,
   getConnections as getConnectionsFn,
@@ -28,8 +27,6 @@ import {
 
 // Import composition operations
 import {
-  makePartOf as makePartOfFn,
-  addPart as addPartFn,
   removePart as removePartFn,
   isPartOf as isPartOfFn,
   getParts as getPartsFn,
@@ -39,8 +36,6 @@ import {
 
 // Import containment operations
 import {
-  putIn as putInFn,
-  putInto as putIntoFn,
   takeOut as takeOutFn,
   contains as containsFn,
   getContents as getContentsFn,
@@ -50,7 +45,6 @@ import {
 
 // Import location operations
 import {
-  locate as locateFn,
   unlocate as unlocateFn,
   isLocatedIn as isLocatedInFn,
   getLocation as getLocationFn,
@@ -101,6 +95,21 @@ export class PhysicalObjectOperations extends DomainOperations {
     return {
       sdk: this.sdk,
       portal: this.portal,
+    };
+  }
+
+  /**
+   * Get method-runtime invocation context from the SDK auth context.
+   */
+  private getMethodInvocationContext(): {
+    token: string;
+    collectionUid?: number;
+  } {
+    const authContext = this.sdk._resolveAuthContext();
+
+    return {
+      token: authContext.token,
+      collectionUid: authContext.collectionContext?.defaultCollectionId,
     };
   }
 
@@ -445,7 +454,16 @@ export class PhysicalObjectOperations extends DomainOperations {
    * await sdk.physicalObjects.connect(10001, 10002);
    */
   async connect(aUid: number, bUid: number): Promise<void> {
-    return connectFn(this.operationContext, aUid, bUid);
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { targetUid: bUid };
+
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    await this.portal.invokeMethod(token, aUid, 'connect', params);
+
+    // Invalidate cache for both entities since their relations changed
+    await this.sdk.invalidateCache(aUid);
+    await this.sdk.invalidateCache(bUid);
   }
 
   /**
@@ -575,7 +593,20 @@ export class PhysicalObjectOperations extends DomainOperations {
     partUid: number,
     wholeUid: number
   ): Promise<{ factUid: number }> {
-    return makePartOfFn(this.operationContext, partUid, wholeUid);
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { wholeUid };
+
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(token, partUid, 'makePartOf', params);
+
+    // Invalidate cache for both entities since their relations changed
+    await this.sdk.invalidateCache(partUid);
+    await this.sdk.invalidateCache(wholeUid);
+
+    return {
+      factUid: response.data?.createdFacts?.[0] ?? 0,
+    };
   }
 
   /**
@@ -597,7 +628,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     wholeUid: number,
     partUid: number
   ): Promise<{ factUid: number }> {
-    return addPartFn(this.operationContext, wholeUid, partUid);
+    return this.makePartOf(partUid, wholeUid);
   }
 
   /**
@@ -725,7 +756,20 @@ export class PhysicalObjectOperations extends DomainOperations {
     containerUid: number,
     itemUid: number
   ): Promise<{ factUid: number }> {
-    return putInFn(this.operationContext, containerUid, itemUid);
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { containerUid };
+
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(token, itemUid, 'putIn', params);
+
+    // Invalidate cache for both entities since their relations changed
+    await this.sdk.invalidateCache(itemUid);
+    await this.sdk.invalidateCache(containerUid);
+
+    return {
+      factUid: response.data?.createdFacts?.[0] ?? 0,
+    };
   }
 
   /**
@@ -747,7 +791,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     itemUid: number,
     containerUid: number
   ): Promise<{ factUid: number }> {
-    return putIntoFn(this.operationContext, itemUid, containerUid);
+    return this.putIn(containerUid, itemUid);
   }
 
   /**
@@ -874,7 +918,20 @@ export class PhysicalObjectOperations extends DomainOperations {
     objectUid: number,
     locatorUid: number
   ): Promise<{ factUid: number }> {
-    return locateFn(this.operationContext, objectUid, locatorUid);
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { locationUid: locatorUid };
+
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(token, objectUid, 'locate', params);
+
+    // Invalidate cache for both entities since their relations changed
+    await this.sdk.invalidateCache(objectUid);
+    await this.sdk.invalidateCache(locatorUid);
+
+    return {
+      factUid: response.data?.createdFacts?.[0] ?? 0,
+    };
   }
 
   /**

@@ -35,8 +35,15 @@ const buildSdk = (pullData?: Record<number, any>) => {
 
 describe('PhysicalObjectOperations - Location Operations', () => {
   describe('locate()', () => {
-    it('should call portal.relate with correct arguments', async () => {
-      const mockPortalClient = createTestPortalClient({});
+    it('should call portal.invokeMethod with correct arguments', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: {
+            createdFacts: [93001],
+          },
+        },
+      });
       const mockCache = createTestCacheAdapter();
       const mockPubSub = createTestPubSubAdapter();
 
@@ -44,13 +51,16 @@ describe('PhysicalObjectOperations - Location Operations', () => {
 
       const result = await sdk.physicalObjectOps.locate(OBJECT_UID, LOCATOR_UID);
 
-      const calls = mockPortalClient.getCallsTo('relate');
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
       expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
       expect(calls[0].args[1]).toBe(OBJECT_UID);
-      expect(calls[0].args[2]).toBe(IS_LOCATED_IN);
-      expect(calls[0].args[3]).toBe(LOCATOR_UID);
-      expect(result).toHaveProperty('factUid');
+      expect(calls[0].args[2]).toBe('locate');
+      expect(calls[0].args[3]).toEqual({
+        locationUid: LOCATOR_UID,
+        collectionUid: 100,
+      });
+      expect(result.factUid).toBe(93001);
     });
   });
 
