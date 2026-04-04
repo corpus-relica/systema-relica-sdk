@@ -87,9 +87,15 @@ describe('Physical Object Connection Integration Tests', () => {
       expect(pumpConnection).toBeDefined();
     });
 
-    test('should remove connection between entities', async () => {
-      // Disconnect table from pump
-      await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
+    test('should remove connection between entities by factUid', async () => {
+      // Get the factUid from connections pull data
+      const connections = await sdk.physicalObjectOps.getConnections(tableUid);
+      const conn = connections.find((c: any) => c._uid === pumpUid);
+      expect(conn).toBeDefined();
+      expect(conn!._factUid).toBeGreaterThan(0);
+
+      // Disconnect using factUid
+      await sdk.physicalObjectOps.disconnect(conn!._factUid);
 
       // Verify connection no longer exists
       const isConnected = await sdk.physicalObjectOps.areConnected(tableUid, pumpUid);
@@ -104,9 +110,10 @@ describe('Physical Object Connection Integration Tests', () => {
     });
 
     afterAll(async () => {
-      // Clean up connection
       try {
-        await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
+        const connections = await sdk.physicalObjectOps.getConnections(tableUid);
+        const conn = connections.find((c: any) => c._uid === pumpUid);
+        if (conn?._factUid) await sdk.physicalObjectOps.disconnect(conn._factUid);
       } catch (e) {
         // Ignore if already disconnected
       }
@@ -151,10 +158,14 @@ describe('Physical Object Connection Integration Tests', () => {
     });
 
     afterAll(async () => {
-      // Clean up connections
       try {
-        await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
-        await sdk.physicalObjectOps.disconnect(pumpUid, valveUid);
+        const tableConns = await sdk.physicalObjectOps.getConnections(tableUid);
+        const pumpConn = tableConns.find((c: any) => c._uid === pumpUid);
+        if (pumpConn?._factUid) await sdk.physicalObjectOps.disconnect(pumpConn._factUid);
+
+        const pumpConns = await sdk.physicalObjectOps.getConnections(pumpUid);
+        const valveConn = pumpConns.find((c: any) => c._uid === valveUid);
+        if (valveConn?._factUid) await sdk.physicalObjectOps.disconnect(valveConn._factUid);
       } catch (e) {
         // Ignore if already disconnected
       }
@@ -202,7 +213,9 @@ describe('Physical Object Connection Integration Tests', () => {
       expect(Array.isArray(connections)).toBe(true);
 
       // Clean up circular connection
-      await sdk.physicalObjectOps.disconnect(valveUid, tableUid);
+      const valveConns = await sdk.physicalObjectOps.getConnections(valveUid);
+      const tableConn = valveConns.find((c: any) => c._uid === tableUid);
+      if (tableConn?._factUid) await sdk.physicalObjectOps.disconnect(tableConn._factUid);
     });
   });
 
@@ -231,7 +244,9 @@ describe('Physical Object Connection Integration Tests', () => {
       expect(pumpConnection).toBeDefined();
 
       // Clean up
-      await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
+      const conns = await sdk.physicalObjectOps.getConnections(tableUid);
+      const pumpConn = conns.find((c: any) => c._uid === pumpUid);
+      if (pumpConn?._factUid) await sdk.physicalObjectOps.disconnect(pumpConn._factUid);
     });
   });
 

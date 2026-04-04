@@ -53,6 +53,32 @@ describe('OccurrenceOperations', () => {
     });
   });
 
+  describe('removeParticipant()', () => {
+    it('should call invokeMethod with correct removeParticipant params', async () => {
+      const FACT_UID = 94002;
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: { deletedFacts: [FACT_UID] },
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(
+        mockPortalClient,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      await sdk.occurrences.removeParticipant(FACT_UID);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].args[1]).toBe(QuintessentialTypes.OCCURRENCE);
+      expect(calls[0].args[2]).toBe('removeParticipant');
+      expect(calls[0].args[3]).toEqual({ factUid: FACT_UID });
+    });
+  });
+
   describe('createKind()', () => {
     it('should call invokeMethod with correct createKind params', async () => {
       const createdKind = {

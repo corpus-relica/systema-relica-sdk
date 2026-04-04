@@ -73,28 +73,6 @@ export async function putInto(
 }
 
 /**
- * Take an item out of a container
- *
- * Removes the IS_CONTAINED_BY relationship between item and container.
- *
- * @param ctx - Operation context with SDK, Portal, and userToken
- * @param containerUid - UID of the container entity
- * @param itemUid - UID of the item entity to remove
- * @returns Promise that resolves when relationship is removed
- *
- * @example
- * await takeOut(ctx, drawerUid, toolUid);
- */
-export async function takeOut(
-  ctx: ContainmentOperationsContext,
-  containerUid: number,
-  itemUid: number
-): Promise<void> {
-  // Use SDK's unrelateEntities which invalidates cache
-  await ctx.sdk.unrelateEntities(itemUid, IS_CONTAINED_BY, containerUid);
-}
-
-/**
  * Check if a container contains a specific item
  *
  * Verifies whether a direct IS_CONTAINED_BY relationship exists.

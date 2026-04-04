@@ -189,33 +189,33 @@ describe('Frontend Physical Object Behaviors', () => {
   });
 
   describe('entity.disconnect()', () => {
-    it('should send disconnect command with targetUid', async () => {
+    it('should send disconnect command with factUid', async () => {
       const block = createPhysicalObject({
-        connections: [{ _uid: 200, name: { value: 'Target' } }]
+        connections: [{ _uid: 200, _factUid: 5001, name: { value: 'Target' } }]
       });
       const commandType = EntityCommandType.DISCONNECT;
 
       mockBackend.mockResponse({ success: true }, commandType);
 
-      await (block as any).disconnect(200);
+      await (block as any).disconnect(5001);
 
       expect(mockBackend.sentCommands).toContainEqual({
         type: commandType,
         entityUid: 73,
-        args: { targetUid: 200 }
+        args: { factUid: 5001 }
       });
     });
 
-    it('should optimistically remove connection and rollback on failure', async () => {
+    it('should optimistically remove connection by factUid and rollback on failure', async () => {
       const block = createPhysicalObject({
-        connections: [{ _uid: 200, name: { value: 'Target' } }]
+        connections: [{ _uid: 200, _factUid: 5001, name: { value: 'Target' } }]
       });
       const commandType = EntityCommandType.DISCONNECT;
 
       mockBackend.mockError('Network failure', commandType);
 
       try {
-        await (block as any).disconnect(200);
+        await (block as any).disconnect(5001);
         fail('Expected disconnect to throw');
       } catch (error: any) {
         expect(error.message).toBe('Network failure');
@@ -261,33 +261,33 @@ describe('Frontend Physical Object Behaviors', () => {
   });
 
   describe('entity.takeOut()', () => {
-    it('should send takeOut command with itemUid and containerUid', async () => {
+    it('should send takeOut command with factUid', async () => {
       const container = createPhysicalObject({
-        contents: [{ _uid: 300, name: { value: 'Tool' } }]
+        contents: [{ _uid: 300, _factUid: 5002, name: { value: 'Tool' } }]
       });
       const commandType = EntityCommandType.TAKE_OUT;
 
       mockBackend.mockResponse({ success: true }, commandType);
 
-      await (container as any).takeOut(300);
+      await (container as any).takeOut(5002);
 
       expect(mockBackend.sentCommands).toContainEqual({
         type: commandType,
         entityUid: 73,
-        args: { itemUid: 300, containerUid: 73 }
+        args: { factUid: 5002 }
       });
     });
 
-    it('should optimistically remove contents and rollback on failure', async () => {
+    it('should optimistically remove contents by factUid and rollback on failure', async () => {
       const container = createPhysicalObject({
-        contents: [{ _uid: 300, name: { value: 'Tool' } }]
+        contents: [{ _uid: 300, _factUid: 5002, name: { value: 'Tool' } }]
       });
       const commandType = EntityCommandType.TAKE_OUT;
 
       mockBackend.mockError('Network failure', commandType);
 
       try {
-        await (container as any).takeOut(300);
+        await (container as any).takeOut(5002);
         fail('Expected takeOut to throw');
       } catch (error: any) {
         expect(error.message).toBe('Network failure');
@@ -333,33 +333,33 @@ describe('Frontend Physical Object Behaviors', () => {
   });
 
   describe('entity.removeFrom()', () => {
-    it('should send takeOut command with itemUid and containerUid', async () => {
+    it('should send takeOut command with factUid', async () => {
       const item = createPhysicalObject({
-        containers: [{ _uid: 300, name: { value: 'Drawer' } }]
+        containers: [{ _uid: 300, _factUid: 5003, name: { value: 'Drawer' } }]
       });
       const commandType = EntityCommandType.TAKE_OUT;
 
       mockBackend.mockResponse({ success: true }, commandType);
 
-      await (item as any).removeFrom(300);
+      await (item as any).removeFrom(5003);
 
       expect(mockBackend.sentCommands).toContainEqual({
         type: commandType,
         entityUid: 73,
-        args: { itemUid: 73, containerUid: 300 }
+        args: { factUid: 5003 }
       });
     });
 
-    it('should optimistically remove container and rollback on failure', async () => {
+    it('should optimistically remove container by factUid and rollback on failure', async () => {
       const item = createPhysicalObject({
-        containers: [{ _uid: 300, name: { value: 'Drawer' } }]
+        containers: [{ _uid: 300, _factUid: 5003, name: { value: 'Drawer' } }]
       });
       const commandType = EntityCommandType.TAKE_OUT;
 
       mockBackend.mockError('Network failure', commandType);
 
       try {
-        await (item as any).removeFrom(300);
+        await (item as any).removeFrom(5003);
         fail('Expected removeFrom to throw');
       } catch (error: any) {
         expect(error.message).toBe('Network failure');

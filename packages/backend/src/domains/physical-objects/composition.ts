@@ -71,28 +71,6 @@ export async function addPart(
 }
 
 /**
- * Remove a part from a whole
- *
- * Removes the IS_PART_OF relationship between part and whole.
- *
- * @param ctx - Operation context with SDK, Portal, and userToken
- * @param wholeUid - UID of the whole/container entity
- * @param partUid - UID of the part entity to remove
- * @returns Promise that resolves when relationship is removed
- *
- * @example
- * await removePart(ctx, wheelUid, screwUid);
- */
-export async function removePart(
-  ctx: CompositionOperationsContext,
-  wholeUid: number,
-  partUid: number
-): Promise<void> {
-  // Use SDK's unrelateEntities which invalidates cache
-  await ctx.sdk.unrelateEntities(partUid, IS_PART_OF, wholeUid);
-}
-
-/**
  * Check if one entity is a part of another
  *
  * Verifies whether a direct IS_PART_OF relationship exists.

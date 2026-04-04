@@ -342,6 +342,7 @@ export interface IBackendSDK {
   unrelateEntities(lhUid: number, relTypeUid: number, rhUid: number): Promise<void>;
   submitFactBatch(facts: Fact[]): Promise<FactBatchResult>;
   invalidateCache(entityUid: number): Promise<void>;
+  clearCache(): Promise<void>;
 
   // State & aspect operations
   createState(name: string): Promise<number>;
@@ -2185,6 +2186,11 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Cache invalidated for entity:', entityUid);
   }
 
+  async clearCache(): Promise<void> {
+    await this.cache.clear();
+    this.debug('Cache cleared');
+  }
+
   /**
    * Submit batch of facts atomically
    *
@@ -2541,11 +2547,9 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
       case 'occurrence.removeParticipant':
         return [{
-          type: 'unrelate',
+          type: 'occurrence.removeParticipant',
           token,
-          lhUid: command.entityUid,
-          relTypeUid: INVOLVEMENT_AS_PARTICIPANT,
-          rhUid: command.args.participantUid
+          factUid: command.args.factUid
         }];
 
       case 'occurrence.setPeriod':
@@ -2616,8 +2620,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.disconnect',
           token,
-          entityUid: command.entityUid,
-          targetUid: command.args.targetUid
+          factUid: command.args.factUid
         }];
 
       case 'physicalObject.putIn':
@@ -2632,8 +2635,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.takeOut',
           token,
-          itemUid: command.args.itemUid,
-          containerUid: command.args.containerUid
+          factUid: command.args.factUid
         }];
 
       case 'physicalObject.setLocation':
@@ -2671,8 +2673,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.removePart',
           token,
-          wholeUid: command.entityUid,
-          partUid: command.args.partUid
+          factUid: command.args.factUid
         }];
 
       case 'physicalObject.addAspect':
@@ -2748,14 +2749,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return { success: true };
 
       case 'physicalObject.disconnect':
-        await this.physicalObjectOps.disconnect(op.entityUid, op.targetUid);
+        await this.physicalObjectOps.disconnect(op.factUid);
         return { success: true };
 
       case 'physicalObject.putIn':
         return await this.physicalObjectOps.putIn(op.containerUid, op.itemUid);
 
       case 'physicalObject.takeOut':
-        await this.physicalObjectOps.takeOut(op.containerUid, op.itemUid);
+        await this.physicalObjectOps.takeOut(op.factUid);
         return { success: true };
 
       case 'physicalObject.locate':
@@ -2769,7 +2770,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return await this.physicalObjectOps.addPart(op.wholeUid, op.partUid);
 
       case 'physicalObject.removePart':
-        await this.physicalObjectOps.removePart(op.wholeUid, op.partUid);
+        await this.physicalObjectOps.removePart(op.factUid);
         return { success: true };
 
       case 'physicalObject.addAspect':
@@ -2781,6 +2782,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
       case 'physicalObject.removeAspect':
         await this.physicalObjectOps.removeAspect(op.objectUid, op.aspectUid);
+        return { success: true };
+
+      case 'occurrence.removeParticipant':
+        await this.occurrences.removeParticipant(op.factUid);
         return { success: true };
 
       default:
