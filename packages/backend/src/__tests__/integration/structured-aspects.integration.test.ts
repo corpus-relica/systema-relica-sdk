@@ -72,11 +72,12 @@ describe('getAspectsStructured Integration Tests', () => {
 
   describe('Quantified aspect', () => {
     let widthAspectUid: number;
+    let widthFactUid: number;
 
     afterAll(async () => {
-      if (widthAspectUid) {
+      if (widthAspectUid && widthFactUid) {
         try {
-          await sdk.physicalObjectOps.removeAspect(tableUid, widthAspectUid);
+          await sdk.physicalObjectOps.removeAspect(widthFactUid, widthAspectUid);
         } catch (_) { /* ignore */ }
       }
     }, 30000);
@@ -94,8 +95,9 @@ describe('getAspectsStructured Integration Tests', () => {
         }
       );
       widthAspectUid = result.aspectUid;
+      widthFactUid = result.factUid;
 
-      console.log('Created quantified aspect:', { widthAspectUid });
+      console.log('Created quantified aspect:', { widthAspectUid, widthFactUid });
 
       const structured = await sdk.physicalObjectOps.getAspectsStructured(tableUid);
 
@@ -133,11 +135,12 @@ describe('getAspectsStructured Integration Tests', () => {
 
   describe('Qualified aspect', () => {
     let colourAspectUid: number;
+    let colourFactUid: number;
 
     afterAll(async () => {
-      if (colourAspectUid) {
+      if (colourAspectUid && colourFactUid) {
         try {
-          await sdk.physicalObjectOps.removeAspect(tableUid, colourAspectUid);
+          await sdk.physicalObjectOps.removeAspect(colourFactUid, colourAspectUid);
         } catch (_) { /* ignore */ }
       }
     }, 30000);
@@ -160,8 +163,9 @@ describe('getAspectsStructured Integration Tests', () => {
         }
       );
       colourAspectUid = result.aspectUid;
+      colourFactUid = result.factUid;
 
-      console.log('Created qualified aspect:', { colourAspectUid });
+      console.log('Created qualified aspect:', { colourAspectUid, colourFactUid });
 
       const structured = await sdk.physicalObjectOps.getAspectsStructured(tableUid);
 
@@ -198,14 +202,18 @@ describe('getAspectsStructured Integration Tests', () => {
 
   describe('Mixed aspects', () => {
     let widthUid: number;
+    let widthFUid: number;
     let heightUid: number;
+    let heightFUid: number;
     let colourUid: number;
+    let colourFUid: number;
 
     afterAll(async () => {
-      for (const uid of [widthUid, heightUid, colourUid]) {
-        if (uid) {
+      const pairs: [number, number][] = [[widthFUid, widthUid], [heightFUid, heightUid], [colourFUid, colourUid]];
+      for (const [fUid, aUid] of pairs) {
+        if (fUid && aUid) {
           try {
-            await sdk.physicalObjectOps.removeAspect(tableUid, uid);
+            await sdk.physicalObjectOps.removeAspect(fUid, aUid);
           } catch (_) { /* ignore */ }
         }
       }
@@ -224,6 +232,7 @@ describe('getAspectsStructured Integration Tests', () => {
         { value: 200, scalarKind: SCALAR_RATIONAL, unit: CM_UNIT, name: 'width-mixed' }
       );
       widthUid = widthResult.aspectUid;
+      widthFUid = widthResult.factUid;
 
       const heightResult = await sdk.physicalObjectOps.addAspect(
         tableUid,
@@ -231,6 +240,7 @@ describe('getAspectsStructured Integration Tests', () => {
         { value: 75, scalarKind: SCALAR_RATIONAL, unit: CM_UNIT, name: 'height-mixed' }
       );
       heightUid = heightResult.aspectUid;
+      heightFUid = heightResult.factUid;
 
       const colourResult = await sdk.physicalObjectOps.addAspect(
         tableUid,
@@ -238,6 +248,7 @@ describe('getAspectsStructured Integration Tests', () => {
         { qualification: qual.uid, name: 'colour-mixed' }
       );
       colourUid = colourResult.aspectUid;
+      colourFUid = colourResult.factUid;
 
       console.log('Created mixed aspects:', { widthUid, heightUid, colourUid });
 
@@ -287,7 +298,9 @@ describe('getAspectsStructured Integration Tests', () => {
   describe('Number entity reuse', () => {
     let table2Uid: number;
     let aspect1Uid: number;
+    let aspect1FactUid: number;
     let aspect2Uid: number;
+    let aspect2FactUid: number;
 
     beforeAll(async () => {
       // Create a second physical object
@@ -299,11 +312,11 @@ describe('getAspectsStructured Integration Tests', () => {
     }, 30000);
 
     afterAll(async () => {
-      for (const uid of [aspect1Uid, aspect2Uid]) {
-        if (uid) {
-          try { await sdk.physicalObjectOps.removeAspect(tableUid, uid); } catch (_) { /* ignore */ }
-          try { await sdk.physicalObjectOps.removeAspect(table2Uid, uid); } catch (_) { /* ignore */ }
-        }
+      if (aspect1Uid && aspect1FactUid) {
+        try { await sdk.physicalObjectOps.removeAspect(aspect1FactUid, aspect1Uid); } catch (_) { /* ignore */ }
+      }
+      if (aspect2Uid && aspect2FactUid) {
+        try { await sdk.physicalObjectOps.removeAspect(aspect2FactUid, aspect2Uid); } catch (_) { /* ignore */ }
       }
     }, 30000);
 
@@ -315,6 +328,7 @@ describe('getAspectsStructured Integration Tests', () => {
         { value: 120, scalarKind: SCALAR_RATIONAL, unit: CM_UNIT, name: 'reuse-width-1' }
       );
       aspect1Uid = result1.aspectUid;
+      aspect1FactUid = result1.factUid;
 
       // Get the value entity UID from the first aspect
       const structured1 = await sdk.physicalObjectOps.getAspectsStructured(tableUid);
@@ -343,6 +357,7 @@ describe('getAspectsStructured Integration Tests', () => {
         { value: 120, scalarKind: SCALAR_RATIONAL, unit: CM_UNIT, name: 'reuse-width-2' }
       );
       aspect2Uid = result2.aspectUid;
+      aspect2FactUid = result2.factUid;
 
       // Get the value entity UID from the second aspect
       const rawAspect2 = await sdk.get(table2Uid, {

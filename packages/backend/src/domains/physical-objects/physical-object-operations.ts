@@ -52,7 +52,6 @@ import {
 // Import aspect operations
 import {
   addAspect as addAspectFn,
-  removeAspect as removeAspectFn,
   getAspects as getAspectsFn,
   hasAspect as hasAspectFn,
   getAspectsStructured as getAspectsStructuredFn,
@@ -1092,23 +1091,26 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Remove an aspect from a physical object with cascade delete
    *
-   * Performs cascade delete because aspects have no independent existence:
-   * 1. Queries aspect to get its value UID
-   * 2. Unrelates aspect from physical object
-   * 3. Deletes both the aspect entity AND its value entity
+   * Delegates to method runtime which handles:
+   * 1. Deprecates the "has as aspect" relation fact
+   * 2. Queries and deletes any value entities
+   * 3. Deletes the aspect entity
    *
-   * This differs from removePart/disconnect which only remove relationships.
-   * Here we DELETE the aspect entity entirely.
-   *
-   * @param objectUid - UID of the physical object
-   * @param aspectUid - UID of the aspect to remove
+   * @param factUid - UID of the "has as aspect" (1727) relation fact (from pull data `_factUid`)
+   * @param aspectUid - UID of the aspect entity to delete
    *
    * @example
-   * await sdk.physicalObjects.removeAspect(tableUid, widthAspectUid);
-   * // Both the aspect and its value entity are now deleted
+   * const aspects = await sdk.physicalObjects.getAspects(tableUid);
+   * const width = aspects.find(a => a.name === 'width');
+   * await sdk.physicalObjects.removeAspect(width._factUid, width._uid);
    */
-  async removeAspect(objectUid: number, aspectUid: number): Promise<void> {
-    return removeAspectFn(this.operationContext, objectUid, aspectUid);
+  async removeAspect(factUid: number, aspectUid: number): Promise<void> {
+    const { token } = this.getMethodInvocationContext();
+
+    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'removeAspect', { factUid, aspectUid });
+
+    // Clear all cache — fact-based removal doesn't know which entities were affected
+    await this.sdk.clearCache();
   }
 
   /**

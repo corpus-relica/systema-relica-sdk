@@ -2689,7 +2689,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.removeAspect',
           token,
-          objectUid: command.entityUid,
+          factUid: command.args.factUid,
           aspectUid: command.args.aspectUid
         }];
 
@@ -2781,7 +2781,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         );
 
       case 'physicalObject.removeAspect':
-        await this.physicalObjectOps.removeAspect(op.objectUid, op.aspectUid);
+        await this.physicalObjectOps.removeAspect(op.factUid, op.aspectUid);
         return { success: true };
 
       case 'occurrence.removeParticipant':

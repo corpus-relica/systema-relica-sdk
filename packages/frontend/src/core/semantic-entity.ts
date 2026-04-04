@@ -583,14 +583,14 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
-    async removeAspect(this: SemanticEntity, aspectUid: number) {
+    async removeAspect(this: SemanticEntity, factUid: number, aspectUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.REMOVE_ASPECT,
         entityUid: this.getUid(),
-        args: { aspectUid }
+        args: { factUid, aspectUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArray('aspects', aspectUid);
+      const rollback = this._optimisticallyRemoveFromArrayByFactUid('aspects', factUid);
 
       try {
         await this._sdk.executeCommand(command);
