@@ -23,6 +23,7 @@ coverage/
 
 # AI/tooling
 .serena/
+.manifest/
 
 # OS
 .DS_Store
