@@ -87,6 +87,19 @@ function createScopedToken(overrides: {
   });
 }
 
+/** Helper: wrap EntityData in invokeMethod('getEntity') response format */
+function makeGetEntityResponse(data: any): any {
+  return {
+    success: true,
+    data: {
+      createdFacts: [] as number[],
+      deletedFacts: [] as number[],
+      entities: [{ uid: data._uid, quintType: 'physicalObject' as const, nature: 'individual' as const, model: data }],
+      facts: [],
+    },
+  };
+}
+
 describe('Auth Context', () => {
   let mockPortal: ReturnType<typeof createMockPortalClient>;
   let mockCache: MockCacheAdapter;
@@ -112,30 +125,27 @@ describe('Auth Context', () => {
     });
 
     it('should use the scoped token and token-derived context for Portal calls', async () => {
-      mockPortal.modelPull.mockResolvedValue({
-        data: {
-          result: { _uid: 123, name: { value: 'Test' }, _taxonomy: [] }
-        }
-      });
+      mockPortal.invokeMethod.mockResolvedValue(
+        makeGetEntityResponse({ _uid: 123, name: { value: 'Test' }, _taxonomy: [] })
+      );
 
       const token = createScopedToken();
       const scoped = sdk.withToken(token);
       await scoped.get(123);
 
-      expect(mockPortal.modelPull).toHaveBeenCalledWith(
+      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(
         token,
         123,
-        undefined,
+        'getEntity',
+        {},
         scopedContext
       );
     });
 
     it('should ignore app-supplied collection options and use token claims as source of truth', async () => {
-      mockPortal.modelPull.mockResolvedValue({
-        data: {
-          result: { _uid: 124, name: { value: 'Token Scope Wins' }, _taxonomy: [] }
-        }
-      });
+      mockPortal.invokeMethod.mockResolvedValue(
+        makeGetEntityResponse({ _uid: 124, name: { value: 'Token Scope Wins' }, _taxonomy: [] })
+      );
 
       const token = createScopedToken({
         defaultCollectionId: 100,
@@ -149,17 +159,18 @@ describe('Auth Context', () => {
       });
 
       await scoped.get(124);
-      expect(mockPortal.modelPull).toHaveBeenCalledWith(
+      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(
         token,
         124,
-        undefined,
+        'getEntity',
+        {},
         scopedContext
       );
     });
 
     it('should share cache adapter between scoped instances with same auth scope', async () => {
       const entityData = { _uid: 200, name: { value: 'Cached' }, _taxonomy: [] };
-      mockPortal.modelPull.mockResolvedValue({ data: { result: entityData } });
+      mockPortal.invokeMethod.mockResolvedValue(makeGetEntityResponse(entityData));
 
       const token = createScopedToken({ userId: 'user-1' });
       const scopedA = sdk.withToken(token);
@@ -169,12 +180,12 @@ describe('Auth Context', () => {
       const result = await scopedB.get(200);
 
       expect(result).toEqual(entityData);
-      expect(mockPortal.modelPull).toHaveBeenCalledTimes(1);
+      expect(mockPortal.invokeMethod).toHaveBeenCalledTimes(1);
     });
 
     it('should partition cache by user identity', async () => {
       const entityData = { _uid: 201, name: { value: 'Scoped Entity' }, _taxonomy: [] };
-      mockPortal.modelPull.mockResolvedValue({ data: { result: entityData } });
+      mockPortal.invokeMethod.mockResolvedValue(makeGetEntityResponse(entityData));
 
       const tokenA = createScopedToken({ userId: 'user-a' });
       const tokenB = createScopedToken({ userId: 'user-b' });
@@ -184,12 +195,12 @@ describe('Auth Context', () => {
       await scopedA.get(201);
       await scopedB.get(201);
 
-      expect(mockPortal.modelPull).toHaveBeenCalledTimes(2);
+      expect(mockPortal.invokeMethod).toHaveBeenCalledTimes(2);
     });
 
     it('should partition cache by collection scope', async () => {
       const entityData = { _uid: 202, name: { value: 'Collection Scoped' }, _taxonomy: [] };
-      mockPortal.modelPull.mockResolvedValue({ data: { result: entityData } });
+      mockPortal.invokeMethod.mockResolvedValue(makeGetEntityResponse(entityData));
 
       const scopedCollectionA = sdk.withToken(createScopedToken({
         userId: 'same-user',
@@ -205,7 +216,7 @@ describe('Auth Context', () => {
       await scopedCollectionA.get(202);
       await scopedCollectionB.get(202);
 
-      expect(mockPortal.modelPull).toHaveBeenCalledTimes(2);
+      expect(mockPortal.invokeMethod).toHaveBeenCalledTimes(2);
     });
 
     it('should expose collection read APIs for UI access', () => {
@@ -384,9 +395,7 @@ describe('Auth Context', () => {
     it('should not serve cached data across different user tokens', async () => {
       const entityData = { _uid: 500, name: { value: 'Shared Entity' }, _taxonomy: [] };
 
-      mockPortal.modelPull.mockResolvedValue({
-        data: { result: entityData }
-      });
+      mockPortal.invokeMethod.mockResolvedValue(makeGetEntityResponse(entityData));
 
       const tokenA = createScopedToken({ userId: 'user-a' });
       const tokenB = createScopedToken({ userId: 'user-b' });
@@ -397,9 +406,9 @@ describe('Auth Context', () => {
       const resultB = await scopedB.get(500);
 
       expect(resultA).toEqual(resultB);
-      expect(mockPortal.modelPull).toHaveBeenCalledTimes(2);
-      expect(mockPortal.modelPull).toHaveBeenCalledWith(tokenA, 500, undefined, scopedContext);
-      expect(mockPortal.modelPull).toHaveBeenCalledWith(tokenB, 500, undefined, scopedContext);
+      expect(mockPortal.invokeMethod).toHaveBeenCalledTimes(2);
+      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(tokenA, 500, 'getEntity', {}, scopedContext);
+      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(tokenB, 500, 'getEntity', {}, scopedContext);
     });
   });
 
@@ -420,9 +429,9 @@ describe('Auth Context', () => {
       const tokenProvider = jest.fn(async () => refreshedToken);
       const entityData = { _uid: 700, name: { value: 'Refreshed Entity' }, _taxonomy: [] };
 
-      mockPortal.modelPull
+      mockPortal.invokeMethod
         .mockResolvedValueOnce({ success: false, error: 'Unauthorized' })
-        .mockResolvedValueOnce({ data: { result: entityData } });
+        .mockResolvedValueOnce(makeGetEntityResponse(entityData));
 
       const scoped = new RelicaBackendSDK(
         mockPortal,
@@ -435,11 +444,11 @@ describe('Auth Context', () => {
 
       expect(result).toEqual(entityData);
       expect(tokenProvider).toHaveBeenCalledTimes(1);
-      expect(mockPortal.modelPull).toHaveBeenNthCalledWith(1, staleToken, 700, undefined, {
+      expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(1, staleToken, 700, 'getEntity', {}, {
         collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
         environmentId: 'env-a',
       });
-      expect(mockPortal.modelPull).toHaveBeenNthCalledWith(2, refreshedToken, 700, undefined, {
+      expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(2, refreshedToken, 700, 'getEntity', {}, {
         collectionContext: { visibleCollections: [200, 201], defaultCollectionId: 200 },
         environmentId: 'env-b',
       });
@@ -459,9 +468,9 @@ describe('Auth Context', () => {
       const tokenProvider = jest.fn(async () => refreshedToken);
       const entityData = { _uid: 701, name: { value: 'Retry Entity' }, _taxonomy: [] };
 
-      mockPortal.modelPull
+      mockPortal.invokeMethod
         .mockRejectedValueOnce(new Error('401 Unauthorized'))
-        .mockResolvedValueOnce({ data: { result: entityData } });
+        .mockResolvedValueOnce(makeGetEntityResponse(entityData));
 
       const scoped = new RelicaBackendSDK(
         mockPortal,
@@ -474,7 +483,7 @@ describe('Auth Context', () => {
 
       expect(result).toEqual(entityData);
       expect(tokenProvider).toHaveBeenCalledTimes(1);
-      expect(mockPortal.modelPull).toHaveBeenNthCalledWith(2, refreshedToken, 701, undefined, {
+      expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(2, refreshedToken, 701, 'getEntity', {}, {
         collectionContext: { visibleCollections: [300], defaultCollectionId: 300 },
         environmentId: 'env-c',
       });
@@ -487,7 +496,7 @@ describe('Auth Context', () => {
         throw new Error('refresh failed');
       });
 
-      mockPortal.modelPull.mockResolvedValueOnce({ success: false, error: 'Unauthorized' });
+      mockPortal.invokeMethod.mockResolvedValueOnce({ success: false, error: 'Unauthorized' });
 
       const scoped = new RelicaBackendSDK(
         mockPortal,
@@ -503,7 +512,7 @@ describe('Auth Context', () => {
     it('should fail refresh when tokenProvider returns token without valid scope claims', async () => {
       const tokenProvider = jest.fn(async () => createJwtTokenFromPayload({ userId: 'user-refresh' }));
 
-      mockPortal.modelPull.mockResolvedValueOnce({ success: false, error: 'Unauthorized' });
+      mockPortal.invokeMethod.mockResolvedValueOnce({ success: false, error: 'Unauthorized' });
 
       const scoped = new RelicaBackendSDK(
         mockPortal,

@@ -128,3 +128,32 @@ export function createPartialEntity(overrides: Partial<EntityData> = {}): Entity
     ...overrides,
   };
 }
+
+/**
+ * Build a getEntity invokeMethod response from EntityData.
+ *
+ * Converts an EntityData fixture into the response shape that
+ * invokeMethod('getEntity') returns from the resolution layer.
+ */
+export function makeGetEntityResponse(entityData: EntityData | null) {
+  if (!entityData) {
+    return {
+      success: true as const,
+      data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities: [], facts: [] },
+    };
+  }
+  return {
+    success: true as const,
+    data: {
+      createdFacts: [] as number[],
+      deletedFacts: [] as number[],
+      entities: [{
+        uid: entityData._uid,
+        quintType: 'physicalObject' as const,
+        nature: 'individual' as const,
+        model: entityData,
+      }],
+      facts: [],
+    },
+  };
+}

@@ -151,9 +151,11 @@ describe('AspectOperations - createKind', () => {
       pullData: {
         [800001]: createdKind,
       },
-      invokeMethodResult: {
-        success: true,
-        data: { createdFacts: [99020], entityUid: 800001 },
+      invokeMethodResults: {
+        createKind: {
+          success: true,
+          data: { createdFacts: [99020], entityUid: 800001 },
+        },
       },
     });
 
@@ -170,8 +172,9 @@ describe('AspectOperations - createKind', () => {
 
     expect(result).toEqual(createdKind);
 
+    // createKind + getEntity readback
     const calls = mockPortalClient.getCallsTo('invokeMethod');
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
     expect(calls[0].args[1]).toBe(QuintessentialTypes.ASPECT);
     expect(calls[0].args[2]).toBe('createKind');
     expect(calls[0].args[3]).toEqual({
@@ -193,9 +196,11 @@ describe('AspectOperations - createKind', () => {
       pullData: {
         [800002]: createdKind,
       },
-      invokeMethodResult: {
-        success: true,
-        data: { createdFacts: [99021], entityUid: 800002 },
+      invokeMethodResults: {
+        createKind: {
+          success: true,
+          data: { createdFacts: [99021], entityUid: 800002 },
+        },
       },
     });
 

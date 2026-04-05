@@ -15,7 +15,7 @@ import {
 import { DomainOperations } from '../base/domain-operations';
 import { PHYSICAL_OBJECT_SPEC } from '../../specs/physical-object-spec';
 import { TABLE_SPEC } from '../../specs/table-spec';
-import { extractResolvedEntities, extractSingleResolvedEntity } from '../../utils/resolved-mapper';
+import { extractResolvedEntities, extractSingleResolvedEntity, mapResolvedToEntityData } from '../../utils/resolved-mapper';
 
 // Import remaining standalone operations
 import {
@@ -79,6 +79,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * console.log(table.width); // { value: 120, uom: "cm" }
    */
   async getTable(uid: number): Promise<EntityData> {
+    // TABLE_SPEC is a custom spec — fall back to modelPull
     const response = await this.portal.modelPull(
       this.userToken,
       uid,
@@ -113,22 +114,27 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const obj = await sdk.physicalObjects.getPhysicalObject(12345, customSpec);
    */
   async getPhysicalObject(uid: number, spec?: EntitySpec): Promise<EntityData> {
-    const response = await this.portal.modelPull(
-      this.userToken,
-      uid,
-      spec || PHYSICAL_OBJECT_DEFAULT_SPEC
-    );
-
-    const result = response.data?.result;
-
-    if (!result) {
-      throw new Error('Physical Object instance not found');
+    if (spec) {
+      // Custom spec — fall back to modelPull
+      const response = await this.portal.modelPull(this.userToken, uid, spec);
+      const result = response.data?.result;
+      if (!result) throw new Error('Physical Object instance not found');
+      if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
+        throw new Error('Entity is not a Physical Object instance');
+      }
+      return result;
     }
 
+    // No spec — use resolution layer
+    const token = this.sdk._resolveAuthContext().token;
+    const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
+    const entity = response.data?.entities?.[0];
+    if (!entity) throw new Error('Physical Object instance not found');
+
+    const result = mapResolvedToEntityData(entity);
     if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
       throw new Error('Entity is not a Physical Object instance');
     }
-
     return result;
   }
 
@@ -238,26 +244,15 @@ export class PhysicalObjectOperations extends DomainOperations {
    * console.log(pumpKind.name); // "Pump"
    */
   async getKind(kindUid: number): Promise<EntityData> {
-    // Basic spec for fetching kind data
-    const spec = {
-      name: { _field: 'lh_object_name' },
-    };
+    const token = this.sdk._resolveAuthContext().token;
+    const response = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
+    const entity = response.data?.entities?.[0];
+    if (!entity) throw new Error('Physical Object kind not found');
 
-    const response = await this.portal.modelPull(
-      this.userToken,
-      kindUid,
-      spec
-    );
-    const result = response.data?.result;
-
-    if (!result) {
-      throw new Error('Physical Object kind not found');
-    }
-
+    const result = mapResolvedToEntityData(entity);
     if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
       throw new Error('Entity is not a Physical Object kind');
     }
-
     return result;
   }
 
@@ -308,22 +303,14 @@ export class PhysicalObjectOperations extends DomainOperations {
     // Invalidate cache for the supertype (its subtypes list changed)
     await this.sdk.invalidateCache(QuintessentialTypes.PHYSICAL_OBJECT);
 
-    // Pull back full entity data with basic spec
-    const spec = {
-      name: { _field: 'lh_object_name' },
-    };
-
-    const result = await this.portal.modelPull(
-      this.userToken,
-      newKindUid,
-      spec
-    );
-
-    if (!result || !result.data?.result) {
+    // Read back created kind via resolution layer
+    const token2 = this.sdk._resolveAuthContext().token;
+    const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
+    const created = readback.data?.entities?.[0];
+    if (!created) {
       throw new Error('Failed to retrieve created kind');
     }
-
-    return result.data.result;
+    return mapResolvedToEntityData(created);
   }
 
   /**
@@ -409,18 +396,15 @@ export class PhysicalObjectOperations extends DomainOperations {
     // Invalidate cache for the kind (its instances list changed)
     await this.sdk.invalidateCache(data.kindUid);
 
-    // Pull back full entity data with PHYSICAL_OBJECT_DEFAULT_SPEC
-    const result = await this.portal.modelPull(
-      this.userToken,
-      newInstanceUid,
-      PHYSICAL_OBJECT_DEFAULT_SPEC
-    );
-
-    if (!result || !result.data?.result) {
+    // Read back created instance via resolution layer
+    const token2 = this.sdk._resolveAuthContext().token;
+    const readback = await this.portal.invokeMethod(token2, newInstanceUid, 'getEntity', {});
+    const created = readback.data?.entities?.[0];
+    if (!created) {
       throw new Error('Failed to retrieve created instance');
     }
 
-    return result.data.result;
+    return mapResolvedToEntityData(created);
   }
 
   /**

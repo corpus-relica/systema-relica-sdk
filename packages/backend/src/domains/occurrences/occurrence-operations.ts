@@ -12,7 +12,7 @@ import {
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { EVENT_SPEC } from '../../specs/event-spec';
-import { extractResolvedEntities } from '../../utils/resolved-mapper';
+import { extractResolvedEntities, mapResolvedToEntityData } from '../../utils/resolved-mapper';
 
 /**
  * Default spec for occurrence queries
@@ -43,19 +43,11 @@ export class OccurrenceOperations extends DomainOperations {
    * console.log(event.participants); // [{ _uid: 456, name: "John" }, ...]
    */
   async getEvent(uid: number): Promise<EntityData> {
-    const response = await this.portal.modelPull(
-      this.userToken,
-      uid,
-      EVENT_SPEC
-    );
-
-    const result = response.data?.result;
-
-    if (!result) {
-      throw new Error('Event not found');
-    }
-
-    return result;
+    const token = this.sdk._resolveAuthContext().token;
+    const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
+    const entity = response.data?.entities?.[0];
+    if (!entity) throw new Error('Event not found');
+    return mapResolvedToEntityData(entity);
   }
 
   /**
@@ -77,22 +69,27 @@ export class OccurrenceOperations extends DomainOperations {
    * const event = await sdk.occurrences.getOccurrence(12345, customSpec);
    */
   async getOccurrence(uid: number, spec?: EntitySpec): Promise<EntityData> {
-    const response = await this.portal.modelPull(
-      this.userToken,
-      uid,
-      spec || OCCURRENCE_DEFAULT_SPEC
-    );
-
-    const result = response.data?.result;
-
-    if (!result) {
-      throw new Error('Occurrence not found');
+    if (spec) {
+      // Custom spec — fall back to modelPull
+      const response = await this.portal.modelPull(this.userToken, uid, spec);
+      const result = response.data?.result;
+      if (!result) throw new Error('Occurrence not found');
+      if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.OCCURRENCE)) {
+        throw new Error('Entity is not an Occurrence instance');
+      }
+      return result;
     }
 
+    // No spec — use resolution layer
+    const token = this.sdk._resolveAuthContext().token;
+    const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
+    const entity = response.data?.entities?.[0];
+    if (!entity) throw new Error('Occurrence not found');
+
+    const result = mapResolvedToEntityData(entity);
     if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.OCCURRENCE)) {
       throw new Error('Entity is not an Occurrence instance');
     }
-
     return result;
   }
 
@@ -286,25 +283,15 @@ export class OccurrenceOperations extends DomainOperations {
    * console.log(meetingKind.name); // "Meeting"
    */
   async getKind(kindUid: number): Promise<EntityData> {
-    const spec = {
-      name: { _field: 'lh_object_name' },
-    };
+    const token = this.sdk._resolveAuthContext().token;
+    const response = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
+    const entity = response.data?.entities?.[0];
+    if (!entity) throw new Error('Occurrence kind not found');
 
-    const response = await this.portal.modelPull(
-      this.userToken,
-      kindUid,
-      spec
-    );
-    const result = response.data?.result;
-
-    if (!result) {
-      throw new Error('Occurrence kind not found');
-    }
-
+    const result = mapResolvedToEntityData(entity);
     if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.OCCURRENCE)) {
       throw new Error('Entity is not an Occurrence kind');
     }
-
     return result;
   }
 
@@ -352,21 +339,14 @@ export class OccurrenceOperations extends DomainOperations {
     // Invalidate cache for the supertype (its subtypes list changed)
     await this.sdk.invalidateCache(QuintessentialTypes.OCCURRENCE);
 
-    const spec = {
-      name: { _field: 'lh_object_name' },
-    };
-
-    const result = await this.portal.modelPull(
-      this.userToken,
-      newKindUid,
-      spec
-    );
-
-    if (!result || !result.data?.result) {
+    // Read back created kind via resolution layer
+    const token2 = this.sdk._resolveAuthContext().token;
+    const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
+    const created = readback.data?.entities?.[0];
+    if (!created) {
       throw new Error('Failed to retrieve created kind');
     }
-
-    return result.data.result;
+    return mapResolvedToEntityData(created);
   }
 
   /**

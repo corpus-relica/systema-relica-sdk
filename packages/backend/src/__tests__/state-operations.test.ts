@@ -74,11 +74,16 @@ describe('State Management Operations', () => {
 
   describe('createState', () => {
     it('should create empty state entity', async () => {
-      // Mock kind lookup to get state kind name (using STATE_KIND fixture)
-      mockPortal.modelPull.mockResolvedValue({
+      // Mock kind lookup via getEntity resolution layer
+      mockPortal.invokeMethod.mockResolvedValue({
         success: true,
-        data: { result: STATE_KIND }
-      });
+        data: {
+          createdFacts: [] as number[],
+          deletedFacts: [] as number[],
+          entities: [{ uid: STATE_KIND._uid, quintType: 'physicalObject' as const, nature: 'kind' as const, model: STATE_KIND }],
+          facts: [],
+        },
+      } as any);
 
       // Mock batch submission
       mockPortal.submitBatch.mockResolvedValue({

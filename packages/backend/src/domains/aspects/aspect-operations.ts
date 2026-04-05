@@ -13,6 +13,7 @@ import {
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { QUANTIFIED_ASPECT_SPEC } from '../../specs/aspect-spec';
+import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
 
 /**
  * Default spec for aspect queries
@@ -82,22 +83,12 @@ export class AspectOperations extends DomainOperations {
    * ```
    */
   async getKind(kindUid: number): Promise<EntityData> {
-    // Basic spec for fetching kind data
-    const spec = {
-      name: { _field: 'lh_object_name' },
-    };
+    const token = this.sdk._resolveAuthContext().token;
+    const response = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
+    const entity = response.data?.entities?.[0];
+    if (!entity) throw new Error('Aspect kind not found');
 
-    const response = await this.portal.modelPull(
-      this.userToken,
-      kindUid,
-      spec
-    );
-    const result = response.data?.result;
-
-    if (!result) {
-      throw new Error('Aspect kind not found');
-    }
-
+    const result = mapResolvedToEntityData(entity);
     if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.ASPECT)) {
       throw new Error('Entity is not an Aspect kind');
     }
@@ -152,22 +143,14 @@ export class AspectOperations extends DomainOperations {
     // Invalidate cache for the supertype (its subtypes list changed)
     await this.sdk.invalidateCache(QuintessentialTypes.ASPECT);
 
-    // Pull back full entity data with basic spec
-    const spec = {
-      name: { _field: 'lh_object_name' },
-    };
-
-    const result = await this.portal.modelPull(
-      this.userToken,
-      newKindUid,
-      spec
-    );
-
-    if (!result || !result.data?.result) {
+    // Read back created kind via resolution layer
+    const token2 = this.sdk._resolveAuthContext().token;
+    const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
+    const created = readback.data?.entities?.[0];
+    if (!created) {
       throw new Error('Failed to retrieve created kind');
     }
-
-    return result.data.result;
+    return mapResolvedToEntityData(created);
   }
 
   /**
