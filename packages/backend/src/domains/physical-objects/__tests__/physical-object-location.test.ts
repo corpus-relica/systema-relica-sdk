@@ -184,4 +184,32 @@ describe('PhysicalObjectOperations - Location Operations', () => {
       expect(result.located).toBe(false);
     });
   });
+
+  describe('removeFromLocation()', () => {
+    it('should call invokeMethod with removeFromLocation and locationUid', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: { success: true, data: { deletedFacts: [90006] } },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      await sdk.physicalObjectOps.removeFromLocation(DESK_UID, OFFICE_UID);
+
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].args[1]).toBe(DESK_UID);
+      expect(calls[0].args[2]).toBe('removeFromLocation');
+      expect(calls[0].args[3]).toEqual({ locationUid: OFFICE_UID });
+    });
+
+    it('should not throw on success', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: { success: true, data: { deletedFacts: [90006] } },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      await expect(sdk.physicalObjectOps.removeFromLocation(DESK_UID, OFFICE_UID)).resolves.toBeUndefined();
+    });
+  });
 });

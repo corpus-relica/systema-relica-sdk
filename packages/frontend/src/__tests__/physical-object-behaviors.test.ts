@@ -97,6 +97,7 @@ describe('Frontend Physical Object Behaviors', () => {
       expect(typeof (physical as any).putInto).toBe('function');
       expect(typeof (physical as any).removeFrom).toBe('function');
       expect(typeof (physical as any).unlocate).toBe('function');
+      expect(typeof (physical as any).removeFromLocation).toBe('function');
 
       const concept = sdk._createEntity({
         _uid: 999,
@@ -403,6 +404,47 @@ describe('Frontend Physical Object Behaviors', () => {
 
       const data = block.getPullData() as any;
       expect(data.locations.length).toBe(1);
+    });
+  });
+
+  describe('entity.removeFromLocation()', () => {
+    it('should send removeFromLocation command with locationUid', async () => {
+      const block = createPhysicalObject({
+        locations: [{ _uid: 400, name: { value: 'Room' } }]
+      });
+      const commandType = EntityCommandType.REMOVE_FROM_LOCATION;
+
+      mockBackend.mockResponse({ success: true }, commandType);
+
+      await (block as any).removeFromLocation(400);
+
+      expect(mockBackend.sentCommands).toContainEqual({
+        type: commandType,
+        entityUid: 73,
+        args: { locationUid: 400 }
+      });
+    });
+
+    it('should optimistically remove specific location and rollback on failure', async () => {
+      const block = createPhysicalObject({
+        locations: [
+          { _uid: 400, name: { value: 'Room A' } },
+          { _uid: 401, name: { value: 'Room B' } }
+        ]
+      });
+      const commandType = EntityCommandType.REMOVE_FROM_LOCATION;
+
+      mockBackend.mockError('Network failure', commandType);
+
+      try {
+        await (block as any).removeFromLocation(400);
+        fail('Expected removeFromLocation to throw');
+      } catch (error: any) {
+        expect(error.message).toBe('Network failure');
+      }
+
+      const data = block.getPullData() as any;
+      expect(data.locations.length).toBe(2);
     });
   });
 });
