@@ -74,10 +74,15 @@ describe('Core Primitive Operations', () => {
 
   describe('instantiateKind', () => {
     it('should create entity classified as kind with complete fact structure', async () => {
-      // Mock kind lookup to get kind name (using STATE_KIND fixture)
-      mockPortal.modelPull.mockResolvedValue({
+      // Mock kind lookup via getEntity resolution layer
+      mockPortal.invokeMethod.mockResolvedValue({
         success: true,
-        data: { result: STATE_KIND }
+        data: {
+          createdFacts: [] as number[],
+          deletedFacts: [] as number[],
+          entities: [{ uid: STATE_KIND._uid, quintType: 'physicalObject' as const, nature: 'kind' as const, model: STATE_KIND }],
+          facts: [],
+        },
       });
 
       // Mock batch submission
@@ -102,11 +107,12 @@ describe('Core Primitive Operations', () => {
 
       const entityUid = await sdk.instantiateKind(790123, 'my-state');
 
-      // Verify kind name was fetched
-      expect(mockPortal.modelPull).toHaveBeenCalledWith(
+      // Verify kind name was fetched via getEntity
+      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(
         TEST_USER_TOKEN,
         790123,
-        { name: { _field: 'lh_object_name' } },
+        'getEntity',
+        {},
         testScopeContext
       );
 
@@ -138,9 +144,14 @@ describe('Core Primitive Operations', () => {
     });
 
     it('should use temp UID in range 1-99', async () => {
-      mockPortal.modelPull.mockResolvedValue({
+      mockPortal.invokeMethod.mockResolvedValue({
         success: true,
-        data: { result: STATE_KIND }
+        data: {
+          createdFacts: [] as number[],
+          deletedFacts: [] as number[],
+          entities: [{ uid: STATE_KIND._uid, quintType: 'physicalObject' as const, nature: 'kind' as const, model: STATE_KIND }],
+          facts: [],
+        },
       });
 
       mockPortal.submitBatch.mockResolvedValue({
@@ -160,9 +171,14 @@ describe('Core Primitive Operations', () => {
     });
 
     it('should set effective_from to current ISO timestamp', async () => {
-      mockPortal.modelPull.mockResolvedValue({
+      mockPortal.invokeMethod.mockResolvedValue({
         success: true,
-        data: { result: STATE_KIND }
+        data: {
+          createdFacts: [] as number[],
+          deletedFacts: [] as number[],
+          entities: [{ uid: STATE_KIND._uid, quintType: 'physicalObject' as const, nature: 'kind' as const, model: STATE_KIND }],
+          facts: [],
+        },
       });
 
       mockPortal.submitBatch.mockResolvedValue({

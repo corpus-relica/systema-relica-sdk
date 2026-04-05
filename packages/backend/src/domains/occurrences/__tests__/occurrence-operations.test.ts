@@ -91,9 +91,11 @@ describe('OccurrenceOperations', () => {
         pullData: {
           [900001]: createdKind,
         },
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [99030], entityUid: 900001 },
+        invokeMethodResults: {
+          createKind: {
+            success: true,
+            data: { createdFacts: [99030], entityUid: 900001 },
+          },
         },
       });
 
@@ -110,8 +112,9 @@ describe('OccurrenceOperations', () => {
 
       expect(result).toEqual(createdKind);
 
+      // createKind + getEntity readback
       const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls).toHaveLength(1);
+      expect(calls).toHaveLength(2);
       expect(calls[0].args[1]).toBe(QuintessentialTypes.OCCURRENCE);
       expect(calls[0].args[2]).toBe('createKind');
       expect(calls[0].args[3]).toEqual({
@@ -133,9 +136,11 @@ describe('OccurrenceOperations', () => {
         pullData: {
           [900002]: createdKind,
         },
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [99031], entityUid: 900002 },
+        invokeMethodResults: {
+          createKind: {
+            success: true,
+            data: { createdFacts: [99031], entityUid: 900002 },
+          },
         },
       });
 

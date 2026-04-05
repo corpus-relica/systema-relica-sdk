@@ -354,6 +354,31 @@ export class MockPortalAPIClient implements PortalAPIClient {
       return this.config.invokeMethodResult;
     }
 
+    // Auto-generate getEntity response from pullData if available
+    if (methodName === 'getEntity' && this.config.pullData && entityUid in this.config.pullData) {
+      const entityData = this.config.pullData[entityUid];
+      if (!entityData) {
+        return {
+          success: true,
+          data: { createdFacts: [], deletedFacts: [], entities: [], facts: [] },
+        };
+      }
+      return {
+        success: true,
+        data: {
+          createdFacts: [],
+          deletedFacts: [],
+          entities: [{
+            uid: entityData._uid,
+            quintType: 'physicalObject',
+            nature: 'individual',
+            model: entityData,
+          }],
+          facts: [],
+        },
+      };
+    }
+
     // Default: return success with a mock entity UID
     return {
       success: true,

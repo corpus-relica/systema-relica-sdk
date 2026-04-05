@@ -148,11 +148,11 @@ describe('PhysicalObjectOperations', () => {
       expect(result._uid).toBe(PUMP_KIND._uid);
       expect(result.name).toEqual({ value: 'Pump' });
 
-      // Verify Portal API was called correctly
-      const calls = mockPortalClient.getCallsTo('modelPull');
+      // Verify invokeMethod('getEntity') was called
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
       expect(calls[0].args[1]).toBe(PUMP_KIND._uid);
+      expect(calls[0].args[2]).toBe('getEntity');
     });
 
     it('should throw error when kind not found', async () => {
@@ -232,11 +232,13 @@ describe('PhysicalObjectOperations', () => {
         pullData: {
           [100005]: createdKind,
         },
-        invokeMethodResult: {
-          success: true,
-          data: {
-            createdFacts: [99001],
-            entityUid: 100005,
+        invokeMethodResults: {
+          createKind: {
+            success: true,
+            data: {
+              createdFacts: [99001],
+              entityUid: 100005,
+            },
           },
         },
       });
@@ -253,9 +255,9 @@ describe('PhysicalObjectOperations', () => {
       expect(result).toEqual(createdKind);
       expect(result._uid).toBe(100005);
 
-      // Verify invokeMethod was called correctly
+      // Verify invokeMethod was called: createKind + getEntity readback
       const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls).toHaveLength(1);
+      expect(calls).toHaveLength(2);
       expect(calls[0].args[1]).toBe(QuintessentialTypes.PHYSICAL_OBJECT);
       expect(calls[0].args[2]).toBe('createKind');
       expect(calls[0].args[3]).toEqual({
@@ -278,9 +280,11 @@ describe('PhysicalObjectOperations', () => {
         pullData: {
           [100006]: createdKind,
         },
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [99002], entityUid: 100006 },
+        invokeMethodResults: {
+          createKind: {
+            success: true,
+            data: { createdFacts: [99002], entityUid: 100006 },
+          },
         },
       });
 
@@ -324,9 +328,11 @@ describe('PhysicalObjectOperations', () => {
         pullData: {
           [100007]: createdKind,
         },
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [99003], entityUid: 100007 },
+        invokeMethodResults: {
+          createKind: {
+            success: true,
+            data: { createdFacts: [99003], entityUid: 100007 },
+          },
         },
       });
 
@@ -338,15 +344,14 @@ describe('PhysicalObjectOperations', () => {
       // Act
       await sdk.physicalObjectOps.createKind({ name: 'Test Kind' });
 
-      // Assert - verify dispatch entity is PHYSICAL_OBJECT
+      // Assert - verify dispatch entity is PHYSICAL_OBJECT (first call is createKind)
       const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls).toHaveLength(1);
       expect(calls[0].args[1]).toBe(730044); // PHYSICAL_OBJECT
       expect(calls[0].args[2]).toBe('createKind');
       expect(calls[0].args[3]).toHaveProperty('supertypeUid', 730044);
     });
 
-    it('should return entity with proper structure from modelPull', async () => {
+    it('should return entity with proper structure from resolution layer', async () => {
       // Arrange
       const createdKind = {
         _uid: 100008,
@@ -359,9 +364,11 @@ describe('PhysicalObjectOperations', () => {
         pullData: {
           [100008]: createdKind,
         },
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [99004], entityUid: 100008 },
+        invokeMethodResults: {
+          createKind: {
+            success: true,
+            data: { createdFacts: [99004], entityUid: 100008 },
+          },
         },
       });
 
@@ -427,12 +434,11 @@ describe('PhysicalObjectOperations', () => {
       expect(result.position).toBeDefined();
       expect(result.dimensions).toBeDefined();
 
-      // Verify Portal API was called with PHYSICAL_OBJECT_SPEC
-      const calls = mockPortalClient.getCallsTo('modelPull');
+      // Verify invokeMethod('getEntity') was called
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
       expect(calls[0].args[1]).toBe(200001);
-      expect(calls[0].args[2]).toBeDefined(); // PHYSICAL_OBJECT_SPEC
+      expect(calls[0].args[2]).toBe('getEntity');
     });
 
     it('should throw error when instance not found', async () => {
@@ -662,9 +668,11 @@ describe('PhysicalObjectOperations', () => {
         pullData: {
           [200005]: createdInstance,
         },
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [99010], entityUid: 200005 },
+        invokeMethodResults: {
+          create: {
+            success: true,
+            data: { createdFacts: [99010], entityUid: 200005 },
+          },
         },
       });
 
@@ -680,9 +688,9 @@ describe('PhysicalObjectOperations', () => {
       expect(result).toEqual(createdInstance);
       expect(result._uid).toBe(200005);
 
-      // Verify invokeMethod was called correctly
+      // Verify invokeMethod was called: create + getEntity readback
       const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls).toHaveLength(1);
+      expect(calls).toHaveLength(2);
       expect(calls[0].args[1]).toBe(PUMP_KIND._uid); // dispatch on kindUid
       expect(calls[0].args[2]).toBe('create');
       expect(calls[0].args[3]).toEqual({
@@ -704,9 +712,11 @@ describe('PhysicalObjectOperations', () => {
         pullData: {
           [200010]: createdInstance,
         },
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [99011], entityUid: 200010 },
+        invokeMethodResults: {
+          create: {
+            success: true,
+            data: { createdFacts: [99011], entityUid: 200010 },
+          },
         },
       });
 
@@ -760,9 +770,11 @@ describe('PhysicalObjectOperations', () => {
         pullData: {
           [200011]: createdInstance,
         },
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [99012], entityUid: 200011 },
+        invokeMethodResults: {
+          create: {
+            success: true,
+            data: { createdFacts: [99012], entityUid: 200011 },
+          },
         },
       });
 
@@ -773,14 +785,13 @@ describe('PhysicalObjectOperations', () => {
       // Act
       await sdk.physicalObjectOps.create({ kindUid: PUMP_KIND._uid, name: 'Test Instance' });
 
-      // Assert - dispatch entity is the kindUid
+      // Assert - dispatch entity is the kindUid (first call is create)
       const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls).toHaveLength(1);
       expect(calls[0].args[1]).toBe(PUMP_KIND._uid);
       expect(calls[0].args[2]).toBe('create');
     });
 
-    it('should return entity with proper structure from modelPull', async () => {
+    it('should return entity with proper structure from resolution layer', async () => {
       // Arrange
       const createdInstance = {
         _uid: 200012,
@@ -793,9 +804,11 @@ describe('PhysicalObjectOperations', () => {
         pullData: {
           [200012]: createdInstance,
         },
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [99013], entityUid: 200012 },
+        invokeMethodResults: {
+          create: {
+            success: true,
+            data: { createdFacts: [99013], entityUid: 200012 },
+          },
         },
       });
 

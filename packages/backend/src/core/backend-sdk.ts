@@ -39,6 +39,7 @@ import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../specs/aspect-s
 import { ROLE_SPEC } from '../specs/role-spec';
 import { RELATION_SPEC } from '../specs/relation-spec';
 import { STATE_SPEC } from '../specs/state-spec';
+import { mapResolvedToEntityData } from '../utils/resolved-mapper';
 import {
   PhysicalObjectOperations,
   OccurrenceOperations,
@@ -1314,6 +1315,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
   /**
    * Get entity data (with caching)
+   *
+   * When no spec is provided, uses the method runtime's resolution layer
+   * which auto-detects entity type and applies the canonical spec.
+   * When a custom spec is provided, falls back to modelPull for backward compatibility.
    */
   async get(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
     const token = this.ensureToken();
@@ -1327,12 +1332,23 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       return cached;
     }
 
-    // Fetch from Portal
-    this.debug('Fetching from Portal:', uid, 'spec:', resolvedSpec);
-    const response = await this.portal.modelPull(token, uid, resolvedSpec);
+    let entityData: EntityData;
 
-    // Portal response is wrapped: { success, data: { success, result } }
-    const entityData = this.extractModelPullResult(response);
+    if (resolvedSpec) {
+      // Custom spec provided — fall back to modelPull
+      this.debug('Fetching from Portal (modelPull, custom spec):', uid);
+      const response = await this.portal.modelPull(token, uid, resolvedSpec);
+      entityData = this.extractModelPullResult(response);
+    } else {
+      // No spec — use method runtime resolution layer
+      this.debug('Fetching via getEntity (resolution layer):', uid);
+      const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
+      const entity = response.data?.entities?.[0];
+      if (!entity) {
+        throw new Error(`Entity ${uid} not found`);
+      }
+      entityData = mapResolvedToEntityData(entity);
+    }
 
     if (!entityData) {
       throw new Error(`Entity ${uid} not found`);
@@ -1390,7 +1406,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * ```
    */
   async getPhysicalObject(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec || PHYSICAL_OBJECT_SPEC);
+    return this.get(uid, spec);
   }
 
   /**
@@ -1429,7 +1445,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * ```
    */
   async getOccurrence(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec || OCCURRENCE_SPEC);
+    return this.get(uid, spec);
   }
 
   /**
@@ -1449,7 +1465,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * ```
    */
   async getAspect(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec || QUANTIFIED_ASPECT_SPEC);
+    return this.get(uid, spec);
   }
 
   /**
@@ -1469,7 +1485,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * ```
    */
   async getRole(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec || ROLE_SPEC);
+    return this.get(uid, spec);
   }
 
   /**
@@ -1489,7 +1505,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * ```
    */
   async getRelation(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec || RELATION_SPEC);
+    return this.get(uid, spec);
   }
 
   /**
@@ -1509,7 +1525,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * ```
    */
   async getState(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec || STATE_SPEC);
+    return this.get(uid, spec);
   }
 
   /**
@@ -1586,36 +1602,9 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * ```
    */
   async getWithInferredSpec(uid: number): Promise<EntityData> {
-    const token = this.ensureToken();
-
-    this.debug('Starting inferred spec fetch for UID:', uid);
-
-    // Phase 1: Fetch minimal entity with just taxonomy
-    const minimalSpec = {
-      _taxonomy: { _field: '_taxonomy' },
-      name: { _field: 'lh_object_name' },
-    };
-
-    this.debug('Fetching minimal entity for taxonomy extraction');
-    const minimalResponse = await this.portal.modelPull(token, uid, minimalSpec);
-    const minimalData = this.extractModelPullResult(minimalResponse);
-
-    if (!minimalData) {
-      throw new Error(`Entity ${uid} not found`);
-    }
-
-    // Phase 2: Infer spec from taxonomy
-    const taxonomy = minimalData._taxonomy;
-    const inferredSpec = this.inferSpecFromTaxonomy(taxonomy);
-
-    if (!inferredSpec) {
-      this.debug('No spec inferred, returning minimal data');
-      return minimalData;
-    }
-
-    // Phase 3: Refetch with full inferred spec
-    this.debug('Refetching with inferred spec');
-    return this.get(uid, inferredSpec);
+    // The resolution layer auto-detects entity type and applies the canonical spec,
+    // so this is now equivalent to a no-spec get().
+    return this.get(uid);
   }
 
   /**
@@ -1839,15 +1828,11 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     const token = this.ensureToken();
 
-    // Fetch kind name from Portal to complete the classification fact
+    // Fetch kind name via resolution layer to complete the classification fact
     this.debug('Fetching kind name for UID:', kindUid);
-    const kindData = await this.portal.modelPull(
-      token,
-      kindUid,
-      { name: { _field: 'lh_object_name' } }
-    );
-
-    const kindName = this.extractModelPullResult(kindData)?.name?.value;
+    const kindResponse = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
+    const kindEntity = kindResponse.data?.entities?.[0];
+    const kindName = kindEntity?.model?.name?.value;
     if (!kindName) {
       throw new Error(`Failed to retrieve name for kind ${kindUid}`);
     }
@@ -1928,17 +1913,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     // Portal requires exact name matches, so we must look them up
     this.debug('Fetching parent kind and relation type names');
 
-    const [parentData, relTypeData] = await Promise.all([
-      this.portal.modelPull(token, parentKindUid, { name: { _field: 'lh_object_name' } }),
-      this.portal.modelPull(token, IS_SPECIALIZATION_OF_UID, { name: { _field: 'lh_object_name' } }),
+    const [parentResponse, relTypeResponse] = await Promise.all([
+      this.portal.invokeMethod(token, parentKindUid, 'getEntity', {}),
+      this.portal.invokeMethod(token, IS_SPECIALIZATION_OF_UID, 'getEntity', {}),
     ]);
 
-    const parentName = this.extractModelPullResult(parentData)?.name?.value;
+    const parentName = parentResponse.data?.entities?.[0]?.model?.name?.value;
     if (!parentName) {
       throw new Error(`Failed to retrieve name for parent kind ${parentKindUid}`);
     }
 
-    const relTypeName = this.extractModelPullResult(relTypeData)?.name?.value;
+    const relTypeName = relTypeResponse.data?.entities?.[0]?.model?.name?.value;
 
     this.debug('Parent kind name:', parentName);
     this.debug('Relation type name:', relTypeName || '(not provided)');
@@ -2743,6 +2728,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   /**
    * Generic pull-update-persist flow
    * 
+   * @deprecated Will be replaced by dedicated method runtime methods.
+   * See systema-relica#670 (setPeriod), #671 (setPointInTime),
+   * #672 (updateInformation), #673 (setName).
+   *
    * @param token - User token
    * @param entityUid - Entity to update
    * @param pullSpec - Spec to pull current structure
