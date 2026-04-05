@@ -28,6 +28,7 @@ export enum EntityCommandType {
   PUT_IN = 'physicalObject.putIn',
   TAKE_OUT = 'physicalObject.takeOut',
   UNLOCATE = 'physicalObject.unlocate',
+  REMOVE_FROM_LOCATION = 'physicalObject.removeFromLocation',
 
   // Occurrence
   ADD_PARTICIPANT = 'occurrence.addParticipant',

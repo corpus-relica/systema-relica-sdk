@@ -1021,6 +1021,25 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
+   * Remove a specific location relation from a physical object
+   *
+   * Unlike `unlocate()` which removes ALL locations, this targets a specific
+   * location relationship. The archivist method queries for the fact relating
+   * the entity to the given locationUid via 5138 and deprecates it.
+   *
+   * @param objectUid - UID of the located object
+   * @param locationUid - UID of the location to remove from
+   * @returns Promise that resolves when the relationship is removed
+   *
+   * @example
+   * await sdk.physicalObjects.removeFromLocation(deskUid, officeUid);
+   */
+  async removeFromLocation(objectUid: number, locationUid: number): Promise<void> {
+    const token = this.sdk._resolveAuthContext().token;
+    await this.portal.invokeMethod(token, objectUid, 'removeFromLocation', { locationUid });
+  }
+
+  /**
    * Check if an object is located in a specific locator
    *
    * @param objectUid - UID of the object entity

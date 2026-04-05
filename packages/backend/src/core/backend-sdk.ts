@@ -2577,6 +2577,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
           objectUid: command.entityUid
         }];
 
+      case 'physicalObject.removeFromLocation':
+        return [{
+          type: 'physicalObject.removeFromLocation',
+          token,
+          objectUid: command.entityUid,
+          locationUid: command.args.locationUid
+        }];
+
       case 'physicalObject.addPart':
         return [{
           type: 'physicalObject.addPart',
@@ -2680,6 +2688,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
       case 'physicalObject.unlocate':
         await this.physicalObjectOps.unlocate(op.objectUid);
+        return { success: true };
+
+      case 'physicalObject.removeFromLocation':
+        await this.physicalObjectOps.removeFromLocation(op.objectUid, op.locationUid);
         return { success: true };
 
       case 'physicalObject.addPart':

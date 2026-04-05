@@ -562,6 +562,24 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
+    async removeFromLocation(this: SemanticEntity, locationUid: number) {
+      const command: EntityCommand = {
+        type: EntityCommandType.REMOVE_FROM_LOCATION,
+        entityUid: this.getUid(),
+        args: { locationUid }
+      };
+
+      const rollback = this._optimisticallyRemoveFromArray('locations', locationUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticRemove('locations');
+      } catch (error) {
+        rollback();
+        throw error;
+      }
+    },
+
     async addAspect(
       this: SemanticEntity,
       aspectKindUid: number,

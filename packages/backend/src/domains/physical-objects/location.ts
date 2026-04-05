@@ -9,9 +9,6 @@
 
 import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
-/** Relation UID for "is located in" */
-const IS_LOCATED_IN = 5138;
-
 /**
  * Location operations context
  */
@@ -23,8 +20,8 @@ export interface LocationOperationsContext {
 /**
  * Remove all location relations for an object
  *
- * Queries locations via method runtime, then unrelates each.
- * No archivist method exists for bulk unlocate yet.
+ * Queries locations via method runtime, then calls removeFromLocation
+ * for each. No archivist method exists for bulk unlocate yet.
  */
 export async function unlocate(
   ctx: LocationOperationsContext,
@@ -35,6 +32,6 @@ export async function unlocate(
   const locations = (response.data?.entities || []) as Array<{ uid: number }>;
 
   for (const location of locations) {
-    await ctx.sdk.unrelateEntities(objectUid, IS_LOCATED_IN, location.uid);
+    await ctx.portal.invokeMethod(token, objectUid, 'removeFromLocation', { locationUid: location.uid });
   }
 }
