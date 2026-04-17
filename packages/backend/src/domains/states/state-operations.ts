@@ -197,6 +197,54 @@ export class StateOperations extends DomainOperations {
   }
 
   /**
+   * Transition from this state to a new state of a given kind (composed)
+   *
+   * Convenience that composes the canonical two-step pattern in a single
+   * call: creates the target state via `physicalObjectOps.enterState` and
+   * then wires the transition via `transitionState`. Returns the new state
+   * UID and the union of fact UIDs from both steps.
+   *
+   * Note: not atomic. If `transitionState` fails after `enterState`
+   * succeeds, the new state remains. For atomic semantics use the
+   * archivist primitive directly.
+   *
+   * @param fromStateUid - UID of the predecessor state
+   * @param poUid - UID of the physical object the new state attaches to
+   * @param toStateKindUid - UID of the kind to classify the new state by
+   * @param viaOccurrenceUid - UID of the occurrence that caused the transition
+   * @param atMs - Optional epoch ms anchor for the transition
+   * @returns New state UID and combined fact UIDs from both calls
+   *
+   * @example
+   * const { toStateUid } = await sdk.states.transitionStateAt(
+   *   openStateUid,
+   *   pumpUid,
+   *   closedKindUid,
+   *   closingEventUid,
+   *   Date.now()
+   * );
+   */
+  async transitionStateAt(
+    fromStateUid: number,
+    poUid: number,
+    toStateKindUid: number,
+    viaOccurrenceUid: number,
+    atMs?: number
+  ): Promise<{ toStateUid: number; factUids: number[] }> {
+    const enter = await this.sdk.physicalObjectOps.enterState(poUid, toStateKindUid);
+    const transition = await this.transitionState(
+      fromStateUid,
+      enter.stateUid,
+      viaOccurrenceUid,
+      atMs
+    );
+    return {
+      toStateUid: enter.stateUid,
+      factUids: [...enter.factUids, ...transition.factUids],
+    };
+  }
+
+  /**
    * Exit this state
    *
    * Marks the state as ended. Both options are independent — archivist

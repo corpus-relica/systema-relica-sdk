@@ -77,6 +77,64 @@ describe('StateOperations - Lifecycle', () => {
     });
   });
 
+  describe('transitionStateAt() — composed enterState + transitionState', () => {
+    it('should call enterState then transitionState and merge fact UIDs', async () => {
+      const PO_UID = 10001;
+      const TO_KIND_UID = 790125;
+      const NEW_STATE_UID = 87099;
+      const ENTER_FACTS = [78001, 78002];
+      const TRANSITION_FACTS = [78003, 78004, 78005];
+
+      // Mock keyed by archivist method name; enterState returns the new
+      // state UID inline, transitionState returns its own factUids.
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          enterState: {
+            success: true,
+            data: { entityUid: NEW_STATE_UID, createdFacts: ENTER_FACTS },
+          },
+          transitionState: {
+            success: true,
+            data: { createdFacts: TRANSITION_FACTS },
+          },
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(
+        mockPortalClient,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.states.transitionStateAt(
+        FROM_STATE_UID,
+        PO_UID,
+        TO_KIND_UID,
+        VIA_OCCURRENCE_UID,
+        1700000000000
+      );
+
+      expect(result.toStateUid).toBe(NEW_STATE_UID);
+      expect(result.factUids).toEqual([...ENTER_FACTS, ...TRANSITION_FACTS]);
+
+      // Verify both archivist methods were invoked in order
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(2);
+
+      const [, enterEntity, enterMethod, enterParams] = calls[0].args;
+      expect(enterEntity).toBe(PO_UID);
+      expect(enterMethod).toBe('enterState');
+      expect(enterParams.stateKindUid).toBe(TO_KIND_UID);
+
+      const [, transitionEntity, transitionMethod, transitionParams] = calls[1].args;
+      expect(transitionEntity).toBe(FROM_STATE_UID);
+      expect(transitionMethod).toBe('transitionState');
+      expect(transitionParams.toStateUid).toBe(NEW_STATE_UID);
+      expect(transitionParams.viaOccurrenceUid).toBe(VIA_OCCURRENCE_UID);
+      expect(transitionParams.atMs).toBe(1700000000000);
+    });
+  });
+
   describe('exitState()', () => {
     it('should dispatch exitState with no optional params', async () => {
       const { sdk, mockPortalClient } = createSdk();

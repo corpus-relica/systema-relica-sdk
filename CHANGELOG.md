@@ -18,6 +18,12 @@ This corrects the SDK to match archivist's canonical two-step pattern:
 implied otherwise; the public API only landed in this release, so no
 consumer migration path is needed.
 
+Convenience method `sdk.states.transitionStateAt(fromStateUid, poUid,
+toStateKindUid, viaOccurrenceUid, atMs?)` composes the two steps in a
+single call when you have a kind in hand and want to create-and-transition
+in one go. Not atomic; if the second step fails the new state remains.
+Returns the new state UID and the union of fact UIDs from both calls.
+
 Also surfaces: `PortalClient` now propagates `error.response.data.message`
 in addition to `error.response.data.error`, so the upgraded portal error
 body (`{ statusCode, message, entityUid, methodName }` post-archivist#710)
@@ -76,10 +82,10 @@ New protocol command types: `ENTER_STATE`, `TRANSITION_STATE`, `EXIT_STATE`,
 
 - Integration tests for the lifecycle surface land in
   `packages/backend/src/__tests__/integration/state-lifecycle.integration.test.ts`
-  (9 passing against live portal-2204: `enterState` / `enterStateAt`,
-  `transitionState` two-step pattern, `exitState` × 4 param combinations,
-  `setOccurrenceBegin` / `setOccurrenceEnd` including the dual-mount on
-  State UIDs).
+  (10 passing against live portal-2204: `enterState` / `enterStateAt`,
+  `transitionState` two-step pattern, `transitionStateAt` composed,
+  `exitState` × 4 param combinations, `setOccurrenceBegin` /
+  `setOccurrenceEnd` including the dual-mount on State UIDs).
 - Response-shape fix inside `enterState` / `enterStateAt`: archivist
   returns the new state as `entities[0].model._uid`, not `entityUid`. The
   SDK now accepts both shapes. Unit tests are unaffected (they assert the

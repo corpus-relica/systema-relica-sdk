@@ -147,6 +147,27 @@ describe('State Lifecycle Integration Tests', () => {
       // We pass atMs above; assert the larger count.
       expect(result.factUids.length).toBeGreaterThanOrEqual(3);
     }, 30000);
+
+    test('transitionStateAt composes enterState + transitionState in one call', async () => {
+      // Fresh predecessor (don't reuse openStateUid which is already exited)
+      const fresh = await sdk.physicalObjectOps.enterState(pumpUid, openKindUid);
+      const fromUid = fresh.stateUid;
+      testEntityUids.push(fromUid);
+
+      const result = await sdk.states.transitionStateAt(
+        fromUid,
+        pumpUid,
+        closedKindUid,
+        occurrenceUid,
+        Date.now()
+      );
+
+      expect(result.toStateUid).toBeGreaterThan(0);
+      expect(result.toStateUid).not.toBe(fromUid);
+      // Combined facts: enterState (~2-3) + transitionState with atMs (~12)
+      expect(result.factUids.length).toBeGreaterThanOrEqual(5);
+      testEntityUids.push(result.toStateUid);
+    }, 30000);
   });
 
   describe('AC #2: exitState — all four parameter combinations', () => {
