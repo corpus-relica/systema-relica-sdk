@@ -2,6 +2,64 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.3.0 — 2026-04-17
+
+### Added (#160)
+
+State lifecycle methods wired up to archivist's method runtime
+(corpus-relica/systema-relica#704). Consumers can now express the full
+temporocausal arc — enter → transition → exit — without composing raw
+primitives.
+
+Backend, `sdk.physicalObjectOps`:
+
+- `enterState(poUid, stateKindUid)` — creates a state classified by the
+  given kind and relates the physical object to it via `IS_IN_STATE` (5448).
+- `enterStateAt(poUid, stateKindUid, beginAtMs, timeUnit?)` — same as
+  `enterState` plus anchors the begin point via
+  `OCCURRENCE_DURING_PERIOD` / `HAS_AS_START_POINT`.
+
+Backend, `sdk.states`:
+
+- `transitionState(fromStateUid, toStateKindUid, viaOccurrenceUid, atMs?)` —
+  creates the successor state, relates via `IS_CHANGED_INTO` (1199), and
+  optionally anchors the transition time.
+- `exitState(stateUid, options?: { atMs?, viaOccurrenceUid? })` — end
+  marker. All four parameter combinations are independent (archivist
+  `if:` blocks).
+
+Backend, `sdk.occurrences` (dual-mounted on State and Occurrence at the
+archivist layer — `uid` can reference either kind):
+
+- `setOccurrenceBegin(uid, atMs, timeUnit?)` — `HAS_AS_START_POINT` anchor.
+- `setOccurrenceEnd(uid, atMs, timeUnit?)` — `HAS_AS_END_POINT` anchor.
+
+Frontend `SemanticEntity` behaviors:
+
+- `physicalObject.enterState(stateKindUid, options?: { beginAtMs?, timeUnit? })` —
+  optimistically adds the new state to `data.states` (visible via
+  `getStates()`) before backend confirm. Wraps `ENTER_STATE` command.
+- `state.transitionTo(toStateKindUid, viaOccurrenceUid, options?: { atMs? })` —
+  optimistic successor link via existing `_optimisticallySetSuccessor`
+  helper. Wraps `TRANSITION_STATE` command.
+- `state.exit(options?: { atMs?, viaOccurrenceUid? })` — wraps `EXIT_STATE`
+  command.
+- `occurrence.setBegin(atMs, timeUnit?)` / `occurrence.setEnd(atMs, timeUnit?)` —
+  wrap `SET_OCCURRENCE_BEGIN` / `SET_OCCURRENCE_END` commands. Frontend
+  surface lives on `OCCURRENCE` only (backend call can still target a State
+  UID if needed).
+
+New protocol command types: `ENTER_STATE`, `TRANSITION_STATE`, `EXIT_STATE`,
+`SET_OCCURRENCE_BEGIN`, `SET_OCCURRENCE_END`.
+
+### Notes
+
+- Integration test for the full temporocausal scenario (enterStateAt →
+  transitionState → verify 4872 / 1384 / 1281 facts) is not included here;
+  unit tests cover the method-dispatch boundary on both sides and mirror
+  the existing physical-object aspect suites.
+- No breaking changes.
+
 ## 3.2.0 — 2026-04-17
 
 ### Added (#159)

@@ -135,4 +135,93 @@ export class StateOperations extends DomainOperations {
 
     return aspects;
   }
+
+  // ============================================================
+  // State Lifecycle Operations (archivist #704)
+  // ============================================================
+
+  /**
+   * Transition from this state to a new state of a given kind
+   *
+   * Creates a new State classified by `toStateKindUid`, relates the two via
+   * IS_CHANGED_INTO (1199), and optionally anchors the transition via
+   * `viaOccurrenceUid` and `atMs`. Delegates to the archivist
+   * `transitionState` method.
+   *
+   * @param fromStateUid - UID of the predecessor state
+   * @param toStateKindUid - UID of the state kind the new state is classified by
+   * @param viaOccurrenceUid - UID of the occurrence that caused the transition
+   * @param atMs - Optional epoch milliseconds marking the transition point
+   * @returns Object containing the new state UID and created fact UIDs
+   *
+   * @example
+   * const { newStateUid } = await sdk.states.transitionState(
+   *   openStateUid,
+   *   closedKindUid,
+   *   closingEventUid,
+   *   Date.now()
+   * );
+   */
+  async transitionState(
+    fromStateUid: number,
+    toStateKindUid: number,
+    viaOccurrenceUid: number,
+    atMs?: number
+  ): Promise<{ newStateUid: number; factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { toStateKindUid, viaOccurrenceUid };
+    if (atMs != null) params.atMs = atMs;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
+      fromStateUid,
+      'transitionState',
+      params
+    );
+
+    await this.sdk.invalidateCache(fromStateUid);
+
+    return {
+      newStateUid: response.data?.entityUid ?? 0,
+      factUids: response.data?.createdFacts ?? [],
+    };
+  }
+
+  /**
+   * Exit this state
+   *
+   * Marks the state as ended. Both options are independent — archivist
+   * `if:` blocks handle each combination:
+   * - both present: anchors the exit with a time and relates a cause
+   * - `atMs` only: sets an end-point fact
+   * - `viaOccurrenceUid` only: relates a cause without a timestamp
+   * - neither: no-op closure
+   *
+   * @param stateUid - UID of the state to exit
+   * @param options - Optional end-point configuration
+   * @param options.atMs - Epoch milliseconds marking the exit
+   * @param options.viaOccurrenceUid - UID of the occurrence that caused the exit
+   *
+   * @example
+   * await sdk.states.exitState(stateUid, { atMs: Date.now(), viaOccurrenceUid: 42 });
+   */
+  async exitState(
+    stateUid: number,
+    options?: { atMs?: number; viaOccurrenceUid?: number }
+  ): Promise<{ factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = {};
+    if (options?.atMs != null) params.atMs = options.atMs;
+    if (options?.viaOccurrenceUid != null) params.viaOccurrenceUid = options.viaOccurrenceUid;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(token, stateUid, 'exitState', params);
+
+    await this.sdk.invalidateCache(stateUid);
+
+    return {
+      factUids: response.data?.createdFacts ?? [],
+    };
+  }
 }

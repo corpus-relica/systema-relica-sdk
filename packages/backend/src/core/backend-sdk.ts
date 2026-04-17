@@ -2368,6 +2368,53 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
           aspectUid: command.args.aspectUid
         }];
 
+      case 'physicalObject.enterState':
+        return [{
+          type: 'physicalObject.enterState',
+          token,
+          poUid: command.entityUid,
+          stateKindUid: command.args.stateKindUid,
+          beginAtMs: command.args.beginAtMs,
+          timeUnit: command.args.timeUnit
+        }];
+
+      case 'state.transitionState':
+        return [{
+          type: 'state.transitionState',
+          token,
+          fromStateUid: command.entityUid,
+          toStateKindUid: command.args.toStateKindUid,
+          viaOccurrenceUid: command.args.viaOccurrenceUid,
+          atMs: command.args.atMs
+        }];
+
+      case 'state.exitState':
+        return [{
+          type: 'state.exitState',
+          token,
+          stateUid: command.entityUid,
+          atMs: command.args.atMs,
+          viaOccurrenceUid: command.args.viaOccurrenceUid
+        }];
+
+      case 'occurrence.setBegin':
+        return [{
+          type: 'occurrence.setBegin',
+          token,
+          uid: command.entityUid,
+          atMs: command.args.atMs,
+          timeUnit: command.args.timeUnit
+        }];
+
+      case 'occurrence.setEnd':
+        return [{
+          type: 'occurrence.setEnd',
+          token,
+          uid: command.entityUid,
+          atMs: command.args.atMs,
+          timeUnit: command.args.timeUnit
+        }];
+
       default:
         throw new Error(`Command type '${command.type}' not implemented`);
     }
@@ -2473,6 +2520,37 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       case 'state.removeAspect':
         await this.states.removeAspect(op.factUid, op.aspectUid);
         return { success: true };
+
+      case 'physicalObject.enterState':
+        if (op.beginAtMs != null) {
+          return await this.physicalObjectOps.enterStateAt(
+            op.poUid,
+            op.stateKindUid,
+            op.beginAtMs,
+            op.timeUnit
+          );
+        }
+        return await this.physicalObjectOps.enterState(op.poUid, op.stateKindUid);
+
+      case 'state.transitionState':
+        return await this.states.transitionState(
+          op.fromStateUid,
+          op.toStateKindUid,
+          op.viaOccurrenceUid,
+          op.atMs
+        );
+
+      case 'state.exitState':
+        return await this.states.exitState(op.stateUid, {
+          atMs: op.atMs,
+          viaOccurrenceUid: op.viaOccurrenceUid,
+        });
+
+      case 'occurrence.setBegin':
+        return await this.occurrences.setOccurrenceBegin(op.uid, op.atMs, op.timeUnit);
+
+      case 'occurrence.setEnd':
+        return await this.occurrences.setOccurrenceEnd(op.uid, op.atMs, op.timeUnit);
 
       case 'occurrence.removeParticipant':
         await this.occurrences.removeParticipant(op.factUid);
