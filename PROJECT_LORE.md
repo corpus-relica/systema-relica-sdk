@@ -6,6 +6,8 @@ make a wrong choice without this?
 
 ## Invariants
 
+- New SDK runtime read/write methods land on **backend only**; frontend `SemanticEntity` sync readers stay cache-only with a JSDoc note pointing at the backend method (precedent: `state.getAspects()` JSDoc at `packages/frontend/src/core/semantic-entity.ts:848-857`) — *why: discovered #161 — sightcone (`/home/marc/Relica/dev/sightcone`) drives all chat writes server-side via `session-director.ts:407-423` calling `sdk.physicalObjectOps.*` directly; browser never calls fine-grained methods. The only frontend HTTP wrapper today is `FrontendAspectOperations.getQualificationsForKind`. Don't preemptively add browser-callable HTTP routes / `Frontend*Operations` wrappers — wait for real client-side UX evidence (e.g. occurrence-centric views) before extending the frontend pattern.*
+
 ## Gotchas
 
 - Archivist `invokeMethod` responses return newly-created entities as `response.data.entities[0].model._uid` (with `quintType: "relation"` for states), NOT `response.data.entityUid` — *why: discovered during #160 enterState integration; SDK now falls back through `entityUid ?? entities[0]?.model?._uid ?? entities[0]?.uid`. Any new SDK method that creates entities via the archivist runtime must handle both shapes.*
