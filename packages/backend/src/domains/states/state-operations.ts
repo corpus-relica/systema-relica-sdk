@@ -183,7 +183,11 @@ export class StateOperations extends DomainOperations {
     await this.sdk.invalidateCache(fromStateUid);
 
     return {
-      newStateUid: response.data?.entityUid ?? 0,
+      newStateUid:
+        response.data?.entityUid ??
+        (response.data?.entities?.[0] as any)?.model?._uid ??
+        (response.data?.entities?.[0] as any)?.uid ??
+        0,
       factUids: response.data?.createdFacts ?? [],
     };
   }

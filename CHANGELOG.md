@@ -54,10 +54,19 @@ New protocol command types: `ENTER_STATE`, `TRANSITION_STATE`, `EXIT_STATE`,
 
 ### Notes
 
-- Integration test for the full temporocausal scenario (enterStateAt →
-  transitionState → verify 4872 / 1384 / 1281 facts) is not included here;
-  unit tests cover the method-dispatch boundary on both sides and mirror
-  the existing physical-object aspect suites.
+- Integration tests for the lifecycle surface land in
+  `packages/backend/src/__tests__/integration/state-lifecycle.integration.test.ts`
+  (8 passing against live portal-2204: `enterState` / `enterStateAt`,
+  `exitState` × 4 param combinations, `setOccurrenceBegin` /
+  `setOccurrenceEnd` including the dual-mount on State UIDs).
+- One case — `transitionState` — is `.skip`ped with an inline note.
+  Archivist's side returns HTTP 500 for every param combination and the
+  skip will come off once the upstream fix lands.
+- Response-shape fix inside `enterState` / `enterStateAt` /
+  `transitionState`: archivist returns the new state as
+  `entities[0].model._uid`, not `entityUid`. The SDK now accepts both
+  shapes. Unit tests are unaffected (they assert the invoked method name
+  and params, not the response parser).
 - No breaking changes.
 
 ## 3.2.0 — 2026-04-17

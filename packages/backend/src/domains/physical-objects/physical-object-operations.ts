@@ -1235,7 +1235,11 @@ export class PhysicalObjectOperations extends DomainOperations {
     await this.sdk.invalidateCache(poUid);
 
     return {
-      stateUid: response.data?.entityUid ?? 0,
+      stateUid:
+        response.data?.entityUid ??
+        (response.data?.entities?.[0] as any)?.model?._uid ??
+        (response.data?.entities?.[0] as any)?.uid ??
+        0,
       factUids: response.data?.createdFacts ?? [],
     };
   }
@@ -1276,7 +1280,11 @@ export class PhysicalObjectOperations extends DomainOperations {
     await this.sdk.invalidateCache(poUid);
 
     return {
-      stateUid: response.data?.entityUid ?? 0,
+      stateUid:
+        response.data?.entityUid ??
+        (response.data?.entities?.[0] as any)?.model?._uid ??
+        (response.data?.entities?.[0] as any)?.uid ??
+        0,
       factUids: response.data?.createdFacts ?? [],
     };
   }
