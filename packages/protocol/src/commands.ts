@@ -47,6 +47,8 @@ export enum EntityCommandType {
   CREATE_STATE = 'entity.createState',
   ADD_ASPECT_TO_ENTITY = 'entity.addAspectToEntity',
   SUCCEED_STATE = 'state.succeedWith',
+  STATE_ADD_ASPECT_KIND = 'state.addAspectKind',
+  STATE_REMOVE_ASPECT = 'state.removeAspect',
 
   // Generic relation
   RELATE = 'entity.relate',

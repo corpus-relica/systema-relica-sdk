@@ -282,4 +282,103 @@ describe('Frontend State Behaviors', () => {
       expect(oldState.getPullData().successor).toBeNull();
     });
   });
+
+  describe('state.addAspectKind()', () => {
+    it('should send STATE_ADD_ASPECT_KIND command with kind + data', async () => {
+      const stateData = {
+        _uid: 87,
+        name: { value: 'California' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE]
+      };
+
+      const state = sdk._createEntity(stateData);
+
+      mockBackend.mockResponse(
+        { aspectUid: 99, factUid: 88 },
+        EntityCommandType.STATE_ADD_ASPECT_KIND
+      );
+
+      await (state as any).addAspectKind(550464, {
+        value: 500,
+        unit: 920247,
+      });
+
+      expect(mockBackend.sentCommands).toContainEqual({
+        type: EntityCommandType.STATE_ADD_ASPECT_KIND,
+        entityUid: 87,
+        args: {
+          aspectKindUid: 550464,
+          data: { value: 500, unit: 920247 },
+        },
+      });
+    });
+
+    it('should support qualified aspects', async () => {
+      const state = sdk._createEntity({
+        _uid: 87,
+        name: { value: 'California' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      mockBackend.mockResponse(
+        { aspectUid: 99, factUid: 88 },
+        EntityCommandType.STATE_ADD_ASPECT_KIND
+      );
+
+      await (state as any).addAspectKind(550464, { qualification: 789 });
+
+      expect(mockBackend.sentCommands[0].args.data).toEqual({ qualification: 789 });
+    });
+  });
+
+  describe('state.removeAspect()', () => {
+    it('should send STATE_REMOVE_ASPECT command with factUid + aspectUid', async () => {
+      const stateData = {
+        _uid: 87,
+        name: { value: 'California' },
+        aspects: [],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      };
+
+      const state = sdk._createEntity(stateData);
+
+      mockBackend.mockResponse({ success: true }, EntityCommandType.STATE_REMOVE_ASPECT);
+
+      await (state as any).removeAspect(77001, 88002);
+
+      expect(mockBackend.sentCommands).toContainEqual({
+        type: EntityCommandType.STATE_REMOVE_ASPECT,
+        entityUid: 87,
+        args: { factUid: 77001, aspectUid: 88002 },
+      });
+    });
+  });
+
+  describe('state.getAspects()', () => {
+    it('should return aspects from local pull data', () => {
+      const aspects = [
+        { _uid: 60001, name: 'sootiness' },
+        { _uid: 60002, name: 'temperature' },
+      ];
+
+      const state = sdk._createEntity({
+        _uid: 87,
+        name: { value: 'California' },
+        aspects,
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      expect((state as any).getAspects()).toEqual(aspects);
+    });
+
+    it('should return empty array when no aspects populated', () => {
+      const state = sdk._createEntity({
+        _uid: 87,
+        name: { value: 'California' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      expect((state as any).getAspects()).toEqual([]);
+    });
+  });
 });
