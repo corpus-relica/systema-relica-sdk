@@ -7,18 +7,10 @@
 
 import {
   EntityData,
-  EntitySpec,
   QuintessentialTypes,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
-import { EVENT_SPEC } from '../../specs/event-spec';
 import { extractResolvedEntities, mapResolvedToEntityData } from '../../utils/resolved-mapper';
-
-/**
- * Default spec for occurrence queries
- * Includes name, period, participants, and information
- */
-export const OCCURRENCE_DEFAULT_SPEC = EVENT_SPEC;
 
 /**
  * Occurrence domain operation class
@@ -28,19 +20,11 @@ export const OCCURRENCE_DEFAULT_SPEC = EVENT_SPEC;
  */
 export class OccurrenceOperations extends DomainOperations {
   /**
-   * Get an event with full temporal and participant data
+   * Get an event — thin alias for getOccurrence's resolution-layer fetch.
+   * Shape determined by the archivist-side canonical spec.
    *
-   * Convenience method using EVENT_SPEC for fetching event entities
-   * with period, participants, and information aspects.
-   *
-   * @param uid - UID of the event entity
-   * @returns Event entity with period, participants, and information
-   * @throws Error if event not found
-   *
-   * @example
-   * const event = await sdk.occurrences.getEvent(12345);
-   * console.log(event.period.start_point); // { value: "1234567890", ... }
-   * console.log(event.participants); // [{ _uid: 456, name: "John" }, ...]
+   * For richer shapes (participants, information), fetch the base entity and
+   * follow up with domain methods like `sdk.occurrences.getParticipants(uid)`.
    */
   async getEvent(uid: number): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
@@ -51,36 +35,16 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   /**
-   * Get an occurrence with optional custom spec
+   * Get an occurrence instance
    *
-   * Generic method for fetching occurrence instances.
-   * Uses OCCURRENCE_DEFAULT_SPEC if no spec provided.
+   * Fetches via the method runtime's resolution layer — the archivist-side
+   * canonical spec determines the returned shape based on entity taxonomy.
    *
    * @param uid - UID of the occurrence
-   * @param spec - Optional entity spec (defaults to OCCURRENCE_DEFAULT_SPEC)
    * @returns Occurrence entity data
    * @throws Error if occurrence not found or not an Occurrence instance
-   *
-   * @example
-   * // With default spec
-   * const event = await sdk.occurrences.getOccurrence(12345);
-   *
-   * // With custom spec
-   * const event = await sdk.occurrences.getOccurrence(12345, customSpec);
    */
-  async getOccurrence(uid: number, spec?: EntitySpec): Promise<EntityData> {
-    if (spec) {
-      // Custom spec — fall back to modelPull
-      const response = await this.portal.modelPull(this.userToken, uid, spec);
-      const result = response.data?.result;
-      if (!result) throw new Error('Occurrence not found');
-      if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.OCCURRENCE)) {
-        throw new Error('Entity is not an Occurrence instance');
-      }
-      return result;
-    }
-
-    // No spec — use resolution layer
+  async getOccurrence(uid: number): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
     const entity = response.data?.entities?.[0];
@@ -164,9 +128,9 @@ export class OccurrenceOperations extends DomainOperations {
       throw new Error('createEvent: method runtime did not return entityUid');
     }
 
-    // Clear cache and pull back the complete event
+    // Clear cache and pull back the complete event via resolution layer
     await this.sdk.clearCache();
-    return await this.sdk.get(eventUid, 'EVENT_SPEC');
+    return await this.sdk.get(eventUid);
   }
 
   /**
@@ -228,16 +192,10 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   /**
-   * Get all participants of an occurrence
+   * Get all participants of an occurrence.
    *
-   * Fetches the occurrence with EVENT_SPEC and returns participants array.
-   *
-   * @param occurrenceUid - UID of the occurrence
-   * @returns Array of participant entities
-   *
-   * @example
-   * const participants = await sdk.occurrences.getParticipants(eventUid);
-   * console.log(participants); // [{ _uid: 123, name: "John" }, ...]
+   * Invokes the `getParticipants` method runtime — returns entities linked
+   * by `INVOLVEMENT_AS_PARTICIPANT` (5644).
    */
   async getParticipants(occurrenceUid: number): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
@@ -368,7 +326,6 @@ export class OccurrenceOperations extends DomainOperations {
   ): Promise<EntityData[]> {
     return this.sdk.getByKind({
       kindUid,
-      spec: OCCURRENCE_DEFAULT_SPEC,
       limit: options?.limit,
       offset: options?.offset,
     });

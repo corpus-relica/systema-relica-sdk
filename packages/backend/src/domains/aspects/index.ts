@@ -6,7 +6,6 @@
 
 export {
   AspectOperations,
-  ASPECT_DEFAULT_SPEC,
   SearchMode,
   SearchKindsOptions,
 } from './aspect-operations';

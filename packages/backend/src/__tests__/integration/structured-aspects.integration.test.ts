@@ -336,14 +336,20 @@ describe('getAspectsStructured Integration Tests', () => {
       expect(width1).toBeDefined();
       expect(width1!.value).toBe('120.00');
 
-      // Pull the raw aspect to get the value entity UID
-      const rawAspect1 = await sdk.get(tableUid, {
-        aspects: {
-          _via: 1727,
-          _array: true,
-          value: { _via: 5025 },
-        },
-      });
+      // Pull the raw aspect to get the value entity UID (bypasses resolution layer
+      // because we need the specific value UID at the HAS_AS_ASPECT→HAS_ON_SCALE_AS_VALUE edge).
+      const rawAspect1Resp = await sdk.portal.modelPull(
+        sdk._resolveAuthContext().token,
+        tableUid,
+        {
+          aspects: {
+            _via: 1727,
+            _array: true,
+            value: { _via: 5025 },
+          },
+        }
+      );
+      const rawAspect1 = rawAspect1Resp.data?.result ?? {};
       const rawWidth1 = (rawAspect1.aspects as any[])?.find((a: any) => a._uid === aspect1Uid);
       const valueUid1 = rawWidth1?.value?._uid;
       expect(valueUid1).toBeGreaterThan(0);
@@ -359,14 +365,19 @@ describe('getAspectsStructured Integration Tests', () => {
       aspect2Uid = result2.aspectUid;
       aspect2FactUid = result2.factUid;
 
-      // Get the value entity UID from the second aspect
-      const rawAspect2 = await sdk.get(table2Uid, {
-        aspects: {
-          _via: 1727,
-          _array: true,
-          value: { _via: 5025 },
-        },
-      });
+      // Get the value entity UID from the second aspect (see note above on raw pull).
+      const rawAspect2Resp = await sdk.portal.modelPull(
+        sdk._resolveAuthContext().token,
+        table2Uid,
+        {
+          aspects: {
+            _via: 1727,
+            _array: true,
+            value: { _via: 5025 },
+          },
+        }
+      );
+      const rawAspect2 = rawAspect2Resp.data?.result ?? {};
       const rawWidth2 = (rawAspect2.aspects as any[])?.find((a: any) => a._uid === aspect2Uid);
       const valueUid2 = rawWidth2?.value?._uid;
       expect(valueUid2).toBeGreaterThan(0);

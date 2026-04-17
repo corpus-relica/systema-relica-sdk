@@ -4,7 +4,7 @@
  * Defines the contracts for backend (Producer) and frontend (Consumer).
  */
 
-import { EntityData, EntitySpec, EntityQuery } from './types';
+import { EntityData, EntityQuery } from './types';
 import { EntityCommand, CommandResult } from './commands';
 import { EntityEvent } from './events';
 
@@ -15,11 +15,11 @@ import { EntityEvent } from './events';
  */
 export interface EntityProducer {
   // Query operations
-  get(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
+  get(uid: number): Promise<EntityData>;
   getByKind(query: EntityQuery): Promise<EntityData[]>;
 
   // Write operations
-  create(kindUid: number, data: any, spec?: EntitySpec | string): Promise<EntityData>;
+  create(kindUid: number, data: any): Promise<EntityData>;
   delete(uid: number | number[]): Promise<void>;
 
   // Command execution
@@ -38,11 +38,11 @@ export interface EntityProducer {
  */
 export interface EntityConsumer {
   // Get rich entity objects
-  get(uid: number, spec?: EntitySpec): Promise<any>; // Returns SemanticEntity
-  getByKind(kindUid: number, spec?: EntitySpec): Promise<any[]>; // Returns SemanticEntity[]
+  get(uid: number): Promise<any>; // Returns SemanticEntity
+  getByKind(kindUid: number): Promise<any[]>; // Returns SemanticEntity[]
 
   // Create/delete
-  create(kindUid: number, data: any, spec?: EntitySpec): Promise<any>; // Returns SemanticEntity
+  create(kindUid: number, data: any): Promise<any>; // Returns SemanticEntity
   delete(uid: number | number[]): Promise<void>;
 
   // Real-time updates

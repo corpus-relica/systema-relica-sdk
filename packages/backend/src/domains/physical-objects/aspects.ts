@@ -239,7 +239,12 @@ export async function getAspectsStructured(
     },
   };
 
-  const entity = await ctx.sdk.get(objectUid, spec);
+  // Internal multi-hop hydration — the resolution layer's canonical specs
+  // don't combine aspect kind + value + qualification in one pass. This is an
+  // implementation detail, not a consumer-facing spec escape hatch.
+  const token = ctx.sdk._resolveAuthContext().token;
+  const response = await ctx.portal.modelPull(token, objectUid, spec);
+  const entity = (response.data?.result || {}) as EntityData;
   const aspects = (entity.aspects || []) as EntityData[];
 
   return aspects.map((aspect) => {
