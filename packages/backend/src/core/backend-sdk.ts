@@ -24,6 +24,9 @@ import {
   SessionContext,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_IN_STATE,
+  IS_CHANGED_INTO,
+  HAS_AS_START_POINT,
+  HAS_AS_END_POINT,
   AuthenticationError,
   ScalarKinds,
   MethodInvokeResult,
@@ -2156,7 +2159,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     oldStateUid: number,
     newStateUid: number
   ): Promise<number> {
-    return await this.relateEntities(oldStateUid, 1199, newStateUid);
+    return await this.relateEntities(oldStateUid, IS_CHANGED_INTO, newStateUid);
   }
 
   /**
@@ -2547,14 +2550,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         _type: [1225, 2064], // IS_CLASSIFIED_AS → period
         name: { _field: 'rh_object_name' },
         start_point: {
-          _via: 1384,
+          _via: HAS_AS_START_POINT,
           _type: [1225, 550023],
           name: { _field: 'rh_object_name' },
           value: { _via: 5025, _field: 'rh_object_name', _type: [1726, 1000000023] },
           precision: { _via: 5025, _field: 'uom_name' },
         },
         end_point: {
-          _via: 1281,
+          _via: HAS_AS_END_POINT,
           _type: [1225, 550023],
           name: { _field: 'rh_object_name' },
           value: { _via: 5025, _field: 'rh_object_name', _type: [1726, 1000000023] },

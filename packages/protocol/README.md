@@ -46,6 +46,17 @@ import {
   // Occurrences
   INVOLVEMENT_AS_PARTICIPANT,
   OCCURRENCE_DURING_PERIOD,
+  LOCATION_IN_TIME,
+  HAS_AS_START_POINT,
+  HAS_AS_END_POINT,
+
+  // Involvement
+  IS_INVOLVED_IN,
+
+  // Causal
+  HAS_AS_CAUSE,
+  HAS_AS_CAUSE_OF_BEGIN,
+  HAS_AS_CAUSE_OF_END,
 
   // State
   IS_IN_STATE,
@@ -166,10 +177,51 @@ await sdk.relateEntities(meetingUid, INVOLVEMENT_AS_PARTICIPANT, userUid);
 const eventSpec = {
   period: {
     _via: OCCURRENCE_DURING_PERIOD,
-    start_point: { /* ... */ },
-    end_point: { /* ... */ }
+    start_point: { _via: HAS_AS_START_POINT, /* ... */ },
+    end_point: { _via: HAS_AS_END_POINT, /* ... */ }
   }
 };
+```
+
+**LOCATION_IN_TIME (4800)**
+```typescript
+// Umbrella for temporal anchoring — parent of OCCURRENCE_DURING_PERIOD (4872)
+// and the point-in-time relation (1785). Use this to query across the whole
+// family when the specific temporal shape isn't known.
+```
+
+**HAS_AS_START_POINT (1384) / HAS_AS_END_POINT (1281)**
+```typescript
+// Delimit the bounds of a period referenced via OCCURRENCE_DURING_PERIOD
+await sdk.relateEntities(periodUid, HAS_AS_START_POINT, startPointUid);
+await sdk.relateEntities(periodUid, HAS_AS_END_POINT, endPointUid);
+```
+
+### Involvement Relations
+
+**IS_INVOLVED_IN (4767)**
+```typescript
+// Umbrella for entity involvement in an occurrence — parent of
+// INVOLVEMENT_AS_PARTICIPANT (5644). Prefer the more specific specialization
+// when the role is known; use this umbrella for reads that span the family.
+```
+
+### Causal Relations
+
+Used to record why an occurrence or state transition happened.
+
+**HAS_AS_CAUSE (1922)**
+```typescript
+// Generic causal link between two occurrences or states
+await sdk.relateEntities(pumpFailureUid, HAS_AS_CAUSE, pressureSpikeUid);
+```
+
+**HAS_AS_CAUSE_OF_BEGIN (4671) / HAS_AS_CAUSE_OF_END (4672)**
+```typescript
+// Transition-specific causal links — pair with IS_CHANGED_INTO to record
+// which event started or ended a state in the temporocausal model
+await sdk.relateEntities(runningStateUid, HAS_AS_CAUSE_OF_BEGIN, startEventUid);
+await sdk.relateEntities(runningStateUid, HAS_AS_CAUSE_OF_END, stopEventUid);
 ```
 
 ### State Relations

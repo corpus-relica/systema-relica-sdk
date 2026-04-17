@@ -40,9 +40,15 @@ export const IS_SPECIALIZATION_OF = 1146 as const;
  * Represents transformation or conversion from one entity to another.
  * Captures state changes, conversions, or evolutionary relationships.
  *
+ * **Temporocausal usage:** Anchors state succession in the temporocausal model —
+ * predecessor state → successor state forms the backbone of the timeline
+ * (see `HAS_AS_CAUSE_OF_BEGIN` / `HAS_AS_CAUSE_OF_END` for the associated
+ * causal links).
+ *
  * @example
  * "draft-document" IS_CHANGED_INTO "final-document"
  * "candidate" IS_CHANGED_INTO "employee"
+ * "pump-state-running" IS_CHANGED_INTO "pump-state-stopped"
  */
 export const IS_CHANGED_INTO = 1199 as const;
 
@@ -171,11 +177,110 @@ export const INVOLVEMENT_AS_PARTICIPANT = 5644 as const;
  * Associates an occurrence with its temporal period.
  * Defines when an event or process takes place.
  *
+ * **Hierarchy:** Specialization of `LOCATION_IN_TIME` (4800). Use this relation
+ * when the temporal anchor is a bounded period; use `LOCATION_IN_TIME` as the
+ * umbrella when the temporal shape isn't yet known.
+ *
  * @example
  * "sprint-3" OCCURRENCE_DURING_PERIOD "q1-2026"
  * "maintenance-event" OCCURRENCE_DURING_PERIOD "weekend-schedule"
  */
 export const OCCURRENCE_DURING_PERIOD = 4872 as const;
+
+/**
+ * LOCATION_IN_TIME (4800)
+ *
+ * Umbrella relation for temporal anchoring of an occurrence. Parent of
+ * `OCCURRENCE_DURING_PERIOD` (4872, bounded period) and the point-in-time
+ * relation (1785). Consumers generally pick the more specific specialization;
+ * this constant exists for methods that query across the whole family.
+ *
+ * @example
+ * // Temporocausal reads traverse this umbrella to collect both period and
+ * // point-in-time anchors for a given occurrence.
+ */
+export const LOCATION_IN_TIME = 4800 as const;
+
+/**
+ * HAS_AS_START_POINT (1384)
+ *
+ * Associates a period with its starting time point. Paired with
+ * `HAS_AS_END_POINT` to delimit the bounds of a period referenced via
+ * `OCCURRENCE_DURING_PERIOD`.
+ *
+ * @example
+ * "q1-2026" HAS_AS_START_POINT "2026-01-01T00:00:00Z"
+ */
+export const HAS_AS_START_POINT = 1384 as const;
+
+/**
+ * HAS_AS_END_POINT (1281)
+ *
+ * Associates a period with its ending time point. Paired with
+ * `HAS_AS_START_POINT` to delimit the bounds of a period referenced via
+ * `OCCURRENCE_DURING_PERIOD`.
+ *
+ * @example
+ * "q1-2026" HAS_AS_END_POINT "2026-03-31T23:59:59Z"
+ */
+export const HAS_AS_END_POINT = 1281 as const;
+
+// ============================================================================
+// INVOLVEMENT RELATIONS
+// ============================================================================
+
+/**
+ * IS_INVOLVED_IN (4767)
+ *
+ * Umbrella relation for entity involvement in an occurrence. Parent of
+ * `INVOLVEMENT_AS_PARTICIPANT` (5644) and the other role-specific involvement
+ * kinds. Prefer the more specific specialization when the role is known; use
+ * this umbrella for reads that span the whole family.
+ *
+ * @example
+ * // Temporocausal reads gather all involvement kinds under one call.
+ */
+export const IS_INVOLVED_IN = 4767 as const;
+
+// ============================================================================
+// CAUSAL RELATIONS
+// ============================================================================
+
+/**
+ * HAS_AS_CAUSE (1922)
+ *
+ * Generic causal link between two occurrences or states. Use when the causal
+ * granularity (cause-of-begin vs. cause-of-end) isn't relevant or isn't yet
+ * known.
+ *
+ * @example
+ * "pressure-spike" HAS_AS_CAUSE "pump-failure"
+ */
+export const HAS_AS_CAUSE = 1922 as const;
+
+/**
+ * HAS_AS_CAUSE_OF_BEGIN (4671)
+ *
+ * Transition-specific causal link: names the cause that initiated the
+ * beginning of an occurrence or state. Paired with `HAS_AS_CAUSE_OF_END` in
+ * the state-based temporocausal model (archivist PRs #692/#704).
+ *
+ * @example
+ * "state-running" HAS_AS_CAUSE_OF_BEGIN "start-event"
+ */
+export const HAS_AS_CAUSE_OF_BEGIN = 4671 as const;
+
+/**
+ * HAS_AS_CAUSE_OF_END (4672)
+ *
+ * Transition-specific causal link: names the cause that terminated an
+ * occurrence or state. Paired with `HAS_AS_CAUSE_OF_BEGIN` in the state-based
+ * temporocausal model (archivist PRs #692/#704).
+ *
+ * @example
+ * "state-running" HAS_AS_CAUSE_OF_END "stop-event"
+ */
+export const HAS_AS_CAUSE_OF_END = 4672 as const;
 
 // ============================================================================
 // STATE RELATIONS

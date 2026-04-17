@@ -2,6 +2,33 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.1.0 — 2026-04-17
+
+### Added (#158)
+
+Relation constants for the state-based temporocausal layer (archivist
+corpus-relica/systema-relica#696–#706) are now exported from
+`@corpus-relica/sdk-protocol`:
+
+- `HAS_AS_START_POINT` (1384), `HAS_AS_END_POINT` (1281) — delimit the bounds
+  of a period referenced via `OCCURRENCE_DURING_PERIOD`.
+- `LOCATION_IN_TIME` (4800) — umbrella for temporal anchoring; parent of
+  `OCCURRENCE_DURING_PERIOD` and the point-in-time relation (1785).
+- `IS_INVOLVED_IN` (4767) — umbrella for the involvement family; parent of
+  `INVOLVEMENT_AS_PARTICIPANT`.
+- `HAS_AS_CAUSE` (1922) — generic causal link between occurrences/states.
+- `HAS_AS_CAUSE_OF_BEGIN` (4671), `HAS_AS_CAUSE_OF_END` (4672) —
+  transition-specific causal links, paired with `IS_CHANGED_INTO` in the
+  state-based temporocausal model.
+
+Migrated three surviving inline literals in `packages/backend/src/core/backend-sdk.ts`
+to the new constants: `succeedState` (was `1199`) and the `legacyPeriodSpec`
+start/end point fields (were `1384`/`1281`).
+
+`IS_CHANGED_INTO` JSDoc augmented to call out state-succession usage.
+
+No behavior change; no breaking changes.
+
 ## 3.0.0 — 2026-04-17
 
 ### Breaking changes (#163)
