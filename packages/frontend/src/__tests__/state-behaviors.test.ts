@@ -383,7 +383,7 @@ describe('Frontend State Behaviors', () => {
   });
 
   describe('state.transitionTo()', () => {
-    it('should send TRANSITION_STATE command with required params', async () => {
+    it('should send TRANSITION_STATE command with toStateUid (existing entity, NOT a kind)', async () => {
       const oldState = sdk._createEntity({
         _uid: 87,
         name: { value: 'Open' },
@@ -391,21 +391,35 @@ describe('Frontend State Behaviors', () => {
       });
 
       mockBackend.mockResponse(
-        { newStateUid: 91 },
+        { toStateUid: 91 },
         EntityCommandType.TRANSITION_STATE
       );
 
-      await (oldState as any).transitionTo(790125, 44001);
+      await (oldState as any).transitionTo(91, 44001);
 
       expect(mockBackend.sentCommands).toContainEqual({
         type: EntityCommandType.TRANSITION_STATE,
         entityUid: 87,
         args: {
-          toStateKindUid: 790125,
+          toStateUid: 91,
           viaOccurrenceUid: 44001,
           atMs: undefined,
         },
       });
+    });
+
+    it('should optimistically set successor to toStateUid', async () => {
+      const oldState = sdk._createEntity({
+        _uid: 87,
+        successor: null,
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      mockBackend.mockResponse({ toStateUid: 91 }, EntityCommandType.TRANSITION_STATE);
+
+      await (oldState as any).transitionTo(91, 44001);
+
+      expect((oldState.getPullData() as any).successor?.uid).toBe(91);
     });
 
     it('should forward atMs when provided', async () => {
@@ -414,9 +428,9 @@ describe('Frontend State Behaviors', () => {
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
       });
 
-      mockBackend.mockResponse({ newStateUid: 91 }, EntityCommandType.TRANSITION_STATE);
+      mockBackend.mockResponse({ toStateUid: 91 }, EntityCommandType.TRANSITION_STATE);
 
-      await (oldState as any).transitionTo(790125, 44001, { atMs: 1700000000000 });
+      await (oldState as any).transitionTo(91, 44001, { atMs: 1700000000000 });
 
       expect(mockBackend.sentCommands[0].args.atMs).toBe(1700000000000);
     });
@@ -430,7 +444,7 @@ describe('Frontend State Behaviors', () => {
 
       mockBackend.mockError('Network failure', EntityCommandType.TRANSITION_STATE);
 
-      await expect((oldState as any).transitionTo(790125, 44001)).rejects.toThrow(
+      await expect((oldState as any).transitionTo(91, 44001)).rejects.toThrow(
         'Network failure'
       );
 

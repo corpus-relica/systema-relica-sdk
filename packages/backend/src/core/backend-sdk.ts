@@ -2383,7 +2383,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
           type: 'state.transitionState',
           token,
           fromStateUid: command.entityUid,
-          toStateKindUid: command.args.toStateKindUid,
+          toStateUid: command.args.toStateUid,
           viaOccurrenceUid: command.args.viaOccurrenceUid,
           atMs: command.args.atMs
         }];
@@ -2535,7 +2535,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       case 'state.transitionState':
         return await this.states.transitionState(
           op.fromStateUid,
-          op.toStateKindUid,
+          op.toStateUid,
           op.viaOccurrenceUid,
           op.atMs
         );

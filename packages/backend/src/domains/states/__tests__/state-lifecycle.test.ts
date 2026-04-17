@@ -16,9 +16,8 @@ import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
 /** Test UIDs */
 const FROM_STATE_UID = 87001;
-const TO_STATE_KIND_UID = 790125;
+const TO_STATE_UID = 87002;
 const VIA_OCCURRENCE_UID = 44001;
-const MOCK_NEW_STATE_UID = 87002;
 const MOCK_FACT_UIDS = [77001, 77002];
 
 describe('StateOperations - Lifecycle', () => {
@@ -28,7 +27,6 @@ describe('StateOperations - Lifecycle', () => {
         success: true,
         data: {
           createdFacts: MOCK_FACT_UIDS,
-          entityUid: MOCK_NEW_STATE_UID,
         },
       },
     });
@@ -43,12 +41,12 @@ describe('StateOperations - Lifecycle', () => {
   }
 
   describe('transitionState()', () => {
-    it('should delegate to transitionState with required params', async () => {
+    it('should delegate to transitionState with toStateUid (existing entity, NOT a kind)', async () => {
       const { sdk, mockPortalClient } = createSdk();
 
       const result = await sdk.states.transitionState(
         FROM_STATE_UID,
-        TO_STATE_KIND_UID,
+        TO_STATE_UID,
         VIA_OCCURRENCE_UID
       );
 
@@ -58,12 +56,13 @@ describe('StateOperations - Lifecycle', () => {
       const [, entityUid, methodName, params] = invokeCalls[0].args;
       expect(entityUid).toBe(FROM_STATE_UID);
       expect(methodName).toBe('transitionState');
-      expect(params.toStateKindUid).toBe(TO_STATE_KIND_UID);
+      expect(params.toStateUid).toBe(TO_STATE_UID);
+      expect(params.toStateKindUid).toBeUndefined();
       expect(params.viaOccurrenceUid).toBe(VIA_OCCURRENCE_UID);
       expect(params.atMs).toBeUndefined();
       expect(params.collectionUid).toBe(100);
 
-      expect(result.newStateUid).toBe(MOCK_NEW_STATE_UID);
+      expect(result.toStateUid).toBe(TO_STATE_UID);
       expect(result.factUids).toEqual(MOCK_FACT_UIDS);
     });
 
@@ -71,7 +70,7 @@ describe('StateOperations - Lifecycle', () => {
       const { sdk, mockPortalClient } = createSdk();
       const AT = 1700000000000;
 
-      await sdk.states.transitionState(FROM_STATE_UID, TO_STATE_KIND_UID, VIA_OCCURRENCE_UID, AT);
+      await sdk.states.transitionState(FROM_STATE_UID, TO_STATE_UID, VIA_OCCURRENCE_UID, AT);
 
       const [, , , params] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
       expect(params.atMs).toBe(AT);

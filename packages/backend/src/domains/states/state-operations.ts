@@ -141,35 +141,42 @@ export class StateOperations extends DomainOperations {
   // ============================================================
 
   /**
-   * Transition from this state to a new state of a given kind
+   * Transition from one state to another (existing) state
    *
-   * Creates a new State classified by `toStateKindUid`, relates the two via
-   * IS_CHANGED_INTO (1199), and optionally anchors the transition via
-   * `viaOccurrenceUid` and `atMs`. Delegates to the archivist
-   * `transitionState` method.
+   * Wires structural facts only — relates `fromStateUid → IS_CHANGED_INTO →
+   * toStateUid`, optionally anchored via `viaOccurrenceUid` and `atMs`.
+   * Does **not** create the target state; both states must already exist
+   * (typically created via `enterState` / `enterStateAt` first).
+   *
+   * Canonical two-step pattern:
+   * ```typescript
+   * const { stateUid: openUid } = await sdk.physicalObjectOps.enterState(
+   *   pumpUid,
+   *   openKindUid
+   * );
+   * const { stateUid: closedUid } = await sdk.physicalObjectOps.enterState(
+   *   pumpUid,
+   *   closedKindUid
+   * );
+   * await sdk.states.transitionState(openUid, closedUid, closingEventUid, Date.now());
+   * ```
    *
    * @param fromStateUid - UID of the predecessor state
-   * @param toStateKindUid - UID of the state kind the new state is classified by
+   * @param toStateUid - UID of an existing successor State entity (NOT a kind)
    * @param viaOccurrenceUid - UID of the occurrence that caused the transition
-   * @param atMs - Optional epoch milliseconds marking the transition point
-   * @returns Object containing the new state UID and created fact UIDs
-   *
-   * @example
-   * const { newStateUid } = await sdk.states.transitionState(
-   *   openStateUid,
-   *   closedKindUid,
-   *   closingEventUid,
-   *   Date.now()
-   * );
+   * @param atMs - Optional epoch ms; when present, anchors transition with
+   *   ~12 facts (period, start/end points, etc.). Without atMs, ~3 structural
+   *   facts only.
+   * @returns Created fact UIDs (and `toStateUid` echoed for symmetry)
    */
   async transitionState(
     fromStateUid: number,
-    toStateKindUid: number,
+    toStateUid: number,
     viaOccurrenceUid: number,
     atMs?: number
-  ): Promise<{ newStateUid: number; factUids: number[] }> {
+  ): Promise<{ toStateUid: number; factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
-    const params: Record<string, unknown> = { toStateKindUid, viaOccurrenceUid };
+    const params: Record<string, unknown> = { toStateUid, viaOccurrenceUid };
     if (atMs != null) params.atMs = atMs;
     if (collectionUid != null) params.collectionUid = collectionUid;
 
@@ -181,13 +188,10 @@ export class StateOperations extends DomainOperations {
     );
 
     await this.sdk.invalidateCache(fromStateUid);
+    await this.sdk.invalidateCache(toStateUid);
 
     return {
-      newStateUid:
-        response.data?.entityUid ??
-        (response.data?.entities?.[0] as any)?.model?._uid ??
-        (response.data?.entities?.[0] as any)?.uid ??
-        0,
+      toStateUid,
       factUids: response.data?.createdFacts ?? [],
     };
   }

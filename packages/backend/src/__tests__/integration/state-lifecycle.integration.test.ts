@@ -123,27 +123,29 @@ describe('State Lifecycle Integration Tests', () => {
       testEntityUids.push(openStateUid);
     }, 30000);
 
-    // Skipped: archivist `transitionState` returns HTTP 500 for every param
-    // combination (with/without atMs). Reproduces via raw invokeMethod — not
-    // an SDK-layer problem. Tracked upstream at
-    // corpus-relica/systema-relica#710; re-enable once that issue is fixed.
-    test.skip('transitionState creates successor + IS_CHANGED_INTO link', async () => {
-      const t1 = Date.now();
+    // Canonical two-step pattern (per archivist#710): create the target
+    // state first via enterState, then wire structural facts via
+    // transitionState. transitionState does NOT create the target state —
+    // it takes an existing state UID, not a kind UID.
+    test('transitionState wires IS_CHANGED_INTO between two existing states', async () => {
+      // Create the target state first
+      const closed = await sdk.physicalObjectOps.enterState(pumpUid, closedKindUid);
+      closedStateUid = closed.stateUid;
+      testEntityUids.push(closedStateUid);
 
+      const t1 = Date.now();
       const result = await sdk.states.transitionState(
         openStateUid,
-        closedKindUid,
+        closedStateUid,
         occurrenceUid,
         t1
       );
 
-      expect(result.newStateUid).toBeGreaterThan(0);
-      expect(result.newStateUid).not.toBe(openStateUid);
+      expect(result.toStateUid).toBe(closedStateUid);
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(result.factUids.length).toBeGreaterThan(0);
-
-      closedStateUid = result.newStateUid;
-      testEntityUids.push(closedStateUid);
+      // Archivist contract: ~3 structural facts without atMs, ~12 with atMs.
+      // We pass atMs above; assert the larger count.
+      expect(result.factUids.length).toBeGreaterThanOrEqual(3);
     }, 30000);
   });
 

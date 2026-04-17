@@ -4,6 +4,26 @@ All notable changes to the Systema Relica SDK packages.
 
 ## 3.3.0 — 2026-04-17
 
+### Updated (#160 follow-up — corp/systema-relica#710)
+
+`sdk.states.transitionState` and the frontend `state.transitionTo` behavior
+take **`toStateUid`** (an existing State entity UID), not `toStateKindUid`.
+This corrects the SDK to match archivist's canonical two-step pattern:
+
+1. Create the target state via `enterState` / `enterStateAt`.
+2. Wire the transition via `transitionState(fromUid, toUid, viaOccurrenceUid, atMs?)`.
+
+`transitionState` itself does **not** create the target state — it produces
+~3 structural facts (or ~12 with `atMs`). The previous one-shot signature
+implied otherwise; the public API only landed in this release, so no
+consumer migration path is needed.
+
+Also surfaces: `PortalClient` now propagates `error.response.data.message`
+in addition to `error.response.data.error`, so the upgraded portal error
+body (`{ statusCode, message, entityUid, methodName }` post-archivist#710)
+reaches `MethodInvokeError.message` instead of being masked as
+"Unprocessable Entity".
+
 ### Added (#160)
 
 State lifecycle methods wired up to archivist's method runtime
@@ -56,17 +76,14 @@ New protocol command types: `ENTER_STATE`, `TRANSITION_STATE`, `EXIT_STATE`,
 
 - Integration tests for the lifecycle surface land in
   `packages/backend/src/__tests__/integration/state-lifecycle.integration.test.ts`
-  (8 passing against live portal-2204: `enterState` / `enterStateAt`,
-  `exitState` × 4 param combinations, `setOccurrenceBegin` /
-  `setOccurrenceEnd` including the dual-mount on State UIDs).
-- One case — `transitionState` — is `.skip`ped with an inline note.
-  Archivist's side returns HTTP 500 for every param combination and the
-  skip will come off once the upstream fix lands.
-- Response-shape fix inside `enterState` / `enterStateAt` /
-  `transitionState`: archivist returns the new state as
-  `entities[0].model._uid`, not `entityUid`. The SDK now accepts both
-  shapes. Unit tests are unaffected (they assert the invoked method name
-  and params, not the response parser).
+  (9 passing against live portal-2204: `enterState` / `enterStateAt`,
+  `transitionState` two-step pattern, `exitState` × 4 param combinations,
+  `setOccurrenceBegin` / `setOccurrenceEnd` including the dual-mount on
+  State UIDs).
+- Response-shape fix inside `enterState` / `enterStateAt`: archivist
+  returns the new state as `entities[0].model._uid`, not `entityUid`. The
+  SDK now accepts both shapes. Unit tests are unaffected (they assert the
+  invoked method name and params, not the response parser).
 - No breaking changes.
 
 ## 3.2.0 — 2026-04-17

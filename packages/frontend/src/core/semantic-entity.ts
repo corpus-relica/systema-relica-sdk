@@ -857,21 +857,23 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
     },
 
     /**
-     * Transition from this state to a new state of a given kind
+     * Transition from this state to another (existing) state
      *
-     * Creates a new state classified by `toStateKindUid`, relates the two
-     * via IS_CHANGED_INTO, and optionally anchors the transition via
-     * `viaOccurrenceUid` + `atMs`. Optimistically sets the successor link
-     * on this state's local data.
+     * Wires structural facts only — relates this state via `IS_CHANGED_INTO`
+     * to the target state, optionally anchored by `viaOccurrenceUid` + `atMs`.
+     * Does **not** create the target state; create it first via
+     * `entity.enterState(...)` on a physical object.
      *
-     * @param toStateKindUid - UID of the new state's kind
+     * Optimistically sets the successor link on this state's local data.
+     *
+     * @param toStateUid - UID of an existing successor State entity (NOT a kind)
      * @param viaOccurrenceUid - UID of the occurrence that caused the transition
      * @param options - Optional transition-time configuration
      * @param options.atMs - Epoch milliseconds marking the transition
      */
     async transitionTo(
       this: SemanticEntity,
-      toStateKindUid: number,
+      toStateUid: number,
       viaOccurrenceUid: number,
       options?: { atMs?: number }
     ): Promise<void> {
@@ -879,15 +881,13 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         type: EntityCommandType.TRANSITION_STATE,
         entityUid: this.getUid(),
         args: {
-          toStateKindUid,
+          toStateUid,
           viaOccurrenceUid,
           atMs: options?.atMs,
         },
       };
 
-      // Successor UID not known until backend confirm — use a temp marker
-      const tempSuccessorUid = this._sdk.generateTempUid();
-      this._optimisticallySetSuccessor(tempSuccessorUid);
+      this._optimisticallySetSuccessor(toStateUid);
 
       try {
         await this._sdk.executeCommand(command);
