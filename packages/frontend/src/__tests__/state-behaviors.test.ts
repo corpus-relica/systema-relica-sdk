@@ -381,4 +381,125 @@ describe('Frontend State Behaviors', () => {
       expect((state as any).getAspects()).toEqual([]);
     });
   });
+
+  describe('state.transitionTo()', () => {
+    it('should send TRANSITION_STATE command with toStateUid (existing entity, NOT a kind)', async () => {
+      const oldState = sdk._createEntity({
+        _uid: 87,
+        name: { value: 'Open' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      mockBackend.mockResponse(
+        { toStateUid: 91 },
+        EntityCommandType.TRANSITION_STATE
+      );
+
+      await (oldState as any).transitionTo(91, 44001);
+
+      expect(mockBackend.sentCommands).toContainEqual({
+        type: EntityCommandType.TRANSITION_STATE,
+        entityUid: 87,
+        args: {
+          toStateUid: 91,
+          viaOccurrenceUid: 44001,
+          atMs: undefined,
+        },
+      });
+    });
+
+    it('should optimistically set successor to toStateUid', async () => {
+      const oldState = sdk._createEntity({
+        _uid: 87,
+        successor: null,
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      mockBackend.mockResponse({ toStateUid: 91 }, EntityCommandType.TRANSITION_STATE);
+
+      await (oldState as any).transitionTo(91, 44001);
+
+      expect((oldState.getPullData() as any).successor?.uid).toBe(91);
+    });
+
+    it('should forward atMs when provided', async () => {
+      const oldState = sdk._createEntity({
+        _uid: 87,
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      mockBackend.mockResponse({ toStateUid: 91 }, EntityCommandType.TRANSITION_STATE);
+
+      await (oldState as any).transitionTo(91, 44001, { atMs: 1700000000000 });
+
+      expect(mockBackend.sentCommands[0].args.atMs).toBe(1700000000000);
+    });
+
+    it('should rollback successor on failure', async () => {
+      const oldState = sdk._createEntity({
+        _uid: 87,
+        successor: null,
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      mockBackend.mockError('Network failure', EntityCommandType.TRANSITION_STATE);
+
+      await expect((oldState as any).transitionTo(91, 44001)).rejects.toThrow(
+        'Network failure'
+      );
+
+      expect(oldState.getPullData().successor).toBeNull();
+    });
+  });
+
+  describe('state.exit()', () => {
+    it('should send EXIT_STATE command with no options', async () => {
+      const state = sdk._createEntity({
+        _uid: 87,
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      mockBackend.mockResponse({ success: true }, EntityCommandType.EXIT_STATE);
+
+      await (state as any).exit();
+
+      expect(mockBackend.sentCommands).toContainEqual({
+        type: EntityCommandType.EXIT_STATE,
+        entityUid: 87,
+        args: { atMs: undefined, viaOccurrenceUid: undefined },
+      });
+    });
+
+    it('should forward atMs only', async () => {
+      const state = sdk._createEntity({
+        _uid: 87,
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      mockBackend.mockResponse({ success: true }, EntityCommandType.EXIT_STATE);
+
+      await (state as any).exit({ atMs: 1700000000000 });
+
+      expect(mockBackend.sentCommands[0].args).toEqual({
+        atMs: 1700000000000,
+        viaOccurrenceUid: undefined,
+      });
+    });
+
+    it('should forward both atMs and viaOccurrenceUid', async () => {
+      const state = sdk._createEntity({
+        _uid: 87,
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
+      });
+
+      mockBackend.mockResponse({ success: true }, EntityCommandType.EXIT_STATE);
+
+      await (state as any).exit({ atMs: 1700000000000, viaOccurrenceUid: 44001 });
+
+      expect(mockBackend.sentCommands[0].args).toEqual({
+        atMs: 1700000000000,
+        viaOccurrenceUid: 44001,
+      });
+    });
+  });
 });

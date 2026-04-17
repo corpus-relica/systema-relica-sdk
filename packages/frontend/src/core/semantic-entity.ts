@@ -229,6 +229,44 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       };
 
       await this._sdk.executeCommand(command);
+    },
+
+    /**
+     * Set the begin time of this occurrence
+     *
+     * Creates or updates the HAS_AS_START_POINT anchor via archivist's
+     * `setOccurrenceBegin` method (dual-mounted on Occurrence and State).
+     *
+     * @param atMs - Epoch milliseconds marking the begin point
+     * @param timeUnit - Optional time unit
+     */
+    async setBegin(this: SemanticEntity, atMs: number, timeUnit?: number): Promise<void> {
+      const command: EntityCommand = {
+        type: EntityCommandType.SET_OCCURRENCE_BEGIN,
+        entityUid: this.getUid(),
+        args: { atMs, timeUnit },
+      };
+
+      await this._sdk.executeCommand(command);
+    },
+
+    /**
+     * Set the end time of this occurrence
+     *
+     * Creates or updates the HAS_AS_END_POINT anchor via archivist's
+     * `setOccurrenceEnd` method (dual-mounted on Occurrence and State).
+     *
+     * @param atMs - Epoch milliseconds marking the end point
+     * @param timeUnit - Optional time unit
+     */
+    async setEnd(this: SemanticEntity, atMs: number, timeUnit?: number): Promise<void> {
+      const command: EntityCommand = {
+        type: EntityCommandType.SET_OCCURRENCE_END,
+        entityUid: this.getUid(),
+        args: { atMs, timeUnit },
+      };
+
+      await this._sdk.executeCommand(command);
     }
   },
 
@@ -644,6 +682,51 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         this._rollbackState(tempStateUid);
         throw error;
       }
+    },
+
+    /**
+     * Enter a new state of a given kind on this physical object
+     *
+     * Creates a State entity classified by `stateKindUid` and relates this
+     * object to it via IS_IN_STATE. When `beginAtMs` is provided, the backend
+     * routes to `enterStateAt` and anchors the begin point via
+     * OCCURRENCE_DURING_PERIOD / HAS_AS_START_POINT.
+     *
+     * Optimistically adds the new state to `data.states` before the backend
+     * confirms — consumers can see the state via `getStates()` immediately.
+     *
+     * @param stateKindUid - UID of the state kind (e.g., "running" state kind)
+     * @param options - Optional begin-time configuration
+     * @param options.beginAtMs - Epoch milliseconds marking the begin
+     * @param options.timeUnit - Optional time unit
+     * @returns UID of the newly created state
+     */
+    async enterState(
+      this: SemanticEntity,
+      stateKindUid: number,
+      options?: { beginAtMs?: number; timeUnit?: number }
+    ): Promise<number> {
+      const command: EntityCommand = {
+        type: EntityCommandType.ENTER_STATE,
+        entityUid: this.getUid(),
+        args: {
+          stateKindUid,
+          beginAtMs: options?.beginAtMs,
+          timeUnit: options?.timeUnit,
+        },
+      };
+
+      const tempStateUid = this._sdk.generateTempUid();
+      this._optimisticallyAddState(tempStateUid);
+
+      try {
+        const result = await this._sdk.executeCommand(command);
+        this._confirmOptimisticState(tempStateUid, result.stateUid);
+        return result.stateUid;
+      } catch (error) {
+        this._rollbackState(tempStateUid);
+        throw error;
+      }
     }
   },
 
@@ -771,6 +854,73 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      */
     getAspects(this: SemanticEntity): EntityData[] {
       return (this._data.aspects as EntityData[]) || [];
+    },
+
+    /**
+     * Transition from this state to another (existing) state
+     *
+     * Wires structural facts only — relates this state via `IS_CHANGED_INTO`
+     * to the target state, optionally anchored by `viaOccurrenceUid` + `atMs`.
+     * Does **not** create the target state; create it first via
+     * `entity.enterState(...)` on a physical object.
+     *
+     * Optimistically sets the successor link on this state's local data.
+     *
+     * @param toStateUid - UID of an existing successor State entity (NOT a kind)
+     * @param viaOccurrenceUid - UID of the occurrence that caused the transition
+     * @param options - Optional transition-time configuration
+     * @param options.atMs - Epoch milliseconds marking the transition
+     */
+    async transitionTo(
+      this: SemanticEntity,
+      toStateUid: number,
+      viaOccurrenceUid: number,
+      options?: { atMs?: number }
+    ): Promise<void> {
+      const command: EntityCommand = {
+        type: EntityCommandType.TRANSITION_STATE,
+        entityUid: this.getUid(),
+        args: {
+          toStateUid,
+          viaOccurrenceUid,
+          atMs: options?.atMs,
+        },
+      };
+
+      this._optimisticallySetSuccessor(toStateUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+      } catch (error) {
+        this._rollbackSuccessor();
+        throw error;
+      }
+    },
+
+    /**
+     * Exit this state
+     *
+     * Marks this state as ended. All parameter combinations are valid;
+     * archivist handles each via independent `if:` blocks.
+     *
+     * @param options - Optional end-point configuration
+     * @param options.atMs - Epoch milliseconds marking the exit
+     * @param options.viaOccurrenceUid - UID of the occurrence that caused the exit
+     */
+    async exit(
+      this: SemanticEntity,
+      options?: { atMs?: number; viaOccurrenceUid?: number }
+    ): Promise<void> {
+      const command: EntityCommand = {
+        type: EntityCommandType.EXIT_STATE,
+        entityUid: this.getUid(),
+        args: {
+          atMs: options?.atMs,
+          viaOccurrenceUid: options?.viaOccurrenceUid,
+        },
+      };
+
+      await this._sdk.executeCommand(command);
     }
   }
 };

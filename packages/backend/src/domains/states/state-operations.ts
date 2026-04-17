@@ -135,4 +135,149 @@ export class StateOperations extends DomainOperations {
 
     return aspects;
   }
+
+  // ============================================================
+  // State Lifecycle Operations (archivist #704)
+  // ============================================================
+
+  /**
+   * Transition from one state to another (existing) state
+   *
+   * Wires structural facts only — relates `fromStateUid → IS_CHANGED_INTO →
+   * toStateUid`, optionally anchored via `viaOccurrenceUid` and `atMs`.
+   * Does **not** create the target state; both states must already exist
+   * (typically created via `enterState` / `enterStateAt` first).
+   *
+   * Canonical two-step pattern:
+   * ```typescript
+   * const { stateUid: openUid } = await sdk.physicalObjectOps.enterState(
+   *   pumpUid,
+   *   openKindUid
+   * );
+   * const { stateUid: closedUid } = await sdk.physicalObjectOps.enterState(
+   *   pumpUid,
+   *   closedKindUid
+   * );
+   * await sdk.states.transitionState(openUid, closedUid, closingEventUid, Date.now());
+   * ```
+   *
+   * @param fromStateUid - UID of the predecessor state
+   * @param toStateUid - UID of an existing successor State entity (NOT a kind)
+   * @param viaOccurrenceUid - UID of the occurrence that caused the transition
+   * @param atMs - Optional epoch ms; when present, anchors transition with
+   *   ~12 facts (period, start/end points, etc.). Without atMs, ~3 structural
+   *   facts only.
+   * @returns Created fact UIDs (and `toStateUid` echoed for symmetry)
+   */
+  async transitionState(
+    fromStateUid: number,
+    toStateUid: number,
+    viaOccurrenceUid: number,
+    atMs?: number
+  ): Promise<{ toStateUid: number; factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { toStateUid, viaOccurrenceUid };
+    if (atMs != null) params.atMs = atMs;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
+      fromStateUid,
+      'transitionState',
+      params
+    );
+
+    await this.sdk.invalidateCache(fromStateUid);
+    await this.sdk.invalidateCache(toStateUid);
+
+    return {
+      toStateUid,
+      factUids: response.data?.createdFacts ?? [],
+    };
+  }
+
+  /**
+   * Transition from this state to a new state of a given kind (composed)
+   *
+   * Convenience that composes the canonical two-step pattern in a single
+   * call: creates the target state via `physicalObjectOps.enterState` and
+   * then wires the transition via `transitionState`. Returns the new state
+   * UID and the union of fact UIDs from both steps.
+   *
+   * Note: not atomic. If `transitionState` fails after `enterState`
+   * succeeds, the new state remains. For atomic semantics use the
+   * archivist primitive directly.
+   *
+   * @param fromStateUid - UID of the predecessor state
+   * @param poUid - UID of the physical object the new state attaches to
+   * @param toStateKindUid - UID of the kind to classify the new state by
+   * @param viaOccurrenceUid - UID of the occurrence that caused the transition
+   * @param atMs - Optional epoch ms anchor for the transition
+   * @returns New state UID and combined fact UIDs from both calls
+   *
+   * @example
+   * const { toStateUid } = await sdk.states.transitionStateAt(
+   *   openStateUid,
+   *   pumpUid,
+   *   closedKindUid,
+   *   closingEventUid,
+   *   Date.now()
+   * );
+   */
+  async transitionStateAt(
+    fromStateUid: number,
+    poUid: number,
+    toStateKindUid: number,
+    viaOccurrenceUid: number,
+    atMs?: number
+  ): Promise<{ toStateUid: number; factUids: number[] }> {
+    const enter = await this.sdk.physicalObjectOps.enterState(poUid, toStateKindUid);
+    const transition = await this.transitionState(
+      fromStateUid,
+      enter.stateUid,
+      viaOccurrenceUid,
+      atMs
+    );
+    return {
+      toStateUid: enter.stateUid,
+      factUids: [...enter.factUids, ...transition.factUids],
+    };
+  }
+
+  /**
+   * Exit this state
+   *
+   * Marks the state as ended. Both options are independent — archivist
+   * `if:` blocks handle each combination:
+   * - both present: anchors the exit with a time and relates a cause
+   * - `atMs` only: sets an end-point fact
+   * - `viaOccurrenceUid` only: relates a cause without a timestamp
+   * - neither: no-op closure
+   *
+   * @param stateUid - UID of the state to exit
+   * @param options - Optional end-point configuration
+   * @param options.atMs - Epoch milliseconds marking the exit
+   * @param options.viaOccurrenceUid - UID of the occurrence that caused the exit
+   *
+   * @example
+   * await sdk.states.exitState(stateUid, { atMs: Date.now(), viaOccurrenceUid: 42 });
+   */
+  async exitState(
+    stateUid: number,
+    options?: { atMs?: number; viaOccurrenceUid?: number }
+  ): Promise<{ factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = {};
+    if (options?.atMs != null) params.atMs = options.atMs;
+    if (options?.viaOccurrenceUid != null) params.viaOccurrenceUid = options.viaOccurrenceUid;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(token, stateUid, 'exitState', params);
+
+    await this.sdk.invalidateCache(stateUid);
+
+    return {
+      factUids: response.data?.createdFacts ?? [],
+    };
+  }
 }

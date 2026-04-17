@@ -50,6 +50,13 @@ export enum EntityCommandType {
   STATE_ADD_ASPECT_KIND = 'state.addAspectKind',
   STATE_REMOVE_ASPECT = 'state.removeAspect',
 
+  // State lifecycle (archivist #704)
+  ENTER_STATE = 'physicalObject.enterState',
+  TRANSITION_STATE = 'state.transitionState',
+  EXIT_STATE = 'state.exitState',
+  SET_OCCURRENCE_BEGIN = 'occurrence.setBegin',
+  SET_OCCURRENCE_END = 'occurrence.setEnd',
+
   // Generic relation
   RELATE = 'entity.relate',
   UNRELATE = 'entity.unrelate',

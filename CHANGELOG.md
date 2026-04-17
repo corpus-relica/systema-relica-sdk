@@ -2,6 +2,96 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.3.0 — 2026-04-17
+
+### Updated (#160 follow-up — corp/systema-relica#710)
+
+`sdk.states.transitionState` and the frontend `state.transitionTo` behavior
+take **`toStateUid`** (an existing State entity UID), not `toStateKindUid`.
+This corrects the SDK to match archivist's canonical two-step pattern:
+
+1. Create the target state via `enterState` / `enterStateAt`.
+2. Wire the transition via `transitionState(fromUid, toUid, viaOccurrenceUid, atMs?)`.
+
+`transitionState` itself does **not** create the target state — it produces
+~3 structural facts (or ~12 with `atMs`). The previous one-shot signature
+implied otherwise; the public API only landed in this release, so no
+consumer migration path is needed.
+
+Convenience method `sdk.states.transitionStateAt(fromStateUid, poUid,
+toStateKindUid, viaOccurrenceUid, atMs?)` composes the two steps in a
+single call when you have a kind in hand and want to create-and-transition
+in one go. Not atomic; if the second step fails the new state remains.
+Returns the new state UID and the union of fact UIDs from both calls.
+
+Also surfaces: `PortalClient` now propagates `error.response.data.message`
+in addition to `error.response.data.error`, so the upgraded portal error
+body (`{ statusCode, message, entityUid, methodName }` post-archivist#710)
+reaches `MethodInvokeError.message` instead of being masked as
+"Unprocessable Entity".
+
+### Added (#160)
+
+State lifecycle methods wired up to archivist's method runtime
+(corpus-relica/systema-relica#704). Consumers can now express the full
+temporocausal arc — enter → transition → exit — without composing raw
+primitives.
+
+Backend, `sdk.physicalObjectOps`:
+
+- `enterState(poUid, stateKindUid)` — creates a state classified by the
+  given kind and relates the physical object to it via `IS_IN_STATE` (5448).
+- `enterStateAt(poUid, stateKindUid, beginAtMs, timeUnit?)` — same as
+  `enterState` plus anchors the begin point via
+  `OCCURRENCE_DURING_PERIOD` / `HAS_AS_START_POINT`.
+
+Backend, `sdk.states`:
+
+- `transitionState(fromStateUid, toStateKindUid, viaOccurrenceUid, atMs?)` —
+  creates the successor state, relates via `IS_CHANGED_INTO` (1199), and
+  optionally anchors the transition time.
+- `exitState(stateUid, options?: { atMs?, viaOccurrenceUid? })` — end
+  marker. All four parameter combinations are independent (archivist
+  `if:` blocks).
+
+Backend, `sdk.occurrences` (dual-mounted on State and Occurrence at the
+archivist layer — `uid` can reference either kind):
+
+- `setOccurrenceBegin(uid, atMs, timeUnit?)` — `HAS_AS_START_POINT` anchor.
+- `setOccurrenceEnd(uid, atMs, timeUnit?)` — `HAS_AS_END_POINT` anchor.
+
+Frontend `SemanticEntity` behaviors:
+
+- `physicalObject.enterState(stateKindUid, options?: { beginAtMs?, timeUnit? })` —
+  optimistically adds the new state to `data.states` (visible via
+  `getStates()`) before backend confirm. Wraps `ENTER_STATE` command.
+- `state.transitionTo(toStateKindUid, viaOccurrenceUid, options?: { atMs? })` —
+  optimistic successor link via existing `_optimisticallySetSuccessor`
+  helper. Wraps `TRANSITION_STATE` command.
+- `state.exit(options?: { atMs?, viaOccurrenceUid? })` — wraps `EXIT_STATE`
+  command.
+- `occurrence.setBegin(atMs, timeUnit?)` / `occurrence.setEnd(atMs, timeUnit?)` —
+  wrap `SET_OCCURRENCE_BEGIN` / `SET_OCCURRENCE_END` commands. Frontend
+  surface lives on `OCCURRENCE` only (backend call can still target a State
+  UID if needed).
+
+New protocol command types: `ENTER_STATE`, `TRANSITION_STATE`, `EXIT_STATE`,
+`SET_OCCURRENCE_BEGIN`, `SET_OCCURRENCE_END`.
+
+### Notes
+
+- Integration tests for the lifecycle surface land in
+  `packages/backend/src/__tests__/integration/state-lifecycle.integration.test.ts`
+  (10 passing against live portal-2204: `enterState` / `enterStateAt`,
+  `transitionState` two-step pattern, `transitionStateAt` composed,
+  `exitState` × 4 param combinations, `setOccurrenceBegin` /
+  `setOccurrenceEnd` including the dual-mount on State UIDs).
+- Response-shape fix inside `enterState` / `enterStateAt`: archivist
+  returns the new state as `entities[0].model._uid`, not `entityUid`. The
+  SDK now accepts both shapes. Unit tests are unaffected (they assert the
+  invoked method name and params, not the response parser).
+- No breaking changes.
+
 ## 3.2.0 — 2026-04-17
 
 ### Added (#159)

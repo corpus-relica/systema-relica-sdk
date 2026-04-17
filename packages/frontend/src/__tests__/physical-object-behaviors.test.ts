@@ -447,4 +447,69 @@ describe('Frontend Physical Object Behaviors', () => {
       expect(data.locations.length).toBe(2);
     });
   });
+
+  describe('physicalObject.enterState()', () => {
+    it('should send ENTER_STATE command with stateKindUid', async () => {
+      const block = createPhysicalObject({ states: [] });
+
+      mockBackend.mockResponse({ stateUid: 87001 }, EntityCommandType.ENTER_STATE);
+
+      const result = await (block as any).enterState(790124);
+
+      expect(mockBackend.sentCommands).toContainEqual({
+        type: EntityCommandType.ENTER_STATE,
+        entityUid: 73,
+        args: { stateKindUid: 790124, beginAtMs: undefined, timeUnit: undefined },
+      });
+      expect(result).toBe(87001);
+    });
+
+    it('should forward beginAtMs and timeUnit when provided', async () => {
+      const block = createPhysicalObject({ states: [] });
+
+      mockBackend.mockResponse({ stateUid: 87002 }, EntityCommandType.ENTER_STATE);
+
+      await (block as any).enterState(790124, { beginAtMs: 1700000000000, timeUnit: 999 });
+
+      expect(mockBackend.sentCommands[0].args).toEqual({
+        stateKindUid: 790124,
+        beginAtMs: 1700000000000,
+        timeUnit: 999,
+      });
+    });
+
+    it('should optimistically expose the new state via getStates() before confirm', async () => {
+      const block = createPhysicalObject({ states: [] });
+
+      mockBackend.delayResponse(50, EntityCommandType.ENTER_STATE);
+      mockBackend.mockResponse({ stateUid: 87003 }, EntityCommandType.ENTER_STATE);
+
+      const promise = (block as any).enterState(790124);
+
+      // Microtask tick so the optimistic update lands before we assert
+      await Promise.resolve();
+
+      const optimisticStates = (block as any).getStates();
+      expect(optimisticStates.length).toBe(1);
+      expect(optimisticStates[0]._temp).toBe(true);
+
+      const stateUid = await promise;
+      expect(stateUid).toBe(87003);
+
+      const finalStates = (block as any).getStates();
+      expect(finalStates[0].uid).toBe(87003);
+      expect(finalStates[0]._temp).toBeUndefined();
+    });
+
+    it('should rollback optimistic state on failure', async () => {
+      const block = createPhysicalObject({ states: [] });
+      const initialLength = (block as any).getStates().length;
+
+      mockBackend.mockError('Network failure', EntityCommandType.ENTER_STATE);
+
+      await expect((block as any).enterState(790124)).rejects.toThrow('Network failure');
+
+      expect((block as any).getStates().length).toBe(initialLength);
+    });
+  });
 });

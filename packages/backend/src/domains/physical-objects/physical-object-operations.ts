@@ -1200,4 +1200,92 @@ export class PhysicalObjectOperations extends DomainOperations {
   async getAspectsStructured(objectUid: number): Promise<StructuredAspect[]> {
     return getAspectsStructuredFn(this.operationContext, objectUid);
   }
+
+  // ============================================================
+  // State Lifecycle Operations (archivist #704)
+  // Uses IS_IN_STATE (5448), IS_CLASSIFIED_AS (1225) and optional
+  // temporal anchoring via OCCURRENCE_DURING_PERIOD (4872).
+  // ============================================================
+
+  /**
+   * Enter a new state of a given kind
+   *
+   * Creates a State entity classified by `stateKindUid` and relates this
+   * physical object to it via IS_IN_STATE (5448). Delegates to the archivist
+   * `enterState` method (dual-registered on Physical Object in
+   * corpus-relica/systema-relica#704).
+   *
+   * @param poUid - UID of the physical object entering the state
+   * @param stateKindUid - UID of the state kind to classify the new state by
+   * @returns Object containing the new state UID and created fact UIDs
+   *
+   * @example
+   * const { stateUid } = await sdk.physicalObjectOps.enterState(pumpUid, runningKindUid);
+   */
+  async enterState(
+    poUid: number,
+    stateKindUid: number
+  ): Promise<{ stateUid: number; factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { stateKindUid };
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(token, poUid, 'enterState', params);
+
+    await this.sdk.invalidateCache(poUid);
+
+    return {
+      stateUid:
+        response.data?.entityUid ??
+        (response.data?.entities?.[0] as any)?.model?._uid ??
+        (response.data?.entities?.[0] as any)?.uid ??
+        0,
+      factUids: response.data?.createdFacts ?? [],
+    };
+  }
+
+  /**
+   * Enter a new state of a given kind, anchored to a begin time
+   *
+   * Same as `enterState` plus establishes a begin-point fact via
+   * OCCURRENCE_DURING_PERIOD (4872) / HAS_AS_START_POINT (1384). Delegates to
+   * the archivist `enterStateAt` method.
+   *
+   * @param poUid - UID of the physical object entering the state
+   * @param stateKindUid - UID of the state kind to classify the new state by
+   * @param beginAtMs - Epoch milliseconds marking the begin of the state
+   * @param timeUnit - Optional time unit (archivist default applied when omitted)
+   * @returns Object containing the new state UID and created fact UIDs
+   *
+   * @example
+   * const { stateUid } = await sdk.physicalObjectOps.enterStateAt(
+   *   pumpUid,
+   *   runningKindUid,
+   *   Date.now()
+   * );
+   */
+  async enterStateAt(
+    poUid: number,
+    stateKindUid: number,
+    beginAtMs: number,
+    timeUnit?: number
+  ): Promise<{ stateUid: number; factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { stateKindUid, beginAtMs };
+    if (timeUnit != null) params.timeUnit = timeUnit;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(token, poUid, 'enterStateAt', params);
+
+    await this.sdk.invalidateCache(poUid);
+
+    return {
+      stateUid:
+        response.data?.entityUid ??
+        (response.data?.entities?.[0] as any)?.model?._uid ??
+        (response.data?.entities?.[0] as any)?.uid ??
+        0,
+      factUids: response.data?.createdFacts ?? [],
+    };
+  }
 }

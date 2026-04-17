@@ -330,4 +330,75 @@ export class OccurrenceOperations extends DomainOperations {
       offset: options?.offset,
     });
   }
+
+  // ============================================================
+  // Time-Point Helpers (archivist #704)
+  // setOccurrenceBegin / setOccurrenceEnd are dual-mounted on State and
+  // Occurrence — the archivist dispatches on the target kind automatically.
+  // ============================================================
+
+  /**
+   * Set the begin time of an occurrence (or state)
+   *
+   * Creates or updates the HAS_AS_START_POINT (1384) anchor of the entity's
+   * OCCURRENCE_DURING_PERIOD (4872) relationship. Delegates to the archivist
+   * `setOccurrenceBegin` method — dual-registered on State and Occurrence, so
+   * `uid` may reference either kind.
+   *
+   * @param uid - UID of the Occurrence or State to anchor
+   * @param atMs - Epoch milliseconds marking the begin point
+   * @param timeUnit - Optional time unit (archivist default applied when omitted)
+   * @returns Object containing the created fact UIDs
+   *
+   * @example
+   * await sdk.occurrences.setOccurrenceBegin(eventUid, Date.now());
+   */
+  async setOccurrenceBegin(
+    uid: number,
+    atMs: number,
+    timeUnit?: number
+  ): Promise<{ factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { atMs };
+    if (timeUnit != null) params.timeUnit = timeUnit;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(token, uid, 'setOccurrenceBegin', params);
+
+    await this.sdk.invalidateCache(uid);
+
+    return { factUids: response.data?.createdFacts ?? [] };
+  }
+
+  /**
+   * Set the end time of an occurrence (or state)
+   *
+   * Creates or updates the HAS_AS_END_POINT (1281) anchor of the entity's
+   * OCCURRENCE_DURING_PERIOD (4872) relationship. Delegates to the archivist
+   * `setOccurrenceEnd` method — dual-registered on State and Occurrence.
+   *
+   * @param uid - UID of the Occurrence or State to anchor
+   * @param atMs - Epoch milliseconds marking the end point
+   * @param timeUnit - Optional time unit (archivist default applied when omitted)
+   * @returns Object containing the created fact UIDs
+   *
+   * @example
+   * await sdk.occurrences.setOccurrenceEnd(eventUid, Date.now());
+   */
+  async setOccurrenceEnd(
+    uid: number,
+    atMs: number,
+    timeUnit?: number
+  ): Promise<{ factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { atMs };
+    if (timeUnit != null) params.timeUnit = timeUnit;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(token, uid, 'setOccurrenceEnd', params);
+
+    await this.sdk.invalidateCache(uid);
+
+    return { factUids: response.data?.createdFacts ?? [] };
+  }
 }

@@ -132,9 +132,15 @@ export class PortalClient {
       this.debugLog('Request failed:', error.message);
 
       if (error.response) {
+        // Portal error body shapes: legacy `{ error }`, current `{ message }`
+        // (NestJS HttpException default), or method-runtime
+        // `{ statusCode, message, entityUid, methodName }` (post archivist#710).
         return {
           success: false,
-          error: error.response.data?.error || error.response.statusText,
+          error:
+            error.response.data?.error ||
+            error.response.data?.message ||
+            error.response.statusText,
           statusCode: error.response.status,
         };
       }
