@@ -123,13 +123,10 @@ describe('State Lifecycle Integration Tests', () => {
       testEntityUids.push(openStateUid);
     }, 30000);
 
-    // Skipped: archivist `transitionState` method returns HTTP 500 with no
-    // diagnostic detail for every param combination tried (with atMs, without
-    // atMs, bare minimum). Reproduces via raw `invokeMethod` — not an
-    // SDK-layer problem. The SDK dispatch/response-parsing is exercised by
-    // the unit suite; re-enable this once archivist's side is fixed (tracking
-    // upstream, archivist PR corpus-relica/systema-relica#704 shipped the
-    // method but the implementation appears incomplete).
+    // Skipped: archivist `transitionState` returns HTTP 500 for every param
+    // combination (with/without atMs). Reproduces via raw invokeMethod — not
+    // an SDK-layer problem. Tracked upstream at
+    // corpus-relica/systema-relica#710; re-enable once that issue is fixed.
     test.skip('transitionState creates successor + IS_CHANGED_INTO link', async () => {
       const t1 = Date.now();
 
