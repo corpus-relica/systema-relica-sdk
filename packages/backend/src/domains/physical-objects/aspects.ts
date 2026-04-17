@@ -11,12 +11,12 @@
 
 import {
   EntityData,
-  ScalarKinds,
   QuintessentialTypes,
   IS_CLASSIFIED_AS,
-  MethodInvokeResult,
 } from '@corpus-relica/sdk-protocol';
-import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
+import { AspectOperationsContext } from '../shared/aspects';
+
+export { addAspect, AspectOperationsContext } from '../shared/aspects';
 
 /** Relation UID for "has as aspect" */
 const HAS_AS_ASPECT = 1727;
@@ -54,103 +54,6 @@ export interface StructuredAspect {
   /** Qualification UID (qualified aspects only) */
   qualificationUid?: number;
 }
-
-/**
- * Aspect operations context
- * Provides the SDK and Portal client needed for operations
- */
-export interface AspectOperationsContext {
-  sdk: IBackendSDK;
-  portal: PortalAPIClient;
-}
-
-/**
- * Add an aspect to a physical object
- *
- * Creates a new aspect entity (quantified or qualified) and relates it
- * to the physical object via HAS_AS_ASPECT (1727).
- *
- * This differs from addPart/connect which relate EXISTING entities.
- * Here we CREATE a new aspect entity, then relate it.
- *
- * @param ctx - Operation context with SDK, Portal, and userToken
- * @param objectUid - UID of the physical object
- * @param aspectKindUid - UID of the aspect kind (e.g., 550464 for width)
- * @param data - Aspect data
- * @param data.value - Value for quantified aspects
- * @param data.scalarKind - Scalar kind UID (rational number, integer, etc.)
- * @param data.unit - Unit of measure UID
- * @param data.qualification - Qualification UID for qualified aspects
- * @param data.name - Optional aspect name
- * @returns Created aspect UID and relation fact UID
- *
- * @example
- * // Add width aspect with value and unit
- * const result = await addAspect(ctx, tableUid, 550464, {
- *   value: 120,
- *   scalarKind: 928234,
- *   unit: 920245, // cm
- *   name: 'width'
- * });
- * console.log(result.aspectUid, result.factUid);
- */
-export async function addAspect(
-  ctx: AspectOperationsContext,
-  objectUid: number,
-  aspectKindUid: number,
-  data: {
-    value?: any;
-    scalarKind?: number;
-    unit?: number;
-    unitName?: string;
-    qualification?: number;
-    name?: string;
-  }
-): Promise<{ aspectUid: number; factUid: number }> {
-  const authContext = ctx.sdk._resolveAuthContext();
-  const token = authContext.token;
-  const collectionUid = authContext.collectionContext?.defaultCollectionId;
-  const isQualified = data.qualification != null;
-
-  let result: MethodInvokeResult;
-
-  if (isQualified) {
-    // Qualified aspect (e.g., colour=green) → addQualifiedAspect
-    const params: Record<string, unknown> = {
-      aspectKindUid,
-      qualificationUid: data.qualification!,
-    };
-    if (collectionUid != null) params.collectionUid = collectionUid;
-
-    const response = await ctx.portal.invokeMethod(token, objectUid, 'addQualifiedAspect', params);
-    result = response.data!;
-  } else {
-    // Quantitative aspect (e.g., width=120cm) → addQuantitativeAspect
-    const scalarKind = data.scalarKind ?? ScalarKinds.RATIONAL_NUMBER;
-    const valueStr = data.value != null ? String(data.value) : '0';
-
-    const params: Record<string, unknown> = {
-      aspectKindUid,
-      valueStr,
-      scalarKind,
-    };
-    if (data.unit != null) params.unit = data.unit;
-    if (data.unitName != null) params.unitName = data.unitName;
-    if (collectionUid != null) params.collectionUid = collectionUid;
-
-    const response = await ctx.portal.invokeMethod(token, objectUid, 'addQuantitativeAspect', params);
-    result = response.data!;
-  }
-
-  // Invalidate cache for the parent object since its aspects changed
-  await ctx.sdk.invalidateCache(objectUid);
-
-  return {
-    aspectUid: result.entityUid!,
-    factUid: result.createdFacts?.[0] ?? 0,
-  };
-}
-
 
 /**
  * Get aspects of a physical object

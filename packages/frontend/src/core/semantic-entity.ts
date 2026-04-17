@@ -692,6 +692,85 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         this._rollbackSuccessor();
         throw error;
       }
+    },
+
+    /**
+     * Add a new aspect to this state
+     *
+     * Creates a new aspect entity (qualified or quantified) and relates it
+     * to this state via HAS_AS_ASPECT. Delegates to the archivist
+     * `addQualifiedAspect` / `addQuantitativeAspect` method dual-registered
+     * on State in corpus-relica/systema-relica#698.
+     *
+     * Distinct from the legacy `addAspect(aspectUid)` behavior above, which
+     * relates an *existing* aspect entity. `addAspectKind` creates-and-relates
+     * in one archivist method call.
+     *
+     * @param aspectKindUid - UID of the aspect kind (e.g., sootiness)
+     * @param data - Aspect data (value + scalarKind + unit, OR qualification)
+     */
+    async addAspectKind(
+      this: SemanticEntity,
+      aspectKindUid: number,
+      data: {
+        value?: any;
+        scalarKind?: number;
+        unit?: number;
+        unitName?: string;
+        qualification?: number;
+        name?: string;
+      }
+    ): Promise<void> {
+      const command: EntityCommand = {
+        type: EntityCommandType.STATE_ADD_ASPECT_KIND,
+        entityUid: this.getUid(),
+        args: { aspectKindUid, data }
+      };
+
+      await this._sdk.executeCommand(command);
+    },
+
+    /**
+     * Remove an aspect from this state with cascade delete
+     *
+     * Deprecates the "has as aspect" relation fact, then deletes the aspect
+     * entity and any value entities. Optimistically removes the aspect from
+     * the state's local `aspects` array.
+     *
+     * @param factUid - UID of the HAS_AS_ASPECT relation fact
+     * @param aspectUid - UID of the aspect entity to delete
+     */
+    async removeAspect(
+      this: SemanticEntity,
+      factUid: number,
+      aspectUid: number
+    ): Promise<void> {
+      const command: EntityCommand = {
+        type: EntityCommandType.STATE_REMOVE_ASPECT,
+        entityUid: this.getUid(),
+        args: { factUid, aspectUid }
+      };
+
+      const rollback = this._optimisticallyRemoveFromArrayByFactUid('aspects', factUid);
+
+      try {
+        await this._sdk.executeCommand(command);
+        this._confirmOptimisticRemove('aspects');
+      } catch (error) {
+        rollback();
+        throw error;
+      }
+    },
+
+    /**
+     * Get aspects of this state
+     *
+     * Reads from local `data.aspects` populated by pull. Does not trigger a
+     * network call — use the backend `sdk.states.getAspects()` for a fresh
+     * read.
+     */
+    getAspects(this: SemanticEntity): EntityData[] {
+      return (this._data.aspects as EntityData[]) || [];
     }
   }
 };

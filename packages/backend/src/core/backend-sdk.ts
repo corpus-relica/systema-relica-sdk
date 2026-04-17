@@ -2351,6 +2351,23 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
           aspectUid: command.args.aspectUid
         }];
 
+      case 'state.addAspectKind':
+        return [{
+          type: 'state.addAspectKind',
+          token,
+          stateUid: command.entityUid,
+          aspectKindUid: command.args.aspectKindUid,
+          data: command.args.data
+        }];
+
+      case 'state.removeAspect':
+        return [{
+          type: 'state.removeAspect',
+          token,
+          factUid: command.args.factUid,
+          aspectUid: command.args.aspectUid
+        }];
+
       default:
         throw new Error(`Command type '${command.type}' not implemented`);
     }
@@ -2444,6 +2461,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
       case 'physicalObject.removeAspect':
         await this.physicalObjectOps.removeAspect(op.factUid, op.aspectUid);
+        return { success: true };
+
+      case 'state.addAspectKind':
+        return await this.states.addAspect(
+          op.stateUid,
+          op.aspectKindUid,
+          op.data
+        );
+
+      case 'state.removeAspect':
+        await this.states.removeAspect(op.factUid, op.aspectUid);
         return { success: true };
 
       case 'occurrence.removeParticipant':

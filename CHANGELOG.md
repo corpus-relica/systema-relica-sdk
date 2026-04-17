@@ -2,6 +2,50 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.2.0 — 2026-04-17
+
+### Added (#159)
+
+Aspect lifecycle methods on the State domain, mirroring the physical-object
+side. Archivist dual-registered `addQualifiedAspect`, `addQuantitativeAspect`,
+`removeAspect`, and `getAspects` on State (790123) in
+corpus-relica/systema-relica#698; this release surfaces them through the SDK:
+
+- `sdk.states.addAspect(stateUid, aspectKindUid, data)` — qualified or
+  quantified aspect, dispatched via the archivist method runtime.
+- `sdk.states.removeAspect(factUid, aspectUid)` — cascade delete matching PO
+  behavior; dispatches on `QuintessentialTypes.STATE`.
+- `sdk.states.getAspects(stateUid, options?)` — kind-filtered reads.
+
+Frontend `SemanticEntity` behaviors for `QuintessentialTypes.STATE`:
+
+- `state.addAspectKind(aspectKindUid, data)` — new create-and-relate path,
+  wrapping `STATE_ADD_ASPECT_KIND` command.
+- `state.removeAspect(factUid, aspectUid)` — optimistic remove-from-array,
+  wrapping `STATE_REMOVE_ASPECT` command.
+- `state.getAspects()` — local read from pull data.
+
+The pre-existing legacy `state.addAspect(aspectUid)` behavior (which relates
+an existing aspect via `ADD_ASPECT_TO_ENTITY`) is preserved unchanged to avoid
+a breaking rename.
+
+New protocol command types: `STATE_ADD_ASPECT_KIND`, `STATE_REMOVE_ASPECT`.
+
+### Changed
+
+The `addAspect` backend helper was lifted from
+`packages/backend/src/domains/physical-objects/aspects.ts` to
+`packages/backend/src/domains/shared/aspects.ts`. Physical-object operations
+re-export from the shared location; no public-API change.
+
+### Notes
+
+- Integration test for the full temporocausal path (create state → add
+  temporal aspect → query → remove) is deferred to #160 when `enterState` /
+  `transitionState` land. Unit-test coverage mirrors the PO aspect test
+  suite.
+- No breaking changes.
+
 ## 3.1.0 — 2026-04-17
 
 ### Added (#158)
