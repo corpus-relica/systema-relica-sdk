@@ -14,7 +14,10 @@
 import { EntityData, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { addAspect as addAspectFn, AspectOperationsContext } from '../shared/aspects';
-import { extractResolvedEntities } from '../../utils/resolved-mapper';
+import {
+  extractResolvedEntities,
+  extractSingleResolvedEntity,
+} from '../../utils/resolved-mapper';
 
 /**
  * State domain operation class
@@ -279,5 +282,135 @@ export class StateOperations extends DomainOperations {
     return {
       factUids: response.data?.createdFacts ?? [],
     };
+  }
+
+  // ============================================================
+  // Causal links (archivist #705)
+  //
+  // `relateCause` / `unrelateCause` and `getCauses` / `getEffects` are
+  // registered on STATE only; Occurrence (193671) is a subtype of State per
+  // Gellish, so dispatch reaches these methods for occurrence entities via
+  // the supertype walk. Same uid can be a State or an Occurrence.
+  // ============================================================
+
+  /**
+   * Link a state or occurrence to its cause via the generic `has as cause`
+   * (1922) relation.
+   *
+   * @param effectUid - UID of the state or occurrence that was caused
+   * @param causeUid - UID of the entity that caused it
+   * @returns Created fact UID(s)
+   */
+  async relateCause(
+    effectUid: number,
+    causeUid: number
+  ): Promise<{ factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { causeUid };
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(token, effectUid, 'relateCause', params);
+
+    await this.sdk.invalidateCache(effectUid);
+    await this.sdk.invalidateCache(causeUid);
+
+    return {
+      factUids: response.data?.createdFacts ?? [],
+    };
+  }
+
+  /**
+   * Remove a causal relation by deprecating the 1922 `has as cause` fact.
+   *
+   * @param factUid - UID of the fact to deprecate (obtain via pull / query)
+   */
+  async unrelateCause(factUid: number): Promise<void> {
+    const { token } = this.getMethodInvocationContext();
+
+    await this.portal.invokeMethod(token, QuintessentialTypes.STATE, 'unrelateCause', {
+      factUid,
+    });
+
+    // Fact-scoped removal — clear all cache (we don't know which entities were affected).
+    await this.sdk.clearCache();
+  }
+
+  /**
+   * Get causes of this state or occurrence (forward 1922).
+   *
+   * Works for both State and Occurrence UIDs — archivist registers the
+   * method on State, Occurrence reaches it via supertype walk.
+   *
+   * @param uid - State or Occurrence UID
+   * @returns Array of cause entities (states or occurrences)
+   */
+  async getCauses(uid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, uid, 'getCauses', {});
+    return extractResolvedEntities(response.data);
+  }
+
+  /**
+   * Get effects of this state or occurrence (reverse 1922).
+   *
+   * Works for both State and Occurrence UIDs — same dispatch as `getCauses`.
+   *
+   * @param uid - State or Occurrence UID
+   * @returns Array of effect entities (states or occurrences)
+   */
+  async getEffects(uid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, uid, 'getEffects', {});
+    return extractResolvedEntities(response.data);
+  }
+
+  // ============================================================
+  // Transition reads (archivist #706)
+  // ============================================================
+
+  /**
+   * Get the physical object occupying this state (reverse 5448).
+   *
+   * @param stateUid - UID of the state
+   * @returns The physical object in this state, or null if none found
+   */
+  async getStateOccupant(stateUid: number): Promise<EntityData | null> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, stateUid, 'getStateOccupant', {});
+    return extractSingleResolvedEntity(response.data);
+  }
+
+  /**
+   * Get states this one transitioned into (forward 1199 `is changed into`).
+   *
+   * @param stateUid - UID of the state
+   * @returns Array of successor state entities
+   */
+  async getTransitionSuccessors(stateUid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(
+      token,
+      stateUid,
+      'getTransitionSuccessors',
+      {}
+    );
+    return extractResolvedEntities(response.data);
+  }
+
+  /**
+   * Get states that transitioned into this one (reverse 1199).
+   *
+   * @param stateUid - UID of the state
+   * @returns Array of predecessor state entities
+   */
+  async getTransitionPredecessors(stateUid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(
+      token,
+      stateUid,
+      'getTransitionPredecessors',
+      {}
+    );
+    return extractResolvedEntities(response.data);
   }
 }
