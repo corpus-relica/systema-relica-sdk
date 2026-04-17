@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Project Context
+
+@PROJECT_LORE.md
+
 ## Repository Overview
 
 Systema Relica SDK is a **dual-architecture monorepo** providing backend and frontend SDKs for building semantic knowledge applications with the Relica platform. The architecture separates data operations (backend) from presentation logic (frontend) while maintaining a unified developer experience through a shared protocol.
