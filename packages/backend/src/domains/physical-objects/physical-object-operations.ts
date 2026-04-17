@@ -1288,4 +1288,24 @@ export class PhysicalObjectOperations extends DomainOperations {
       factUids: response.data?.createdFacts ?? [],
     };
   }
+
+  // ============================================================
+  // Temporocausal reads (archivist #706)
+  // ============================================================
+
+  /**
+   * Get states this object is or has been in (forward 5448 `is in state`).
+   *
+   * Runtime variant of the cached pull-data reader on the frontend
+   * SemanticEntity. Use this when fresh data is needed; use the frontend
+   * sync `entity.getStates()` for already-hydrated cached reads.
+   *
+   * @param poUid - UID of the physical object
+   * @returns Array of state entities
+   */
+  async getStates(poUid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, poUid, 'getStates', {});
+    return extractResolvedEntities(response.data);
+  }
 }

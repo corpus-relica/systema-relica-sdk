@@ -401,4 +401,166 @@ export class OccurrenceOperations extends DomainOperations {
 
     return { factUids: response.data?.createdFacts ?? [] };
   }
+
+  // ============================================================
+  // Temporal reads (archivist #706)
+  //
+  // `getPeriod` and `getPoint` are multi-hop: archivist's interpreter
+  // fan-out walks period→endpoints→values (or point→value) and the
+  // resolution layer hydrates them into a single flat `entities` array.
+  // Callers can filter the result by `_taxonomy` (period vs point vs
+  // value entities) if they need the structural grouping.
+  //
+  // For an unanchored or wrong-shape occurrence (e.g. calling getPoint
+  // on a period-anchored occurrence), the archivist query short-circuits
+  // and the SDK returns `[]`.
+  // ============================================================
+
+  /**
+   * Get the period entity and its endpoints + scale values for this
+   * occurrence (multi-hop via 4872 → 1384/1281 → 5025).
+   *
+   * Returns an empty array for unanchored or point-only occurrences.
+   *
+   * @param uid - UID of the occurrence (or state — dual-mounted at archivist)
+   * @returns Flat array of hydrated entities (period + endpoints + values)
+   */
+  async getPeriod(uid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, uid, 'getPeriod', {});
+    return extractResolvedEntities(response.data);
+  }
+
+  /**
+   * Get the point-in-time entity and its scale value for this occurrence
+   * (multi-hop via 4800 → 5025).
+   *
+   * Returns an empty array for unanchored or period-anchored occurrences
+   * (the archivist `setOccurrencePoint` model writes 4800 directly,
+   * `setOccurrencePeriod` writes 4872 — the two are disjoint).
+   *
+   * @param uid - UID of the occurrence
+   * @returns Flat array of hydrated entities (point + value)
+   */
+  async getPoint(uid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, uid, 'getPoint', {});
+    return extractResolvedEntities(response.data);
+  }
+
+  // ============================================================
+  // Sequence reads (archivist #706)
+  // ============================================================
+
+  /**
+   * Get occurrences that occur after this one (reverse 1388 `occurs after`).
+   *
+   * @param uid - UID of the occurrence
+   * @returns Array of successor occurrence entities
+   */
+  async getSuccessorOccurrences(uid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(
+      token,
+      uid,
+      'getSuccessorOccurrences',
+      {}
+    );
+    return extractResolvedEntities(response.data);
+  }
+
+  /**
+   * Get occurrences this one occurs after (forward 1388).
+   *
+   * @param uid - UID of the occurrence
+   * @returns Array of predecessor occurrence entities
+   */
+  async getPredecessorOccurrences(uid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(
+      token,
+      uid,
+      'getPredecessorOccurrences',
+      {}
+    );
+    return extractResolvedEntities(response.data);
+  }
+
+  // ============================================================
+  // Involvement reads (archivist #706, DSL v2b parameterized rel UIDs)
+  //
+  // `getInvolvements` and `getOccurrencesFor` are pair-methods. The first
+  // is forward (Occurrence → involved entities); the second is reverse
+  // (Object → occurrences involving it). Both require an explicit
+  // involvement subtype — there's no implicit default.
+  // ============================================================
+
+  /**
+   * Get physical objects involved in this occurrence via a parameterized
+   * involvement relation (forward).
+   *
+   * Pass `involvementRelUid = IS_INVOLVED_IN` (4767) for the generic
+   * involvement view, or a specific subtype (e.g. 5644 performer, 5478
+   * subject).
+   *
+   * @param occurrenceUid - UID of the occurrence
+   * @param involvementRelUid - UID of the involvement subtype relation (required)
+   * @returns Array of involved physical object entities
+   * @throws Error if involvementRelUid is missing
+   */
+  async getInvolvements(
+    occurrenceUid: number,
+    involvementRelUid: number
+  ): Promise<EntityData[]> {
+    if (involvementRelUid == null) {
+      throw new Error(
+        'getInvolvements: involvementRelUid is required (e.g. IS_INVOLVED_IN = 4767, or a specific subtype like 5644 performer)'
+      );
+    }
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(
+      token,
+      occurrenceUid,
+      'getInvolvements',
+      { involvementRelUid }
+    );
+    return extractResolvedEntities(response.data);
+  }
+
+  /**
+   * Get occurrences this object is involved in via a parameterized
+   * involvement relation (reverse — pair-method to `getInvolvements`).
+   *
+   * Pass `involvementRelUid = IS_INVOLVED_IN` (4767) for the generic
+   * involvement view, or a specific subtype (e.g. 5644 performer, 5478
+   * subject).
+   *
+   * Note: archivist registers this method on PHYSICAL_OBJECT (it queries
+   * occurrences-involving-this-object). The SDK exposes it under
+   * `sdk.occurrences` for namespace coherence with the forward
+   * `getInvolvements`.
+   *
+   * @param objectUid - UID of the physical object
+   * @param involvementRelUid - UID of the involvement subtype relation (required)
+   * @returns Array of occurrence entities involving this object
+   * @throws Error if involvementRelUid is missing
+   */
+  async getOccurrencesFor(
+    objectUid: number,
+    involvementRelUid: number
+  ): Promise<EntityData[]> {
+    if (involvementRelUid == null) {
+      throw new Error(
+        'getOccurrencesFor: involvementRelUid is required (e.g. IS_INVOLVED_IN = 4767, or a specific subtype like 5644 performer)'
+      );
+    }
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(
+      token,
+      objectUid,
+      'getOccurrencesFor',
+      { involvementRelUid }
+    );
+    return extractResolvedEntities(response.data);
+  }
 }
