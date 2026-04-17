@@ -193,31 +193,12 @@ These are technically relations in Gellish but behave as intrinsic properties in
 
 ## Entity Specs
 
-Relation constants are used in entity specs to define data shapes:
-
-```typescript
-import {
-  EntitySpec,
-  IS_CLASSIFIED_AS,
-  HAS_AS_ASPECT,
-  HAS_ON_SCALE_AS_VALUE,
-  IS_LOCATED_IN,
-} from '@corpus-relica/sdk-protocol';
-
-const TABLE_SPEC: EntitySpec = {
-  _type: [IS_CLASSIFIED_AS, TABLE_KIND_UID],
-  name: { _field: 'lh_object_name' },
-  location: { _via: IS_LOCATED_IN },
-  dimensions: {
-    _via: HAS_AS_ASPECT,
-    width: {
-      _via: HAS_ON_SCALE_AS_VALUE,
-      _field: 'rh_object_name',
-      _type: [1726, METER_UID]
-    }
-  }
-};
-```
+Entity shapes are determined server-side by the archivist's resolution layer
+based on entity taxonomy — consumers don't pass `EntitySpec` values to
+`sdk.get(uid)`. The `EntitySpec` type remains exported so that adapter-layer
+callers of `portal.modelPull` (internal domain helpers) can type bespoke
+multi-hop pulls. Relation constants are still the vocabulary for describing
+those pulls when they're needed.
 
 ## Type Safety
 

@@ -242,139 +242,38 @@ When adding tests:
 3. Add behavior method in `packages/frontend/src/core/behavior-registry.ts`
 4. Rebuild all: `yarn build:all`
 
-### Creating a New Entity Spec
+### Entity Fetching
 
-Entity specs define what data to fetch from Portal. Create them in `packages/backend/src/specs/`:
+All reads go through a single entry point. Shape is determined server-side
+by the archivist's resolution layer based on the entity's taxonomy — consumers
+don't pass specs.
 
-1. Create new spec file (e.g., `person-spec.ts`):
-   ```typescript
-   import { EntitySpec } from '@corpus-relica/sdk-protocol';
-
-   export const PERSON_SPEC: EntitySpec = {
-     name: { _field: 'name' },
-     email: { _via: 1234, _field: 'value' }, // relation UID for email
-     employer: { _via: 5678 }, // nested entity reference
-     skills: { _via: 9012, _array: true } // array of related entities
-   };
-   ```
-
-2. Export from `packages/backend/src/specs/index.ts`
-3. Rebuild backend: `yarn build:backend`
-4. Use in queries:
-   ```typescript
-   const person = await sdk.get(uid, PERSON_SPEC);
-   const people = await sdk.getByKind(PERSON_KIND_UID, PERSON_SPEC);
-   ```
-
-**Spec Design Tips**:
-- Use `_field` for intrinsic properties (name, description)
-- Use `_via` for relations (lookup relation UID in Portal)
-- Add `_array: true` for one-to-many relations
-- Nest specs for complex object graphs
-- Keep specs focused (create multiple specs for different use cases)
-
-### Using Quintessential Type Methods
-
-The SDK provides **three tiers** of entity fetching methods to balance explicitness with convenience:
-
-#### Tier 1: Generic `get()` - Explicit and Minimal
+**Backend SDK:**
 ```typescript
-// Basic fetch - minimal data (uid, name)
 const entity = await backendSdk.get(uid);
-
-// Explicit spec - full control over data shape
-const entity = await backendSdk.get(uid, PHYSICAL_OBJECT_SPEC);
-```
-
-#### Tier 2: Type-Specific Methods - Ergonomic Defaults
-Convenience methods that automatically apply appropriate specs:
-
-**Backend SDK:**
-```typescript
-// Physical objects (position, dimensions, connections)
-const table = await backendSdk.getPhysicalObject(uid);
-const tableCustom = await backendSdk.getPhysicalObject(uid, CUSTOM_SPEC);
-
-// Occurrences/events (period, participants, information)
-const meeting = await backendSdk.getOccurrence(uid);
-
-// Aspects (value, unit of measure)
-const width = await backendSdk.getAspect(uid);
-
-// Roles (participation types)
-const authorRole = await backendSdk.getRole(uid);
-
-// Relations (connection types)
-const partOfRelation = await backendSdk.getRelation(uid);
-
-// States (aspects, succession/transitions)
-const activeState = await backendSdk.getState(uid);
+const entities = await backendSdk.getByKind({ kindUid: PUMP_KIND_UID });
 ```
 
 **Frontend SDK:**
 ```typescript
-// Same methods, return SemanticEntity with domain behaviors
-const table = await frontendSdk.getPhysicalObject(uid);
-const meeting = await frontendSdk.getOccurrence(uid);
-const width = await frontendSdk.getAspect(uid);
+const entity = await frontendSdk.get(uid);     // SemanticEntity with domain behaviors
+const entities = await frontendSdk.getByKind(PUMP_KIND_UID);
 ```
 
-**Available Specs:**
-- `PHYSICAL_OBJECT_SPEC` - position, dimensions, connections
-- `OCCURRENCE_SPEC` - period, temporal context (general for all occurrences)
-- `EVENT_SPEC` - period, participants, information (specific event subtype)
-- `QUANTIFIED_ASPECT_SPEC` - value, unit of measure
-- `QUALIFIED_ASPECT_SPEC` - qualification, classification
-- `ROLE_SPEC` - name, description
-- `RELATION_SPEC` - name, description
-- `STATE_SPEC` - aspects, succession
+Typed wrappers (`getPhysicalObject`, `getOccurrence`, `getAspect`, `getRole`,
+`getRelation`, `getState`) exist as thin aliases for `get(uid)`; they don't
+change the returned shape. They survive as convenience for code that wants
+a typed call site.
 
-**Note:** OCCURRENCE is a quintessential type; EVENT is a specific subtype of OCCURRENCE. Use `OCCURRENCE_SPEC` for general occurrence entities, or `EVENT_SPEC` for event-specific entities (meetings, etc.) that need richer structure.
+**Extending the returned shape:** the canonical specs per quintessential type
+live in archivist (see `canonical-specs.ts`). To surface additional data from
+SDK reads, extend the archivist-side spec — not the SDK.
 
-#### Tier 3: Inferred Spec Resolution - Dynamic Contexts
-For scenarios where entity type is unknown at compile time:
-
-**Backend SDK:**
-```typescript
-// Two-phase fetch:
-// 1. Fetch minimal entity with taxonomy
-// 2. Infer spec from quintessential type
-// 3. Refetch with appropriate spec
-const entity = await backendSdk.getWithInferredSpec(uid);
-```
-
-**Frontend SDK:**
-```typescript
-// Delegates to backend via ?infer=true
-const entity = await frontendSdk.getWithInferredSpec(uid);
-```
-
-**Inference Priority:**
-Checks taxonomy for quintessential types in order:
-1. PHYSICAL_OBJECT (730044) → PHYSICAL_OBJECT_SPEC
-2. OCCURRENCE (193671) → OCCURRENCE_SPEC
-3. ASPECT (790229) → QUANTIFIED_ASPECT_SPEC
-4. ROLE (160170) → ROLE_SPEC
-5. RELATION (2850) → RELATION_SPEC
-6. STATE (790123) → STATE_SPEC
-
-**Consuming App Integration:**
-Frontend's `getWithInferredSpec()` requires consuming app to route `?infer=true` to backend SDK's method:
-
-```typescript
-// NestJS example
-@Get('entities/:uid')
-async getEntity(
-  @Param('uid') uid: number,
-  @Query('infer') infer?: boolean,
-  @Query('spec') spec?: string
-) {
-  if (infer) {
-    return this.backendSdk.getWithInferredSpec(uid);
-  }
-  return this.backendSdk.get(uid, spec);
-}
-```
+**Adapter escape hatch:** For bespoke multi-hop pulls that the resolution
+layer doesn't cover (e.g., `physicalObjectOps.getAspectsStructured` combining
+aspect kind + value + qualification in one pass), internal domain helpers may
+call `portal.modelPull(token, uid, inlineSpec)` directly. This is an
+implementation detail; consumer-facing `get*` methods never take a spec.
 
 ### Bidirectional Relation Traversal
 

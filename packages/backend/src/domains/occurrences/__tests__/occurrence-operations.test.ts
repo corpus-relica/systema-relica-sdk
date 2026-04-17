@@ -171,6 +171,8 @@ describe('OccurrenceOperations', () => {
     const MOCK_EVENT_UID = 60001;
 
     function createEventSdk(overrides?: any) {
+      // Use per-method map so `createEvent` returns the entityUid and the
+      // subsequent `getEntity` readback auto-resolves from pullData.
       const mockPortalClient = createTestPortalClient({
         pullData: {
           [MOCK_EVENT_UID]: {
@@ -179,9 +181,11 @@ describe('OccurrenceOperations', () => {
             _taxonomy: [QuintessentialTypes.OCCURRENCE],
           },
         },
-        invokeMethodResult: {
-          success: true,
-          data: { entityUid: MOCK_EVENT_UID, createdFacts: [88001, 88002] },
+        invokeMethodResults: {
+          createEvent: {
+            success: true,
+            data: { entityUid: MOCK_EVENT_UID, createdFacts: [88001, 88002] },
+          },
         },
         ...overrides,
       });
@@ -205,11 +209,14 @@ describe('OccurrenceOperations', () => {
         participants: [123, 456],
       });
 
-      const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls).toHaveLength(1);
-      expect(calls[0].args[1]).toBe(QuintessentialTypes.OCCURRENCE);
-      expect(calls[0].args[2]).toBe('createEvent');
-      expect(calls[0].args[3]).toEqual({
+      // createEvent triggers two invokeMethod calls: createEvent itself + the
+      // getEntity readback that the resolution layer now uses for hydration.
+      const createEventCalls = mockPortalClient
+        .getCallsTo('invokeMethod')
+        .filter((c: any) => c.args[2] === 'createEvent');
+      expect(createEventCalls).toHaveLength(1);
+      expect(createEventCalls[0].args[1]).toBe(QuintessentialTypes.OCCURRENCE);
+      expect(createEventCalls[0].args[3]).toEqual({
         name: 'Team Standup',
         kindUid: QuintessentialTypes.OCCURRENCE,
         participants: [123, 456],

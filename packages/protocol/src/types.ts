@@ -47,7 +47,6 @@ export interface SpecRelation {
  */
 export interface EntityQuery {
   kindUid: number;
-  spec?: EntitySpec | string; // Allow string for spec name resolution
   filters?: Record<string, any>;
   limit?: number;
   offset?: number;

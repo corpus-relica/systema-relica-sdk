@@ -6,7 +6,6 @@
 
 export {
   PhysicalObjectOperations,
-  PHYSICAL_OBJECT_DEFAULT_SPEC,
   SearchMode,
   SearchKindsOptions,
 } from './physical-object-operations';

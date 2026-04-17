@@ -7,14 +7,11 @@
 
 import {
   EntityData,
-  EntitySpec,
   QuintessentialTypes,
   RelationDirection,
   IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
-import { PHYSICAL_OBJECT_SPEC } from '../../specs/physical-object-spec';
-import { TABLE_SPEC } from '../../specs/table-spec';
 import { extractResolvedEntities, extractSingleResolvedEntity, mapResolvedToEntityData } from '../../utils/resolved-mapper';
 
 // Import remaining standalone operations
@@ -28,12 +25,6 @@ import {
   unlocate as unlocateFn,
   LocationOperationsContext,
 } from './location';
-
-/**
- * Default spec for physical object queries
- * Includes name, description, position, and dimensions
- */
-export const PHYSICAL_OBJECT_DEFAULT_SPEC = PHYSICAL_OBJECT_SPEC;
 
 /**
  * Search mode for kind queries
@@ -65,67 +56,16 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Get a table entity with full dimensional data
+   * Get a physical object instance
    *
-   * Convenience method using TABLE_SPEC for fetching table entities
-   * with position and dimensions (width, depth, height).
-   *
-   * @param uid - UID of the table entity
-   * @returns Table entity with position and dimensional aspects
-   * @throws Error if table not found
-   *
-   * @example
-   * const table = await sdk.physicalObjects.getTable(12345);
-   * console.log(table.width); // { value: 120, uom: "cm" }
-   */
-  async getTable(uid: number): Promise<EntityData> {
-    // TABLE_SPEC is a custom spec — fall back to modelPull
-    const response = await this.portal.modelPull(
-      this.userToken,
-      uid,
-      TABLE_SPEC
-    );
-
-    const result = response.data?.result;
-
-    if (!result) {
-      throw new Error('Table not found');
-    }
-
-    return result;
-  }
-
-  /**
-   * Get a physical object with optional custom spec
-   *
-   * Generic method for fetching physical object instances.
-   * Uses PHYSICAL_OBJECT_DEFAULT_SPEC if no spec provided.
+   * Fetches via the method runtime's resolution layer — the archivist-side
+   * canonical spec determines the returned shape based on entity taxonomy.
    *
    * @param uid - UID of the physical object
-   * @param spec - Optional entity spec (defaults to PHYSICAL_OBJECT_DEFAULT_SPEC)
    * @returns Physical object entity data
-   * @throws Error if physical object not found or not a Physical Object instance
-   *
-   * @example
-   * // With default spec
-   * const obj = await sdk.physicalObjects.getPhysicalObject(12345);
-   *
-   * // With custom spec
-   * const obj = await sdk.physicalObjects.getPhysicalObject(12345, customSpec);
+   * @throws Error if not found or not a Physical Object instance
    */
-  async getPhysicalObject(uid: number, spec?: EntitySpec): Promise<EntityData> {
-    if (spec) {
-      // Custom spec — fall back to modelPull
-      const response = await this.portal.modelPull(this.userToken, uid, spec);
-      const result = response.data?.result;
-      if (!result) throw new Error('Physical Object instance not found');
-      if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
-        throw new Error('Entity is not a Physical Object instance');
-      }
-      return result;
-    }
-
-    // No spec — use resolution layer
+  async getPhysicalObject(uid: number): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
     const entity = response.data?.entities?.[0];
@@ -338,7 +278,6 @@ export class PhysicalObjectOperations extends DomainOperations {
   ): Promise<EntityData[]> {
     return this.sdk.getByKind({
       kindUid,
-      spec: PHYSICAL_OBJECT_DEFAULT_SPEC,
       limit: options?.limit,
       offset: options?.offset,
     });

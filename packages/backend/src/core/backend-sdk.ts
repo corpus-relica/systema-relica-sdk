@@ -7,7 +7,6 @@
 import {
   EntityProducer,
   EntityData,
-  EntitySpec,
   EntityQuery,
   EntityCommand,
   CommandResult,
@@ -23,22 +22,13 @@ import {
   CollectionContext,
   EnvironmentContext,
   SessionContext,
-  CacheKeyComponents,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_IN_STATE,
   AuthenticationError,
   ScalarKinds,
-  MethodInvokeParams,
   MethodInvokeResult,
 } from '@corpus-relica/sdk-protocol';
 import { createHash } from 'crypto';
-import { EVENT_SPEC, EVENT_RELATIONS } from '../specs/event-spec';
-import { OCCURRENCE_SPEC } from '../specs/occurrence-spec';
-import { PHYSICAL_OBJECT_SPEC } from '../specs/physical-object-spec';
-import { QUANTIFIED_ASPECT_SPEC, QUALIFIED_ASPECT_SPEC } from '../specs/aspect-spec';
-import { ROLE_SPEC } from '../specs/role-spec';
-import { RELATION_SPEC } from '../specs/relation-spec';
-import { STATE_SPEC } from '../specs/state-spec';
 import { mapResolvedToEntityData } from '../utils/resolved-mapper';
 import {
   PhysicalObjectOperations,
@@ -302,15 +292,14 @@ export interface IBackendSDK {
   readonly scales: ScaleOperations;
 
   // Core entity operations
-  get(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
+  get(uid: number): Promise<EntityData>;
   getByKind(query: EntityQuery): Promise<EntityData[]>;
-  getPhysicalObject(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
-  getOccurrence(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
-  getAspect(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
-  getRole(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
-  getRelation(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
-  getState(uid: number, spec?: EntitySpec | string): Promise<EntityData>;
-  getWithInferredSpec(uid: number): Promise<EntityData>;
+  getPhysicalObject(uid: number): Promise<EntityData>;
+  getOccurrence(uid: number): Promise<EntityData>;
+  getAspect(uid: number): Promise<EntityData>;
+  getRole(uid: number): Promise<EntityData>;
+  getRelation(uid: number): Promise<EntityData>;
+  getState(uid: number): Promise<EntityData>;
   getUOMs(options?: { refresh?: boolean }): Promise<UnitOfMeasure[]>;
   getSessionContext(): SessionContext;
   getVisibleCollections(): number[];
@@ -318,7 +307,7 @@ export interface IBackendSDK {
   getEnvironmentId(): string;
 
   // Entity lifecycle
-  create(kindUid: number, data: any, spec?: EntitySpec | string): Promise<EntityData>;
+  create(kindUid: number, data: any): Promise<EntityData>;
   /** @deprecated Use sdk.occurrences.createEvent() instead */
   createEvent(data: {
     name: string;
@@ -1283,76 +1272,30 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     );
   }
 
-  private resolveSpec(spec?: EntitySpec | string): any {
-    if (!spec) return undefined;
-
-    // If it's a string, resolve it to the actual spec
-    if (typeof spec === 'string') {
-      // Strip quotes if present (from URL encoding)
-      const specName = spec.replace(/^["']|["']$/g, '');
-
-      switch (specName) {
-        case 'EVENT_SPEC':
-          return EVENT_SPEC;
-        case 'OCCURRENCE_SPEC':
-          return OCCURRENCE_SPEC;
-        case 'PHYSICAL_OBJECT_SPEC':
-          return PHYSICAL_OBJECT_SPEC;
-        case 'ROLE_SPEC':
-          return ROLE_SPEC;
-        case 'RELATION_SPEC':
-          return RELATION_SPEC;
-        case 'STATE_SPEC':
-          return STATE_SPEC;
-        default:
-          throw new Error(`Unknown spec name: ${specName}`);
-      }
-    }
-
-    // Otherwise return as-is
-    return spec;
-  }
-
   /**
    * Get entity data (with caching)
    *
-   * When no spec is provided, uses the method runtime's resolution layer
-   * which auto-detects entity type and applies the canonical spec.
-   * When a custom spec is provided, falls back to modelPull for backward compatibility.
+   * Uses the method runtime's resolution layer which auto-detects entity
+   * type from its taxonomy and applies the canonical spec server-side.
    */
-  async get(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
+  async get(uid: number): Promise<EntityData> {
     const token = this.ensureToken();
-    const resolvedSpec = this.resolveSpec(spec);
 
     // Check cache first
-    const cacheKey = this.getCacheKey(uid, resolvedSpec);
+    const cacheKey = this.getCacheKey(uid);
     const cached = await this.cache.get(cacheKey);
     if (cached) {
       this.debug('Cache hit:', uid);
       return cached;
     }
 
-    let entityData: EntityData;
-
-    if (resolvedSpec) {
-      // Custom spec provided — fall back to modelPull
-      this.debug('Fetching from Portal (modelPull, custom spec):', uid);
-      const response = await this.portal.modelPull(token, uid, resolvedSpec);
-      entityData = this.extractModelPullResult(response);
-    } else {
-      // No spec — use method runtime resolution layer
-      this.debug('Fetching via getEntity (resolution layer):', uid);
-      const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
-      const entity = response.data?.entities?.[0];
-      if (!entity) {
-        throw new Error(`Entity ${uid} not found`);
-      }
-      entityData = mapResolvedToEntityData(entity);
-    }
-
-    if (!entityData) {
+    this.debug('Fetching via getEntity (resolution layer):', uid);
+    const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
+    const entity = response.data?.entities?.[0];
+    if (!entity) {
       throw new Error(`Entity ${uid} not found`);
     }
+    const entityData = mapResolvedToEntityData(entity);
 
     // Cache it
     await this.cache.set(cacheKey, entityData, this.config.cacheTTL);
@@ -1362,10 +1305,12 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
   /**
    * Query entities by kind
+   *
+   * Returns entities classified as the given kind. Each entity's shape is
+   * determined server-side by the resolution layer from its taxonomy.
    */
   async getByKind(query: EntityQuery): Promise<EntityData[]> {
     const token = this.ensureToken();
-    const resolvedSpec = this.resolveSpec(query.spec);
 
     this.debug('Querying by kind:', query.kindUid);
 
@@ -1383,227 +1328,33 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     // Batch pull (with caching)
     const entities = await Promise.all(
-      filteredUids.map((uid: number) => this.get(uid, resolvedSpec))
+      filteredUids.map((uid: number) => this.get(uid))
     );
 
     return entities;
   }
 
-  /**
-   * Get a physical object entity with PHYSICAL_OBJECT_SPEC by default
-   * 
-   * Convenience method that applies PHYSICAL_OBJECT_SPEC automatically,
-   * including position, dimensions, and connections.
-   * 
-   * @param uid - Entity UID
-   * @param spec - Optional custom spec (overrides default PHYSICAL_OBJECT_SPEC)
-   * @returns Entity data with physical object structure
-   * 
-   * @example
-   * ```typescript
-   * const table = await sdk.getPhysicalObject(123);
-   * const tableCustom = await sdk.getPhysicalObject(123, CUSTOM_SPEC);
-   * ```
-   */
-  async getPhysicalObject(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec);
+  async getPhysicalObject(uid: number): Promise<EntityData> {
+    return this.get(uid);
   }
 
-  /**
-   * Get an occurrence/event entity with EVENT_SPEC by default
-   * 
-   * Convenience method that applies EVENT_SPEC automatically,
-   * including period, participants, and information aspects.
-   * 
-   * @param uid - Entity UID
-   * @param spec - Optional custom spec (overrides default EVENT_SPEC)
-   * @returns Entity data with occurrence structure
-   * 
-   * @example
-   * ```typescript
-   * const meeting = await sdk.getOccurrence(456);
-   * const meetingCustom = await sdk.getOccurrence(456, CUSTOM_SPEC);
-   * ```
-   */
-  /**
-   * Get an occurrence/event entity with OCCURRENCE_SPEC by default
-   * 
-   * Convenience method that applies OCCURRENCE_SPEC automatically,
-   * including period and basic temporal context.
-   * 
-   * Note: For EVENT-specific entities (meetings, etc.), consider using
-   * EVENT_SPEC directly via get(uid, EVENT_SPEC) for richer structure.
-   * 
-   * @param uid - Entity UID
-   * @param spec - Optional custom spec (overrides default OCCURRENCE_SPEC)
-   * @returns Entity data with occurrence structure
-   * 
-   * @example
-   * ```typescript
-   * const occurrence = await sdk.getOccurrence(456);
-   * const event = await sdk.getOccurrence(456, EVENT_SPEC); // Use EVENT_SPEC for events
-   * ```
-   */
-  async getOccurrence(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec);
+  async getOccurrence(uid: number): Promise<EntityData> {
+    return this.get(uid);
   }
 
-  /**
-   * Get an aspect entity with QUANTIFIED_ASPECT_SPEC by default
-   * 
-   * Convenience method that applies QUANTIFIED_ASPECT_SPEC automatically,
-   * including value, unit of measure, and classification.
-   * 
-   * @param uid - Entity UID
-   * @param spec - Optional custom spec (overrides default QUANTIFIED_ASPECT_SPEC)
-   * @returns Entity data with aspect structure
-   * 
-   * @example
-   * ```typescript
-   * const width = await sdk.getAspect(789);
-   * const widthCustom = await sdk.getAspect(789, QUALIFIED_ASPECT_SPEC);
-   * ```
-   */
-  async getAspect(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec);
+  async getAspect(uid: number): Promise<EntityData> {
+    return this.get(uid);
   }
 
-  /**
-   * Get a role entity with ROLE_SPEC by default
-   * 
-   * Convenience method that applies ROLE_SPEC automatically.
-   * Roles represent participation types in relationships.
-   * 
-   * @param uid - Entity UID
-   * @param spec - Optional custom spec (overrides default ROLE_SPEC)
-   * @returns Entity data with role structure
-   * 
-   * @example
-   * ```typescript
-   * const authorRole = await sdk.getRole(111);
-   * const roleCustom = await sdk.getRole(111, CUSTOM_SPEC);
-   * ```
-   */
-  async getRole(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec);
+  async getRole(uid: number): Promise<EntityData> {
+    return this.get(uid);
   }
 
-  /**
-   * Get a relation entity with RELATION_SPEC by default
-   * 
-   * Convenience method that applies RELATION_SPEC automatically.
-   * Relations are connection types between entities.
-   * 
-   * @param uid - Entity UID
-   * @param spec - Optional custom spec (overrides default RELATION_SPEC)
-   * @returns Entity data with relation structure
-   * 
-   * @example
-   * ```typescript
-   * const partOfRelation = await sdk.getRelation(222);
-   * const relationCustom = await sdk.getRelation(222, CUSTOM_SPEC);
-   * ```
-   */
-  async getRelation(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec);
+  async getRelation(uid: number): Promise<EntityData> {
+    return this.get(uid);
   }
 
-  /**
-   * Get a state entity with STATE_SPEC by default
-   * 
-   * Convenience method that applies STATE_SPEC automatically,
-   * including aspects and state succession/transitions.
-   * 
-   * @param uid - Entity UID
-   * @param spec - Optional custom spec (overrides default STATE_SPEC)
-   * @returns Entity data with state structure
-   * 
-   * @example
-   * ```typescript
-   * const activeState = await sdk.getState(333);
-   * const stateCustom = await sdk.getState(333, CUSTOM_SPEC);
-   * ```
-   */
-  async getState(uid: number, spec?: EntitySpec | string): Promise<EntityData> {
-    return this.get(uid, spec);
-  }
-
-  /**
-   * Infer the appropriate spec from an entity's taxonomy
-   * 
-   * Walks the taxonomy array (most specific to general) to find the first
-   * quintessential type match and returns the corresponding spec.
-   * 
-   * Priority order (most specific to general):
-   * 1. PHYSICAL_OBJECT (730044) → PHYSICAL_OBJECT_SPEC
-   * 2. OCCURRENCE (193671) → EVENT_SPEC
-   * 3. ASPECT (790229) → QUANTIFIED_ASPECT_SPEC
-   * 4. ROLE (160170) → ROLE_SPEC
-   * 5. RELATION (2850) → RELATION_SPEC
-   * 6. STATE (790123) → STATE_SPEC
-   * 
-   * @param taxonomy - Array of kind UIDs from entity's _taxonomy field
-   * @returns Appropriate spec for the entity, or undefined if no match
-   */
-  private inferSpecFromTaxonomy(taxonomy: number[]): EntitySpec | undefined {
-    if (!taxonomy || taxonomy.length === 0) {
-      this.debug('No taxonomy provided for inference');
-      return undefined;
-    }
-
-    this.debug('Inferring spec from taxonomy:', taxonomy);
-
-    // Check for quintessential types in priority order
-    const QUINTESSENTIAL_TYPES = {
-      PHYSICAL_OBJECT: { uid: 730044, spec: PHYSICAL_OBJECT_SPEC, name: 'PHYSICAL_OBJECT' },
-      OCCURRENCE: { uid: 193671, spec: OCCURRENCE_SPEC, name: 'OCCURRENCE' },
-      ASPECT: { uid: 790229, spec: QUANTIFIED_ASPECT_SPEC, name: 'ASPECT' },
-      ROLE: { uid: 160170, spec: ROLE_SPEC, name: 'ROLE' },
-      RELATION: { uid: 2850, spec: RELATION_SPEC, name: 'RELATION' },
-      STATE: { uid: 790123, spec: STATE_SPEC, name: 'STATE' },
-    };
-
-    // Walk taxonomy to find first quintessential match
-    for (const typeUid of taxonomy) {
-      for (const [key, value] of Object.entries(QUINTESSENTIAL_TYPES)) {
-        if (typeUid === value.uid) {
-          this.debug(`Matched quintessential type: ${value.name} (UID ${value.uid})`);
-          return value.spec;
-        }
-      }
-    }
-
-    this.debug('No quintessential type match found in taxonomy');
-    return undefined;
-  }
-
-  /**
-   * Get entity with automatically inferred spec based on taxonomy
-   * 
-   * Two-phase fetch:
-   * 1. Fetch minimal entity to get _taxonomy
-   * 2. Infer appropriate spec from taxonomy
-   * 3. Refetch with full spec (or return minimal if no match)
-   * 
-   * Useful for dynamic contexts where entity type is unknown
-   * (e.g., search results, generic entity browsers).
-   * 
-   * @param uid - Entity UID
-   * @returns Entity data with inferred spec structure
-   * 
-   * @example
-   * ```typescript
-   * // Automatically applies correct spec based on entity's taxonomy
-   * const entity = await sdk.getWithInferredSpec(123);
-   * 
-   * // If entity is a physical object, returns with PHYSICAL_OBJECT_SPEC
-   * // If entity is an event, returns with EVENT_SPEC
-   * // etc.
-   * ```
-   */
-  async getWithInferredSpec(uid: number): Promise<EntityData> {
-    // The resolution layer auto-detects entity type and applies the canonical spec,
-    // so this is now equivalent to a no-spec get().
+  async getState(uid: number): Promise<EntityData> {
     return this.get(uid);
   }
 
@@ -1626,7 +1377,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     return this.occurrences.createEvent(data);
   }
 
-  async create(kindUid: number, data: any, spec?: EntitySpec | string): Promise<EntityData> {
+  async create(kindUid: number, data: any): Promise<EntityData> {
     const token = this.ensureToken();
 
     this.debug('Creating entity of kind:', kindUid);
@@ -1644,10 +1395,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     }
 
     // Generic entity creation for other kinds
-    const resolvedSpec = this.resolveSpec(spec);
-
-    // Build scaffold spec - defines structure
-    const scaffoldSpec = resolvedSpec || {
+    const scaffoldSpec = {
       _type: [1225, kindUid], // Classification relation + kind
       name: { _field: 'lh_object_name' },
     };
@@ -1677,15 +1425,13 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       throw new Error(`Persist failed: ${persistResponse.error}`);
     }
 
-    // Pull back to get full entity
     const uid = factsToPresist[0]?.lh_object_uid;
     if (!uid) {
       throw new Error('Failed to get entity UID after creation');
     }
 
-    // Fetch with original spec, or empty spec if none provided
-    // Empty spec triggers Pull V2 to return default fields including taxonomy
-    const entity = await this.get(uid, spec || {});
+    // Pull back via resolution layer
+    const entity = await this.get(uid);
 
     // Broadcast creation event
     await this.publishEvent({
@@ -2225,10 +1971,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     // Scaffold the aspect entity.
     // If we found an existing value entity, scaffold WITHOUT value
     // (we'll link via relateEntities). Same approach as qualifications.
-    const baseSpec = QUANTIFIED_ASPECT_SPEC;
+    // Inlined from the former QUANTIFIED_ASPECT_SPEC.
     const runtimeSpec: any = {
-      ...baseSpec,
       _type: [1225, aspectKindUid], // IS_CLASSIFIED_AS + aspect kind
+      name: { _field: 'lh_object_name' },
     };
 
     if (isQuantified && !existingValueUid) {
@@ -2792,11 +2538,37 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     );
   }
 
+  // Inlined period-subspec previously sourced from EVENT_SPEC.period.
+  // Only consumed by the deprecated pullUpdatePersist path (#162 retires this).
+  private get legacyPeriodSpec() {
+    return {
+      period: {
+        _via: 4872, // OCCURRENCE_DURING_PERIOD
+        _type: [1225, 2064], // IS_CLASSIFIED_AS → period
+        name: { _field: 'rh_object_name' },
+        start_point: {
+          _via: 1384,
+          _type: [1225, 550023],
+          name: { _field: 'rh_object_name' },
+          value: { _via: 5025, _field: 'rh_object_name', _type: [1726, 1000000023] },
+          precision: { _via: 5025, _field: 'uom_name' },
+        },
+        end_point: {
+          _via: 1281,
+          _type: [1225, 550023],
+          name: { _field: 'rh_object_name' },
+          value: { _via: 5025, _field: 'rh_object_name', _type: [1726, 1000000023] },
+          precision: { _via: 5025, _field: 'uom_name' },
+        },
+      },
+    } as const;
+  }
+
   /**
    * Update period (temporal location with start and end)
    */
   private async updatePeriod(token: string, entityUid: number, startMs: number, endMs: number): Promise<void> {
-    const spec = { period: EVENT_SPEC.period };
+    const spec = this.legacyPeriodSpec;
 
     await this.pullUpdatePersist(
       token,
@@ -2824,7 +2596,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * Update point in time (single temporal point)
    */
   private async updatePointInTime(token: string, entityUid: number, timeMs: number): Promise<void> {
-    const spec = { period: EVENT_SPEC.period };
+    const spec = this.legacyPeriodSpec;
 
     await this.pullUpdatePersist(
       token,
@@ -2853,7 +2625,19 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    */
   private async updateInformationAspect(token: string, entityUid: number, note: string): Promise<void> {
     this.debug('updateInformationAspect called:', { entityUid, note });
-    const spec = { information: EVENT_SPEC.information };
+    // Inlined information-subspec previously sourced from EVENT_SPEC.information.
+    // Only consumed by the deprecated pullUpdatePersist path (#162 retires this).
+    const spec = {
+      information: {
+        _via: 5586,
+        _array: true,
+        content: { _field: 'rh_object_name' },
+        definition: {
+          _via: 1726,
+          value: { _field: 'full_definition' },
+        },
+      },
+    };
 
     await this.pullUpdatePersist(
       token,
@@ -2886,25 +2670,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('updateInformationAspect completed');
   }
 
-  private getCacheKey(uid: number, spec?: EntitySpec): string {
-    const serializedSpec = spec ? JSON.stringify(spec) : 'default';
-    const keyComponents: CacheKeyComponents = {
-      userIdentity: this.getUserIdentityComponent(),
-      collectionScope: this.getCollectionScopeComponent(),
-      environmentId: this.getEnvironmentContext()?.environmentId,
-      entityUid: uid,
-      specHash: spec ? this.hashValue(serializedSpec) : serializedSpec,
-    };
-    const environmentComponent = keyComponents.environmentId
-      ? `environment:${keyComponents.environmentId}`
+  private getCacheKey(uid: number): string {
+    const environmentId = this.getEnvironmentContext()?.environmentId;
+    const environmentComponent = environmentId
+      ? `environment:${environmentId}`
       : this.getEnvironmentScopeComponent();
     return [
-      keyComponents.userIdentity,
-      keyComponents.collectionScope,
+      this.getUserIdentityComponent(),
+      this.getCollectionScopeComponent(),
       environmentComponent,
       'entity',
-      String(keyComponents.entityUid),
-      keyComponents.specHash,
+      String(uid),
     ].join(':');
   }
 

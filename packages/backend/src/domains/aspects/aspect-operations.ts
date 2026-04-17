@@ -12,13 +12,7 @@ import {
   Qualification,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
-import { QUANTIFIED_ASPECT_SPEC } from '../../specs/aspect-spec';
 import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
-
-/**
- * Default spec for aspect queries
- */
-export const ASPECT_DEFAULT_SPEC = QUANTIFIED_ASPECT_SPEC;
 
 /**
  * Search mode for kind queries
