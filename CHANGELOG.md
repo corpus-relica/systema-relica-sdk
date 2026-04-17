@@ -2,6 +2,93 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.4.0 — 2026-04-17
+
+### Added (#161)
+
+Causal links + temporocausal read surface, surfacing the archivist methods
+landed in corpus-relica/systema-relica#705 (causal writes) and #706 (twelve
+read methods + interpreter fan-out).
+
+Backend, `sdk.states` (single-mounted on State at archivist; Occurrence
+reaches via supertype walk):
+
+- `relateCause(effectUid, causeUid)` / `unrelateCause(factUid)` — generic
+  `has as cause` (1922) link between two states/occurrences.
+- `getCauses(uid)` / `getEffects(uid)` — forward and reverse causal reads.
+  Same SDK call site whether `uid` is a State or an Occurrence.
+- `getStateOccupant(stateUid)` — single physical object occupying the state
+  (reverse 5448 `is in state`).
+- `getTransitionSuccessors(stateUid)` / `getTransitionPredecessors(stateUid)` —
+  state-transition graph navigation (1199 `is changed into`).
+
+Backend, `sdk.physicalObjectOps`:
+
+- `getStates(poUid)` — runtime variant of the cached pull-data reader on the
+  frontend SemanticEntity. Use this when a fresh archivist round-trip is
+  needed; the sync `entity.getStates()` continues to slice cached pull data.
+
+Backend, `sdk.occurrences`:
+
+- `getPeriod(uid)` — multi-hop fetch of period entity + endpoints + scale
+  values (4872 → 1384/1281 → 5025). Returns `[]` for unanchored or
+  point-only occurrences.
+- `getPoint(uid)` — multi-hop fetch of direct point-in-time entity + scale
+  value (4800 → 5025). Returns `[]` for unanchored or period-anchored
+  occurrences. The two methods are disjoint by archivist design (#706
+  rewrote `setOccurrencePoint` from a 7-fact degenerate-period to a 4-fact
+  direct-point model).
+- `getSuccessorOccurrences(uid)` / `getPredecessorOccurrences(uid)` —
+  occurrence sequence navigation (1388 `occurs after`).
+- `getInvolvements(occurrenceUid, involvementRelUid)` — forward; entities
+  involved in this occurrence under the given relation subtype.
+- `getOccurrencesFor(objectUid, involvementRelUid)` — reverse pair-method;
+  occurrences that involve this object. Archivist registers this on
+  PHYSICAL_OBJECT (dispatched on `objectUid`); SDK exposes it on
+  `sdk.occurrences` for namespace coherence with `getInvolvements`.
+
+Both involvement methods require an explicit `involvementRelUid` —
+omission throws a descriptive error. Pass `IS_INVOLVED_IN` (4767) for the
+generic involvement view, or a specific subtype (e.g. 5644 performer,
+5478 subject).
+
+Frontend `SemanticEntity` (JSDoc-only):
+
+- `physicalObject.getStates()` — JSDoc clarifies sync pull-data semantics
+  and points at `sdk.physicalObjectOps.getStates(uid)` for fresh runtime
+  reads.
+- `occurrence.getLocationInTime()` — JSDoc clarifies sync pull-data
+  semantics and points at `sdk.occurrences.getPeriod(uid)` /
+  `getPoint(uid)` for fresh runtime reads with shape discrimination.
+
+No new frontend HTTP wrappers or async refresh patterns — the established
+"sync cached pull readers + runtime backend SDK" split (set in #159
+when `state.getAspects()` landed) carries forward unchanged. Sightcone's
+chat-driven writes already prove the server-side dispatch pattern works
+without thicker frontend SDK plumbing; client-side temporocausal views
+are not yet a UX requirement.
+
+### AC scope notes
+
+- AC #5 ("parameter-rel-UID caching works") deferred. Current SDK cache
+  keys on entity UID only; per-method/per-param caching for involvement
+  reads is a follow-up if/when consumer pain materializes.
+- AC #6 ("OCCURRENCE_SPEC returns both period and point branches")
+  scoped to archivist post-#163. The SDK no longer carries hardcoded
+  specs (#163 removed all 9 spec files); canonical specs live in
+  archivist's `canonical-specs.ts`. Discrimination between 4872 and
+  4800 shapes is verified at the response level via the SDK's
+  `getPeriod` / `getPoint` integration tests.
+
+### Notes
+
+- Integration coverage in
+  `packages/backend/src/__tests__/integration/temporocausal-reads.integration.test.ts`
+  (live portal-2204) — covers AC #1 (`getCauses` via supertype walk on
+  Occurrence UID), AC #2 (`getPoint` discrimination), AC #3 (`getPeriod`
+  empty case), AC #4 (`getInvolvements` / `getOccurrencesFor` error guard).
+- No breaking changes.
+
 ## 3.3.0 — 2026-04-17
 
 ### Updated (#160 follow-up — corp/systema-relica#710)

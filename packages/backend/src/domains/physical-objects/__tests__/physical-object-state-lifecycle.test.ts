@@ -101,4 +101,48 @@ describe('PhysicalObjectOperations - State Lifecycle', () => {
       expect(params.timeUnit).toBe(CUSTOM_TIME_UNIT);
     });
   });
+
+  describe('getStates() — runtime variant (#161)', () => {
+    it('dispatches getStates with no params and returns extracted entities', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: {
+            entities: [
+              { uid: MOCK_STATE_UID, model: { _uid: MOCK_STATE_UID, _taxonomy: [], name: { value: 'open' } } },
+            ],
+          } as any,
+        },
+      });
+      const sdk = new RelicaBackendSDK(
+        mockPortalClient,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.getStates(PO_UID);
+
+      const [, entityUid, methodName, params] =
+        mockPortalClient.getCallsTo('invokeMethod')[0].args;
+      expect(entityUid).toBe(PO_UID);
+      expect(methodName).toBe('getStates');
+      expect(params).toEqual({});
+      expect(result).toHaveLength(1);
+      expect(result[0]._uid).toBe(MOCK_STATE_UID);
+    });
+
+    it('returns [] for an object with no states', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: { success: true, data: { entities: [] } as any },
+      });
+      const sdk = new RelicaBackendSDK(
+        mockPortalClient,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.getStates(PO_UID);
+      expect(result).toEqual([]);
+    });
+  });
 });

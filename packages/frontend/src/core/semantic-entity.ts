@@ -111,7 +111,12 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
 
     /**
      * Get temporal location data
-     * Returns location_in_time or period structure with period or point-in-time
+     *
+     * Reads from local pull data (`period` or `location_in_time`). Does not
+     * trigger a network call. For a fresh runtime read, use the backend
+     * `sdk.occurrences.getPeriod(uid)` (4872 multi-hop) or
+     * `sdk.occurrences.getPoint(uid)` (4800 direct-point) — they discriminate
+     * between the period-anchored and point-anchored shapes.
      */
     getLocationInTime(this: SemanticEntity) {
       const data = this.getPullData() as any;
@@ -500,8 +505,10 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
 
     /**
      * Get state snapshots for this entity
-     * Each state includes: { uid, name?, aspects? }
-     * Returns empty array if no snapshots
+     *
+     * Reads from local `data.states` populated by pull. Does not trigger a
+     * network call — use the backend `sdk.physicalObjectOps.getStates(uid)`
+     * (#161) for a fresh runtime read.
      */
     getStates(this: SemanticEntity): any[] {
       const data = this.getPullData() as any;
