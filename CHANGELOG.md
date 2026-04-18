@@ -2,6 +2,42 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.8.0 — 2026-04-18
+
+### Added (#174)
+
+Kind-creation parity across the three remaining quintessential domains.
+#172 restored `getKinds` / `searchKinds` parity; #174 closes the
+corresponding asymmetry for `createKind`. Aspects, physical-objects, and
+occurrences already carried a `createKind` surface; this release ports
+the existing verbatim template to states, roles, and relations.
+
+Backend SDK:
+
+- `sdk.states.createKind({ name, description? })` — creates a new STATE
+  (790123) subtype via the archivist method runtime, invalidates the
+  STATE cache, and returns the readback entity.
+- `sdk.roles.createKind({ name, description? })` — same, scoped to ROLE
+  (160170).
+- `sdk.relations.createKind({ name, description? })` — same, scoped to
+  RELATION (2850).
+
+All three methods share the existing template shape
+(`physical-object-operations.ts:206-243`): empty-name validation,
+`supertypeUid` + optional `collectionUid` / `description` in the params,
+cache invalidation on the supertype, `getEntity` readback through
+`mapResolvedToEntityData`. Auth scoping via `withToken()` works for
+free through the `DomainOperations` base class.
+
+### Deferred (#174)
+
+- **Frontend SDK parity.** Per PROJECT_LORE invariant, new runtime
+  write methods land backend-first; no `RelicaFrontendSDK` surface is
+  added. Frontend wrappers wait for concrete client-side UX evidence
+  (same stance as #172).
+- **Other role / relation write methods** (role bindings, relation
+  taxonomy edits beyond subtyping) — file separately if needed.
+
 ## 3.7.0 — 2026-04-18
 
 ### ⚠ BREAKING CHANGE (#172)

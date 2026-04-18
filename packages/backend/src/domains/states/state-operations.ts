@@ -22,6 +22,7 @@ import { SearchKindsOptions } from '../shared/search-kinds-options';
 import {
   extractResolvedEntities,
   extractSingleResolvedEntity,
+  mapResolvedToEntityData,
 } from '../../utils/resolved-mapper';
 
 /**
@@ -87,6 +88,59 @@ export class StateOperations extends DomainOperations {
     const facts = response.data?.data?.facts || response.data?.facts || [];
     if (!response.success || !Array.isArray(facts)) return [];
     return facts;
+  }
+
+  /**
+   * Create a new State kind (subtype of STATE).
+   *
+   * Dispatches `createKind` on STATE (790123) via the archivist method runtime.
+   * The new kind becomes a specialization of STATE; its UID is readable back
+   * via `getKinds()` / `searchKinds()` afterwards.
+   *
+   * @param data.name - Name of the new kind (required, non-empty)
+   * @param data.description - Optional description
+   * @returns Created State kind entity
+   *
+   * @example
+   * const runningKind = await sdk.states.createKind({
+   *   name: "running",
+   *   description: "Operational state — actively processing",
+   * });
+   */
+  async createKind(data: { name: string; description?: string }): Promise<EntityData> {
+    if (!data.name || data.name.trim() === '') {
+      throw new Error('Name is required');
+    }
+
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = {
+      name: data.name,
+      supertypeUid: QuintessentialTypes.STATE,
+    };
+    if (data.description) params.description = data.description;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
+      QuintessentialTypes.STATE,
+      'createKind',
+      params
+    );
+
+    const newKindUid = response.data?.entityUid;
+    if (!newKindUid) {
+      throw new Error('Failed to create kind — no entityUid in response');
+    }
+
+    await this.sdk.invalidateCache(QuintessentialTypes.STATE);
+
+    const token2 = this.sdk._resolveAuthContext().token;
+    const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
+    const created = readback.data?.entities?.[0];
+    if (!created) {
+      throw new Error('Failed to retrieve created kind');
+    }
+    return mapResolvedToEntityData(created);
   }
 
   /**

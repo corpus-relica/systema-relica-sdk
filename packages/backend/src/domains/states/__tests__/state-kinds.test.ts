@@ -150,4 +150,159 @@ describe('StateOperations — kind discovery', () => {
       expect(result).toEqual([]);
     });
   });
+
+  describe('createKind()', () => {
+    it('calls invokeMethod with correct createKind params', async () => {
+      const createdKind = {
+        _uid: 100005,
+        name: { value: 'running' },
+        description: { value: 'Operational state' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE, 100005],
+      };
+
+      const mockPortal = createTestPortalClient({
+        pullData: { [100005]: createdKind },
+        invokeMethodResults: {
+          createKind: {
+            success: true,
+            data: { createdFacts: [99001], entityUid: 100005 },
+          },
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(
+        mockPortal,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.states.createKind({
+        name: 'running',
+        description: 'Operational state',
+      });
+
+      expect(result).toEqual(createdKind);
+      expect(result._uid).toBe(100005);
+
+      const calls = mockPortal.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(2);
+      expect(calls[0].args[1]).toBe(QuintessentialTypes.STATE);
+      expect(calls[0].args[2]).toBe('createKind');
+      expect(calls[0].args[3]).toEqual({
+        name: 'running',
+        supertypeUid: QuintessentialTypes.STATE,
+        description: 'Operational state',
+        collectionUid: 100,
+      });
+    });
+
+    it('omits description when not provided', async () => {
+      const createdKind = {
+        _uid: 100006,
+        name: { value: 'idle' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE, 100006],
+      };
+
+      const mockPortal = createTestPortalClient({
+        pullData: { [100006]: createdKind },
+        invokeMethodResults: {
+          createKind: {
+            success: true,
+            data: { createdFacts: [99002], entityUid: 100006 },
+          },
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(
+        mockPortal,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.states.createKind({ name: 'idle' });
+
+      expect(result).toEqual(createdKind);
+
+      const calls = mockPortal.getCallsTo('invokeMethod');
+      expect(calls[0].args[3]).not.toHaveProperty('description');
+    });
+
+    it('throws when name is empty', async () => {
+      const mockPortal = createTestPortalClient();
+      const sdk = new RelicaBackendSDK(
+        mockPortal,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      await expect(sdk.states.createKind({ name: '' })).rejects.toThrow('Name is required');
+      await expect(sdk.states.createKind({ name: '   ' })).rejects.toThrow('Name is required');
+    });
+
+    it('dispatches on STATE quintessential type (790123)', async () => {
+      const createdKind = {
+        _uid: 100007,
+        name: { value: 'test-state' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE, 100007],
+      };
+
+      const mockPortal = createTestPortalClient({
+        pullData: { [100007]: createdKind },
+        invokeMethodResults: {
+          createKind: {
+            success: true,
+            data: { createdFacts: [99003], entityUid: 100007 },
+          },
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(
+        mockPortal,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      await sdk.states.createKind({ name: 'test-state' });
+
+      const calls = mockPortal.getCallsTo('invokeMethod');
+      expect(calls[0].args[1]).toBe(790123);
+      expect(calls[0].args[2]).toBe('createKind');
+      expect(calls[0].args[3]).toHaveProperty('supertypeUid', 790123);
+    });
+
+    it('returns entity with taxonomy containing STATE', async () => {
+      const createdKind = {
+        _uid: 100008,
+        name: { value: 'stopped' },
+        description: { value: 'Halted state' },
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE, 100008],
+      };
+
+      const mockPortal = createTestPortalClient({
+        pullData: { [100008]: createdKind },
+        invokeMethodResults: {
+          createKind: {
+            success: true,
+            data: { createdFacts: [99004], entityUid: 100008 },
+          },
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(
+        mockPortal,
+        createTestCacheAdapter(),
+        createTestPubSubAdapter()
+      ).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.states.createKind({
+        name: 'stopped',
+        description: 'Halted state',
+      });
+
+      expect(result).toHaveProperty('_uid');
+      expect(result).toHaveProperty('name');
+      expect(result._taxonomy).toContain(QuintessentialTypes.STATE);
+      expect(typeof result._uid).toBe('number');
+    });
+  });
 });
