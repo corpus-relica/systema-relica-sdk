@@ -34,10 +34,21 @@ export enum EntityCommandType {
   ADD_PARTICIPANT = 'occurrence.addParticipant',
   REMOVE_PARTICIPANT = 'occurrence.removeParticipant',
   GET_PARTICIPANTS = 'occurrence.getParticipants',
+  /** @deprecated Alias for SET_OCCURRENCE_PERIOD (backend routes it there). Prefer SET_OCCURRENCE_PERIOD. */
   SET_PERIOD = 'occurrence.setPeriod',
+  /** @deprecated Alias for SET_OCCURRENCE_POINT (backend routes it there). Prefer SET_OCCURRENCE_POINT. */
   SET_POINT_IN_TIME = 'occurrence.setPointInTime',
   GET_TEMPORAL = 'occurrence.getTemporal',
   UPDATE_INFORMATION = 'occurrence.updateInformation',
+
+  // Atomic occurrence writes (archivist #701)
+  CREATE_OCCURRENCE = 'occurrence.create',
+  SET_OCCURRENCE_PERIOD = 'occurrence.setOccurrencePeriod',
+  SET_OCCURRENCE_POINT = 'occurrence.setOccurrencePoint',
+
+  // Dual-perspective involvement (archivist #702)
+  ADD_INVOLVEMENT = 'occurrence.addInvolvement',
+  REMOVE_INVOLVEMENT = 'occurrence.removeInvolvement',
 
   // Aspect
   QUALIFY = 'aspect.qualify',
