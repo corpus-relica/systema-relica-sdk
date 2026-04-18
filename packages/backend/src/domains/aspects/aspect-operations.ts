@@ -13,23 +13,12 @@ import {
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
-
-/**
- * Search mode for kind queries
- */
-export type SearchMode = 'contains' | 'prefix' | 'fuzzy';
+import { SearchKindsOptions } from '../shared/search-kinds-options';
 
 /**
  * Gellish relation UID for qualification queries
  */
 const IS_A_QUALIFICATION_OF = 1726;
-
-/**
- * Search options for searchKinds
- */
-export interface SearchKindsOptions {
-  mode?: SearchMode;
-}
 
 /**
  * Aspect domain operation class

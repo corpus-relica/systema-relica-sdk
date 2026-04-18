@@ -4,8 +4,8 @@
  * Operations for Aspect entities (quintessential type 790229).
  */
 
+export { AspectOperations } from './aspect-operations';
 export {
-  AspectOperations,
   SearchMode,
   SearchKindsOptions,
-} from './aspect-operations';
+} from '../shared/search-kinds-options';
