@@ -142,12 +142,10 @@ export async function getAspectsStructured(
     },
   };
 
-  // Internal multi-hop hydration — the resolution layer's canonical specs
-  // don't combine aspect kind + value + qualification in one pass. This is an
-  // implementation detail, not a consumer-facing spec escape hatch.
-  const token = ctx.sdk._resolveAuthContext().token;
-  const response = await ctx.portal.modelPull(token, objectUid, spec);
-  const entity = (response.data?.result || {}) as EntityData;
+  // Multi-hop hydration — the resolution layer's canonical specs don't
+  // combine aspect kind + value + qualification in one pass. Dogfoods the
+  // public sdk.pull(uid, spec) #170 escape hatch.
+  const entity = await ctx.sdk.pull(objectUid, spec);
   const aspects = (entity.aspects || []) as EntityData[];
 
   return aspects.map((aspect) => {
