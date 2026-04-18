@@ -270,14 +270,41 @@ change the returned shape. They survive as convenience for code that wants
 a typed call site.
 
 **Extending the returned shape:** the canonical specs per quintessential type
-live in archivist (see `canonical-specs.ts`). To surface additional data from
-SDK reads, extend the archivist-side spec — not the SDK.
+live in archivist (see `canonical-specs.ts`). Prefer extending the
+archivist-side spec over one-off client reads — that way every consumer sees
+the same shape and caching is coherent.
 
-**Adapter escape hatch:** For bespoke multi-hop pulls that the resolution
-layer doesn't cover (e.g., `physicalObjectOps.getAspectsStructured` combining
-aspect kind + value + qualification in one pass), internal domain helpers may
-call `portal.modelPull(token, uid, inlineSpec)` directly. This is an
-implementation detail; consumer-facing `get*` methods never take a spec.
+**Spec-driven pull (escape hatch, #170):** When the resolution layer's
+canonical shape doesn't cover a bespoke multi-hop need, the backend SDK
+exposes `sdk.pull(uid, spec)` as an explicit sibling to `sdk.get(uid)`:
+
+| Method | Shape source | Use when |
+|---|---|---|
+| `sdk.get(uid)` | Server-side resolution layer (canonical) | You want "the normal shape" for this entity |
+| `sdk.pull(uid, spec)` | Caller-provided `EntitySpec` | You need a specific multi-hop shape the canonical one doesn't cover |
+
+```typescript
+import { EntitySpec } from '@corpus-relica/sdk-protocol';
+
+const spec: EntitySpec = {
+  aspects: {
+    _via: HAS_AS_ASPECT,
+    _array: true,
+    name: { _field: 'rh_object_name' },
+    kind: { _via: IS_CLASSIFIED_AS, name: { _field: 'rh_object_name' } },
+  },
+};
+const entity = await backendSdk.pull(tableUid, spec);
+```
+
+Caveats: `sdk.pull` is not cached (spec-driven shapes are caller-specific
+and would collide with the resolution-layer cache keyed on UID alone), and
+bypasses the canonical spec — shape can drift if server-side fields change
+under you. Prefer `sdk.get` unless you have a concrete bespoke need.
+
+Frontend SDK does **not** currently expose `pull`. Spec-driven reads live on
+the backend only until real client-side UX evidence justifies a browser
+wrapper (per PROJECT_LORE invariant).
 
 ### Bidirectional Relation Traversal
 
