@@ -2,6 +2,52 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.6.0 — 2026-04-17
+
+### Added (#170)
+
+Re-exposed caller-provided spec-driven reads as a first-class public method.
+The machinery (`EntitySpec`, `portal.modelPull`) always survived #163/#164;
+this promotes it to an explicit consumer surface sibling to `sdk.get(uid)`.
+
+Backend SDK:
+
+- `sdk.pull(uid: number, spec: EntitySpec): Promise<EntityData>` — resolves
+  the entity shape from a caller-provided `EntitySpec`. Routed to
+  `portal.modelPull`; result unwraps `response.data.result` to match
+  `sdk.get`'s return shape. Throws if the entity is not found.
+
+| Method | Shape source | Use when |
+|---|---|---|
+| `sdk.get(uid)` | Server-side resolution layer (canonical) | You want the normal shape for this entity |
+| `sdk.pull(uid, spec)` | Caller-provided `EntitySpec` | You need a bespoke multi-hop shape the canonical one doesn't cover |
+
+Not a revert of #164 — #164 correctly rejected overloading `sdk.get` with
+an optional `spec?` param (ambiguous contract). `sdk.pull` is a separately
+named method with a distinct mental model.
+
+Caveats:
+- Not cached. Spec-driven shapes are caller-specific and would collide
+  with the resolution-layer cache keyed on UID alone. Memoize at the
+  caller if you need it.
+- Bypasses the canonical spec — shape can drift as server fields change
+  under you. Prefer `sdk.get` unless you have a concrete bespoke need.
+
+### Changed (#170)
+
+- `sdk.physicalObjectOps.getAspectsStructured` now dogfoods `sdk.pull`
+  instead of reaching into `ctx.portal.modelPull` with a manual token
+  fetch. Behavior-preserving — all unit + integration coverage green.
+
+### Deferred (#170)
+
+- **Frontend SDK parity.** `RelicaFrontendSDK.pull` intentionally not
+  added. Spec-driven reads live on the backend only until real
+  client-side UX evidence justifies a browser wrapper (PROJECT_LORE
+  invariant). JSDoc on `RelicaFrontendSDK.get` documents the defer.
+- **`sdk.pullByKind(kindUid, spec)` companion.** YAGNI — file a follow-up
+  if a real consumer surfaces.
+
 ## 3.5.0 — 2026-04-17
 
 ### ⚠ BREAKING CHANGE (#162)

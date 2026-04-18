@@ -278,6 +278,12 @@ export class RelicaFrontendSDK implements EntityConsumer {
    *
    * The backend's resolution layer determines the entity shape from its
    * taxonomy — consumers no longer pass specs.
+   *
+   * No frontend parity for spec-driven pulls (#170): bespoke multi-hop
+   * shapes live on the backend SDK as `sdk.pull(uid, spec)`. Expose a
+   * frontend wrapper only when real client-side UX evidence surfaces;
+   * doing so preemptively would conflict with the project invariant that
+   * new SDK runtime read/write methods land on backend first.
    */
   async get(uid: number): Promise<SemanticEntity> {
     const cacheKey = this.getScopedCacheKey(uid);
