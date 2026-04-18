@@ -1,0 +1,102 @@
+/**
+ * Integration Tests: kind-discovery umbrella (#172)
+ *
+ * Verifies `getKinds()` + `searchKinds()` on all four domains added in
+ * #172 — states, occurrences, roles, relations — against a live portal.
+ *
+ * Read-only. No seed / cleanup — relies on existing subtype data the
+ * database already carries.
+ *
+ * Requires a running Portal instance (PORTAL_API_URL).
+ */
+
+import { IBackendSDK } from '../../core/backend-sdk';
+import {
+  IntegrationTestClient,
+  createPortalTestClient,
+  createIntegrationTestSdk,
+} from './test-setup';
+
+describe('Kind-discovery umbrella integration (#172)', () => {
+  let portalClient: IntegrationTestClient;
+  let sdk: IBackendSDK;
+
+  beforeAll(async () => {
+    portalClient = createPortalTestClient();
+    const loginResponse = await portalClient.login({
+      username: 'HugoEbris',
+      password: '***REMOVED***',
+    });
+    expect(loginResponse.success).toBe(true);
+
+    const testSdk = createIntegrationTestSdk(loginResponse.access_token);
+    sdk = testSdk.sdk;
+  }, 15000);
+
+  describe('sdk.states', () => {
+    it('getKinds() returns an array of STATE subtypes', async () => {
+      const kinds = await sdk.states.getKinds();
+      expect(Array.isArray(kinds)).toBe(true);
+      console.log(`✓ sdk.states.getKinds returned ${kinds.length} kinds`);
+    }, 20000);
+
+    it('searchKinds() returns matching facts or empty array', async () => {
+      const results = await sdk.states.searchKinds('state');
+      expect(Array.isArray(results)).toBe(true);
+      console.log(`✓ sdk.states.searchKinds('state') returned ${results.length} result(s)`);
+    }, 20000);
+
+    it('searchKinds() with nonsense term returns empty array', async () => {
+      const results = await sdk.states.searchKinds('zzz_nonexistent_xyz_999');
+      expect(Array.isArray(results)).toBe(true);
+      expect(results.length).toBe(0);
+    }, 20000);
+  });
+
+  describe('sdk.occurrences', () => {
+    it('getKinds() returns an array of OCCURRENCE subtypes (raw facts after #172 BREAKING)', async () => {
+      const kinds = await sdk.occurrences.getKinds();
+      expect(Array.isArray(kinds)).toBe(true);
+      // Post-#172 shape: raw subtype facts with lh_object_uid / lh_object_name
+      if (kinds.length > 0) {
+        const first = kinds[0];
+        expect(first.lh_object_uid ?? first.uid).toBeDefined();
+      }
+      console.log(`✓ sdk.occurrences.getKinds returned ${kinds.length} kinds`);
+    }, 20000);
+
+    it('searchKinds() returns matching facts or empty array', async () => {
+      const results = await sdk.occurrences.searchKinds('event');
+      expect(Array.isArray(results)).toBe(true);
+      console.log(`✓ sdk.occurrences.searchKinds('event') returned ${results.length} result(s)`);
+    }, 20000);
+  });
+
+  describe('sdk.roles', () => {
+    it('getKinds() returns an array of ROLE subtypes', async () => {
+      const kinds = await sdk.roles.getKinds();
+      expect(Array.isArray(kinds)).toBe(true);
+      console.log(`✓ sdk.roles.getKinds returned ${kinds.length} kinds`);
+    }, 20000);
+
+    it('searchKinds() returns matching facts or empty array', async () => {
+      const results = await sdk.roles.searchKinds('role');
+      expect(Array.isArray(results)).toBe(true);
+      console.log(`✓ sdk.roles.searchKinds('role') returned ${results.length} result(s)`);
+    }, 20000);
+  });
+
+  describe('sdk.relations', () => {
+    it('getKinds() returns an array of RELATION subtypes', async () => {
+      const kinds = await sdk.relations.getKinds();
+      expect(Array.isArray(kinds)).toBe(true);
+      console.log(`✓ sdk.relations.getKinds returned ${kinds.length} kinds`);
+    }, 20000);
+
+    it('searchKinds() returns matching facts or empty array', async () => {
+      const results = await sdk.relations.searchKinds('relation');
+      expect(Array.isArray(results)).toBe(true);
+      console.log(`✓ sdk.relations.searchKinds('relation') returned ${results.length} result(s)`);
+    }, 20000);
+  });
+});
