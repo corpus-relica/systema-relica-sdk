@@ -11,6 +11,7 @@ make a wrong choice without this?
 ## Gotchas
 
 - Archivist `invokeMethod` responses return newly-created entities as `response.data.entities[0].model._uid` (with `quintType: "relation"` for states), NOT `response.data.entityUid` — *why: discovered during #160 enterState integration; SDK now falls back through `entityUid ?? entities[0]?.model?._uid ?? entities[0]?.uid`. Any new SDK method that creates entities via the archivist runtime must handle both shapes.*
+- Archivist `getInvolvements` parameterized query matches the **exact** `involvementRelUid` passed, NOT its subtype cone — querying `IS_INVOLVED_IN` (4767) will NOT return performer/subject/input subtype-mounted facts (5644 / 5478 / 5479). *Why: discovered in #162 while writing AC #5 "3-way coexistence" — expected the generic supertype view to return all three, got an empty result. Per-subtype queries work. Consumers needing "all involvements on an occurrence" must union queries across the subtype UIDs until archivist adds supertype-walk on parameterized reads.*
 
 ## Glossary
 
