@@ -1,0 +1,70 @@
+/**
+ * Relations Domain Operations
+ *
+ * Provides domain-specific methods for Relation operations.
+ * Relations are connections between entities (quintessential type 2850).
+ *
+ * Kind-discovery only today — other relation operations will land as
+ * real consumer needs surface. Per PROJECT_LORE invariant, new SDK
+ * runtime methods land backend-first and wait for UX evidence.
+ */
+
+import {
+  QuintessentialTypes,
+  IS_SPECIALIZATION_OF,
+} from '@corpus-relica/sdk-protocol';
+import { DomainOperations } from '../base/domain-operations';
+import { SearchKindsOptions } from '../shared/search-kinds-options';
+
+/**
+ * Relation domain operation class
+ *
+ * Handles operations on Relations (quintessential type 2850):
+ * connections between entities.
+ */
+export class RelationOperations extends DomainOperations {
+  /**
+   * Get all subtypes (kinds) of RELATION.
+   *
+   * @example
+   * const kinds = await sdk.relations.getKinds();
+   * // [{ lh_object_uid: 400001, lh_object_name: 'is connected to', ... }, ...]
+   */
+  async getKinds(): Promise<any[]> {
+    const response = await this.portal.subtypes(
+      this.userToken,
+      QuintessentialTypes.RELATION
+    );
+    return response.data?.subtypes || [];
+  }
+
+  /**
+   * Search relation kinds by name.
+   *
+   * GEL query: `?1 > IS_SPECIALIZATION_OF > RELATION` with text filter.
+   *
+   * @param term - substring to match against `lh_object_name`
+   * @param options - optional `{ mode: 'contains' | 'prefix' | 'fuzzy' }`
+   */
+  async searchKinds(term: string, options?: SearchKindsOptions): Promise<any[]> {
+    const query = `?1 > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.RELATION}`;
+    const response = await this.portal.queryExecute(
+      this.userToken,
+      query,
+      {
+        page: 1,
+        pageSize: 5000,
+        filterOptions: {
+          search: {
+            field: 'lh_object_name',
+            term,
+            mode: options?.mode || 'contains',
+          },
+        },
+      }
+    );
+    const facts = response.data?.data?.facts || response.data?.facts || [];
+    if (!response.success || !Array.isArray(facts)) return [];
+    return facts;
+  }
+}
