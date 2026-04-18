@@ -583,34 +583,4 @@ describe('OccurrenceOperations', () => {
     });
   });
 
-  describe('getKinds()', () => {
-    function resolvedResponse(entities: ResolvedEntity[]) {
-      return {
-        success: true as const,
-        data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
-      };
-    }
-
-    it('should call invokeMethod with getSubtypes on OCCURRENCE kind', async () => {
-      const mockPortalClient = createTestPortalClient({
-        invokeMethodResults: {
-          getSubtypes: resolvedResponse([
-            { uid: 70001, quintType: 'occurrence', nature: 'kind', model: { _uid: 70001, name: { value: 'Meeting' }, _taxonomy: [] } },
-            { uid: 70002, quintType: 'occurrence', nature: 'kind', model: { _uid: 70002, name: { value: 'Workshop' }, _taxonomy: [] } },
-          ]),
-        },
-      });
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
-
-      const result = await sdk.occurrences.getKinds();
-
-      expect(result).toHaveLength(2);
-      expect(result[0]._uid).toBe(70001);
-
-      const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls[0].args[1]).toBe(QuintessentialTypes.OCCURRENCE);
-      expect(calls[0].args[2]).toBe('getSubtypes');
-    });
-  });
 });

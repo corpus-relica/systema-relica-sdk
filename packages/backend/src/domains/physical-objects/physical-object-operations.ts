@@ -25,18 +25,7 @@ import {
   unlocate as unlocateFn,
   LocationOperationsContext,
 } from './location';
-
-/**
- * Search mode for kind queries
- */
-export type SearchMode = 'contains' | 'prefix' | 'fuzzy';
-
-/**
- * Search options for searchKinds
- */
-export interface SearchKindsOptions {
-  mode?: SearchMode;
-}
+import { SearchKindsOptions } from '../shared/search-kinds-options';
 
 /**
  * Physical Object domain operation class

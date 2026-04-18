@@ -11,9 +11,14 @@
  * physical objects carry *essential* aspects ("essentially red").
  */
 
-import { EntityData, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import {
+  EntityData,
+  QuintessentialTypes,
+  IS_SPECIALIZATION_OF,
+} from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { addAspect as addAspectFn, AspectOperationsContext } from '../shared/aspects';
+import { SearchKindsOptions } from '../shared/search-kinds-options';
 import {
   extractResolvedEntities,
   extractSingleResolvedEntity,
@@ -33,6 +38,55 @@ export class StateOperations extends DomainOperations {
       sdk: this.sdk,
       portal: this.portal,
     };
+  }
+
+  /**
+   * Get all subtypes (kinds) of STATE.
+   *
+   * @example
+   * const kinds = await sdk.states.getKinds();
+   * // [{ lh_object_uid: 100001, lh_object_name: 'running', ... }, ...]
+   */
+  async getKinds(): Promise<any[]> {
+    const response = await this.portal.subtypes(
+      this.userToken,
+      QuintessentialTypes.STATE
+    );
+    return response.data?.subtypes || [];
+  }
+
+  /**
+   * Search state kinds by name.
+   *
+   * GEL query: `?1 > IS_SPECIALIZATION_OF > STATE` with text filter.
+   *
+   * @param term - substring to match against `lh_object_name`
+   * @param options - optional `{ mode: 'contains' | 'prefix' | 'fuzzy' }`
+   *
+   * @example
+   * const results = await sdk.states.searchKinds('stop');
+   * // [{ lh_object_uid: 100002, lh_object_name: 'stopped', ... }]
+   */
+  async searchKinds(term: string, options?: SearchKindsOptions): Promise<any[]> {
+    const query = `?1 > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.STATE}`;
+    const response = await this.portal.queryExecute(
+      this.userToken,
+      query,
+      {
+        page: 1,
+        pageSize: 5000,
+        filterOptions: {
+          search: {
+            field: 'lh_object_name',
+            term,
+            mode: options?.mode || 'contains',
+          },
+        },
+      }
+    );
+    const facts = response.data?.data?.facts || response.data?.facts || [];
+    if (!response.success || !Array.isArray(facts)) return [];
+    return facts;
   }
 
   /**

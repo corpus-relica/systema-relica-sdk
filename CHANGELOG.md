@@ -2,6 +2,70 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.7.0 — 2026-04-18
+
+### ⚠ BREAKING CHANGE (#172)
+
+- **`sdk.occurrences.getKinds()`** — return shape changed. Previously
+  routed through the method runtime (`invokeMethod('getSubtypes')`) and
+  returned fully-resolved `EntityData[]`. Now uses `portal.subtypes` and
+  returns raw subtype facts (`{ lh_object_uid, lh_object_name }[]`),
+  aligning with `sdk.aspects.getKinds()` and
+  `sdk.physicalObjectOps.getKinds()`.
+
+  Pre-release MINOR bump rationale: the existing method was the odd one
+  out among four kind-discovery sites. Consistency across the umbrella
+  matters more than preserving a shape only this one method produced.
+  Consumers needing resolved `EntityData` can follow up with
+  `sdk.occurrences.getKind(uid)`.
+
+### Added (#172)
+
+Kind-discovery parity across all quintessential domains. `sdk.aspects`
+and `sdk.physicalObjectOps` already carried `getKinds` / `searchKinds`;
+#172 extends the pair to the four remaining domains so picker UIs and
+typeahead surfaces work uniformly.
+
+Backend SDK:
+
+- `sdk.states.getKinds()` / `searchKinds(term, options?)` — STATE (790123)
+  subtypes
+- `sdk.occurrences.searchKinds(term, options?)` — OCCURRENCE (193671)
+  text-filtered subtype search (`getKinds` pre-existed but shape changed
+  — see BREAKING above)
+- `sdk.roles` — **new domain surface**. Scaffolded `RoleOperations`
+  class wired as a lazy getter on `RelicaBackendSDK`. Ships with
+  `getKinds()` + `searchKinds(term, options?)` only; other role
+  operations will land per-consumer-need per PROJECT_LORE invariant.
+- `sdk.relations` — **new domain surface**. Same stub pattern as
+  `sdk.roles`, scoped to RELATION (2850).
+
+All `searchKinds` methods accept an optional `{ mode: 'contains' |
+'prefix' | 'fuzzy' }` option and run a GEL specialization query
+(`?1 > IS_SPECIALIZATION_OF > {quintessential_uid}`) with a
+`lh_object_name` text filter server-side.
+
+### Changed (#172)
+
+- `SearchKindsOptions` + `SearchMode` types lifted from per-domain
+  duplicates in `aspect-operations.ts` and `physical-object-operations.ts`
+  into a single shared module:
+  `packages/backend/src/domains/shared/search-kinds-options.ts`. All six
+  domains now import from the shared location. Barrel re-exports on
+  `domains/aspects/index.ts` and `domains/physical-objects/index.ts`
+  preserve consumer-facing import paths.
+
+### Deferred (#172)
+
+- **Frontend SDK parity.** `RelicaFrontendSDK.states.getKinds()` etc.
+  intentionally not added across any of the four new domains, per
+  PROJECT_LORE invariant. Kind-discovery today runs server-side through
+  sightcone's session-director; no browser call site exists. Add
+  wrappers when real UX evidence surfaces.
+- **Other role/relation domain methods** (createKind, getKind, role-
+  mounted involvement writes, relation traversal helpers). Stub
+  classes ship with kind-discovery only. Expand per-consumer-need.
+
 ## 3.6.0 — 2026-04-17
 
 ### Added (#170)
