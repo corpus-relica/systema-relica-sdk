@@ -8,6 +8,7 @@ import {
   EntityProducer,
   EntityData,
   EntityQuery,
+  EntitySpec,
   EntityCommand,
   CommandResult,
   EntityEvent,
@@ -293,6 +294,7 @@ export interface IBackendSDK {
 
   // Core entity operations
   get(uid: number): Promise<EntityData>;
+  pull(uid: number, spec: EntitySpec): Promise<EntityData>;
   getByKind(query: EntityQuery): Promise<EntityData[]>;
   getPhysicalObject(uid: number): Promise<EntityData>;
   getOccurrence(uid: number): Promise<EntityData>;
@@ -1301,6 +1303,30 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     await this.cache.set(cacheKey, entityData, this.config.cacheTTL);
 
     return entityData;
+  }
+
+  /**
+   * Pull entity data by caller-provided spec.
+   *
+   * Sibling to `get(uid)`: where `get` uses the server-side resolution layer
+   * to produce the canonical shape for an entity's taxonomy, `pull` lets the
+   * caller drive the shape via an explicit `EntitySpec`. Use when the
+   * canonical shape doesn't cover a bespoke multi-hop need (the same gap
+   * `physicalObjectOps.getAspectsStructured` addresses internally).
+   *
+   * Results are not cached — spec-driven shapes are caller-specific and
+   * would collide with the resolution-layer cache keyed by UID alone.
+   */
+  async pull(uid: number, spec: EntitySpec): Promise<EntityData> {
+    const token = this.ensureToken();
+
+    this.debug('Spec-driven pull for uid:', uid);
+    const response = await this.portal.modelPull(token, uid, spec);
+    const result = response.data?.result as EntityData | undefined;
+    if (!result) {
+      throw new Error(`Entity ${uid} not found for spec-driven pull`);
+    }
+    return result;
   }
 
   /**
