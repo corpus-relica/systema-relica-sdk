@@ -8,6 +8,7 @@
 import {
   EntityData,
   QuintessentialTypes,
+  INVOLVEMENT_AS_PARTICIPANT,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { extractResolvedEntities, mapResolvedToEntityData } from '../../utils/resolved-mapper';
@@ -57,30 +58,145 @@ export class OccurrenceOperations extends DomainOperations {
     return result;
   }
 
+  // ============================================================
+   // Atomic occurrence writes (archivist #701)
+   //
+   // `createOccurrence` / `setOccurrencePeriod` / `setOccurrencePoint` are
+   // the composable primitives underneath the `createEvent` wrapper. Prefer
+   // these directly in new code — the wrapper is retained for back-compat
+   // and marked @deprecated.
+   // ============================================================
+
   /**
-   * Create a new occurrence/event
+   * Create a new occurrence classified under a kind (atomic).
    *
-   * Delegates to method runtime which handles:
-   * 1. Creates event entity and classifies it
-   * 2. Creates involvement relations for each participant
-   * 3. Creates temporal period with start/end points (if startMs provided)
+   * Produces exactly 1 fact (the 1225 classification). Does NOT anchor the
+   * occurrence to a period or point — pair with `setOccurrencePeriod` or
+   * `setOccurrencePoint` as needed.
+   *
+   * @param name - Name of the new occurrence
+   * @param kindUid - Occurrence kind UID (defaults to QT.OCCURRENCE for a
+   *                  generic occurrence; pass a subtype for specific kinds)
+   * @returns Created occurrence UID
+   *
+   * @example
+   * const occUid = await sdk.occurrences.createOccurrence("meeting-42", MEETING_KIND_UID);
+   * await sdk.occurrences.setOccurrencePeriod(occUid, startMs, endMs);
+   * await sdk.occurrences.addInvolvement(occUid, personUid, 5644);
+   */
+  async createOccurrence(
+    name: string,
+    kindUid: number = QuintessentialTypes.OCCURRENCE
+  ): Promise<number> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { name, kindUid };
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
+      QuintessentialTypes.OCCURRENCE,
+      'createOccurrence',
+      params
+    );
+
+    const data = response.data ?? {};
+    const uid =
+      data.entityUid ?? data.entities?.[0]?.model?._uid ?? data.entities?.[0]?.uid;
+    if (uid == null) {
+      throw new Error('createOccurrence: method runtime did not return a UID');
+    }
+
+    await this.sdk.invalidateCache(QuintessentialTypes.OCCURRENCE);
+    await this.sdk.invalidateCache(kindUid);
+
+    return uid;
+  }
+
+  /**
+   * Anchor an occurrence to a time period (archivist #701).
+   *
+   * Creates the 4872 OCCURRENCE_DURING_PERIOD structure with 1384/1281
+   * begin/end anchors and scale-value endpoints.
+   *
+   * @param occurrenceUid - UID of the occurrence to anchor
+   * @param beginMs - Epoch milliseconds marking the period start
+   * @param endMs - Epoch milliseconds marking the period end
+   * @param timeUnit - Optional time unit (archivist default applied when omitted)
+   * @returns Object containing the created fact UIDs
+   */
+  async setOccurrencePeriod(
+    occurrenceUid: number,
+    beginMs: number,
+    endMs: number,
+    timeUnit?: number
+  ): Promise<{ factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { beginMs, endMs };
+    if (timeUnit != null) params.timeUnit = timeUnit;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
+      occurrenceUid,
+      'setOccurrencePeriod',
+      params
+    );
+
+    await this.sdk.invalidateCache(occurrenceUid);
+
+    return { factUids: response.data?.createdFacts ?? [] };
+  }
+
+  /**
+   * Anchor an occurrence to a point in time (archivist #701, direct 4800 shape).
+   *
+   * Creates the 4800 LOCATION_IN_TIME structure with a single scale-value
+   * endpoint. Disjoint from `setOccurrencePeriod` — `getPeriod` / `getPoint`
+   * return based on which shape is present.
+   *
+   * @param occurrenceUid - UID of the occurrence to anchor
+   * @param atMs - Epoch milliseconds marking the point in time
+   * @param timeUnit - Optional time unit (archivist default applied when omitted)
+   * @returns Object containing the created fact UIDs
+   */
+  async setOccurrencePoint(
+    occurrenceUid: number,
+    atMs: number,
+    timeUnit?: number
+  ): Promise<{ factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { atMs };
+    if (timeUnit != null) params.timeUnit = timeUnit;
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
+      occurrenceUid,
+      'setOccurrencePoint',
+      params
+    );
+
+    await this.sdk.invalidateCache(occurrenceUid);
+
+    return { factUids: response.data?.createdFacts ?? [] };
+  }
+
+  /**
+   * Create a new occurrence/event — thin wrapper over atomic primitives.
+   *
+   * @deprecated Prefer the atomic primitives: `createOccurrence` →
+   * `setOccurrencePeriod` (or `setOccurrencePoint`) → `addInvolvement` per
+   * participant. This wrapper is NOT atomic — a mid-sequence failure leaves
+   * orphan facts.
    *
    * @param data - Event creation data
    * @param data.name - Name of the event
    * @param data.kindUid - Optional occurrence kind UID (defaults to QT.OCCURRENCE)
    * @param data.startMs - Optional start time in milliseconds
    * @param data.endMs - Optional end time in milliseconds (defaults to startMs)
-   * @param data.participants - Optional array of participant UIDs
-   * @param data.note - Optional note (accepted but not yet supported by method runtime — see systema-relica#663)
+   * @param data.participants - Optional array of participant UIDs (added via
+   *                            INVOLVEMENT_AS_PARTICIPANT = 5644)
    * @returns Created event with full data
-   *
-   * @example
-   * const meeting = await sdk.occurrences.createEvent({
-   *   name: "Team Standup",
-   *   startMs: Date.now(),
-   *   endMs: Date.now() + 1800000, // 30 minutes
-   *   participants: [123, 456],
-   * });
    */
   async createEvent(data: {
     name: string;
@@ -88,107 +204,146 @@ export class OccurrenceOperations extends DomainOperations {
     startMs?: number;
     endMs?: number;
     participants?: number[];
+    /** @deprecated Not supported by the atomic composition; retained for back-compat signature only. */
     note?: string;
   }): Promise<EntityData> {
-    const { token, collectionUid } = this.getMethodInvocationContext();
-
-    // Log warning if note is provided (not yet supported by method runtime)
     if (data.note) {
-      console.warn('[SDK] createEvent: note param accepted but not passed to method runtime (see systema-relica#663)');
+      console.warn('[SDK] createEvent: note param is not supported by the atomic composition; ignored.');
     }
 
-    // Map SDK params to method runtime params
-    const params: Record<string, any> = {
-      name: data.name,
-      kindUid: data.kindUid ?? QuintessentialTypes.OCCURRENCE,
-    };
-
-    // Always pass participants array (method runtime's for_each requires it)
-    params.participants = data.participants ?? [];
+    const kindUid = data.kindUid ?? QuintessentialTypes.OCCURRENCE;
+    const occurrenceUid = await this.createOccurrence(data.name, kindUid);
 
     if (data.startMs != null) {
-      params.startTime = data.startMs.toString();
-      params.endTime = (data.endMs ?? data.startMs).toString();
+      const endMs = data.endMs ?? data.startMs;
+      await this.setOccurrencePeriod(occurrenceUid, data.startMs, endMs);
     }
 
-    if (collectionUid != null) {
-      params.collectionUid = collectionUid;
+    if (data.participants?.length) {
+      for (const participantUid of data.participants) {
+        await this.addInvolvement(
+          occurrenceUid,
+          participantUid,
+          INVOLVEMENT_AS_PARTICIPANT
+        );
+      }
     }
 
-    const response = await this.portal.invokeMethod(
-      token,
-      QuintessentialTypes.OCCURRENCE,
-      'createEvent',
-      params
-    );
-
-    // Extract created event UID from method response
-    const eventUid = response.data?.entityUid;
-    if (!eventUid) {
-      throw new Error('createEvent: method runtime did not return entityUid');
-    }
-
-    // Clear cache and pull back the complete event via resolution layer
     await this.sdk.clearCache();
-    return await this.sdk.get(eventUid);
+    return await this.sdk.get(occurrenceUid);
   }
 
+  // ============================================================
+  // Dual-perspective involvement writes (archivist #702)
+  //
+  // `addInvolvement` / `removeInvolvement` are the generic primitives —
+  // they accept any involvement subtype via `involvementRelUid`. Both
+  // are also mounted on `sdk.physicalObjectOps` (PO-perspective); the
+  // two views produce the same underlying fact.
+  //
+  // `addParticipant` / `removeParticipant` remain as thin wrappers over
+  // these primitives using `INVOLVEMENT_AS_PARTICIPANT` (5644).
+  // ============================================================
+
   /**
-   * Add a participant to an occurrence
-   *
-   * Creates involvement relation between occurrence and participant entity.
-   * Uses INVOLVEMENT_AS_PARTICIPANT relation (5644).
+   * Add a generic involvement relation between an occurrence and an object.
    *
    * @param occurrenceUid - UID of the occurrence
-   * @param participantUid - UID of the participant entity
-   * @returns Fact UID of the created relation
-   *
-   * @example
-   * await sdk.occurrences.addParticipant(eventUid, personUid);
+   * @param objectUid - UID of the object being involved
+   * @param involvementRelUid - UID of the involvement subtype relation
+   *                            (e.g. 5644 performer, 5478 subject, 4767
+   *                            generic IS_INVOLVED_IN)
+   * @returns Object containing the created fact UIDs
    */
-  async addParticipant(
+  async addInvolvement(
     occurrenceUid: number,
-    participantUid: number
-  ): Promise<number> {
+    objectUid: number,
+    involvementRelUid: number
+  ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
-    const params: Record<string, unknown> = {
-      participantUid,
-    };
-
+    const params: Record<string, unknown> = { objectUid, involvementRelUid };
     if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       occurrenceUid,
-      'addParticipant',
+      'addInvolvement',
       params
     );
 
-    // Invalidate cache for both entities since their relations changed
     await this.sdk.invalidateCache(occurrenceUid);
-    await this.sdk.invalidateCache(participantUid);
+    await this.sdk.invalidateCache(objectUid);
 
-    return response.data?.createdFacts?.[0] ?? 0;
+    return { factUids: response.data?.createdFacts ?? [] };
   }
 
   /**
-   * Remove a participant from an occurrence by deprecating the participation fact
+   * Remove an involvement relation between an occurrence and an object.
    *
-   * Removes involvement relation by fact UID.
-   * The factUid is available from Pull results (e.g., `occurrence.participants[0]._factUid`).
+   * Query-based (archivist #702) — identifies the fact by the triple
+   * `(occurrenceUid, objectUid, involvementRelUid)` rather than by fact UID.
    *
-   * @param factUid - UID of the participation fact to deprecate
-   *
-   * @example
-   * await sdk.occurrences.removeParticipant(participationFactUid);
+   * @param occurrenceUid - UID of the occurrence
+   * @param objectUid - UID of the object being disinvolved
+   * @param involvementRelUid - UID of the involvement subtype relation to remove
    */
-  async removeParticipant(factUid: number): Promise<void> {
+  async removeInvolvement(
+    occurrenceUid: number,
+    objectUid: number,
+    involvementRelUid: number
+  ): Promise<void> {
     const { token } = this.getMethodInvocationContext();
 
-    await this.portal.invokeMethod(token, QuintessentialTypes.OCCURRENCE, 'removeParticipant', { factUid });
+    await this.portal.invokeMethod(token, occurrenceUid, 'removeInvolvement', {
+      objectUid,
+      involvementRelUid,
+    });
 
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+    await this.sdk.invalidateCache(occurrenceUid);
+    await this.sdk.invalidateCache(objectUid);
+  }
+
+  /**
+   * Add a participant to an occurrence — thin wrapper over `addInvolvement`
+   * using `INVOLVEMENT_AS_PARTICIPANT` (5644).
+   *
+   * @param occurrenceUid - UID of the occurrence
+   * @param participantUid - UID of the participant entity
+   * @returns Fact UID of the created relation, or 0 if none created
+   */
+  async addParticipant(
+    occurrenceUid: number,
+    participantUid: number
+  ): Promise<number> {
+    const result = await this.addInvolvement(
+      occurrenceUid,
+      participantUid,
+      INVOLVEMENT_AS_PARTICIPANT
+    );
+    return result.factUids[0] ?? 0;
+  }
+
+  /**
+   * Remove a participant from an occurrence.
+   *
+   * **BREAKING (3.5.0):** signature changed from `(factUid)` to
+   * `(participantUid)` to match archivist #702 query-based removal. Callers
+   * must now pass the participant entity UID, not the participation fact UID.
+   *
+   * Thin wrapper over `removeInvolvement` using `INVOLVEMENT_AS_PARTICIPANT` (5644).
+   *
+   * @param occurrenceUid - UID of the occurrence
+   * @param participantUid - UID of the participant to remove
+   */
+  async removeParticipant(
+    occurrenceUid: number,
+    participantUid: number
+  ): Promise<void> {
+    await this.removeInvolvement(
+      occurrenceUid,
+      participantUid,
+      INVOLVEMENT_AS_PARTICIPANT
+    );
   }
 
   /**

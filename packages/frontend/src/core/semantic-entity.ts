@@ -70,16 +70,31 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
-    async removeParticipant(this: SemanticEntity, factUid: number) {
+    /**
+     * Remove a participant from this occurrence.
+     *
+     * **BREAKING (3.5.0):** signature changed from `(factUid)` to
+     * `(participantUid)` to match archivist #702 query-based removal. Pass
+     * the participant entity UID, not the participation fact UID.
+     */
+    async removeParticipant(this: SemanticEntity, participantUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.REMOVE_PARTICIPANT,
         entityUid: this.getUid(),
-        args: { factUid }
+        args: { participantUid }
       };
 
       await this._sdk.executeCommand(command);
     },
 
+    /**
+     * Set the period anchor of this occurrence.
+     *
+     * @deprecated Prefer `SET_OCCURRENCE_PERIOD` / backend
+     *   `sdk.occurrences.setOccurrencePeriod(uid, beginMs, endMs)`. This
+     *   sends the deprecated `SET_PERIOD` alias which the backend routes
+     *   to the new primitive.
+     */
     async setPeriod(this: SemanticEntity, startMs: number, endMs: number) {
       const command: EntityCommand = {
         type: EntityCommandType.SET_PERIOD,
@@ -90,6 +105,15 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
+    /**
+     * Set the point-in-time anchor of this occurrence.
+     *
+     * @deprecated Prefer `SET_OCCURRENCE_POINT` / backend
+     *   `sdk.occurrences.setOccurrencePoint(uid, atMs)`. This sends the
+     *   deprecated `SET_POINT_IN_TIME` alias which the backend routes to
+     *   the new primitive (4800 direct-point shape, not 7-fact degenerate
+     *   period).
+     */
     async setPointInTime(this: SemanticEntity, timeMs: number) {
       const command: EntityCommand = {
         type: EntityCommandType.SET_POINT_IN_TIME,

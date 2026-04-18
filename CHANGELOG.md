@@ -2,6 +2,120 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.5.0 — 2026-04-17
+
+### ⚠ BREAKING CHANGE (#162)
+
+- **`sdk.occurrences.removeParticipant`** — signature changed from
+  `(factUid: number)` to `(occurrenceUid: number, participantUid: number)`.
+  Aligns with archivist corpus-relica/systema-relica#702 query-based
+  removal. Callers must now pass the participant entity UID, not the
+  participation fact UID.
+
+  Pre-release MINOR bump rationale: the old signature was broken against
+  current archivist (`factUid` call returned 500); there was no functioning
+  consumer to "break." MAJOR is reserved for real post-stabilization
+  incompatibilities.
+
+  Frontend `SemanticEntity.removeParticipant(participantUid)` updated in
+  lockstep.
+
+### Added (#162)
+
+Atomic occurrence writes + dual-perspective involvement, surfacing the
+archivist primitives landed in corpus-relica/systema-relica#701 (atomic
+occurrence writes) and #702 (dual-perspective involvement).
+
+Backend `sdk.occurrences` (atomic write primitives):
+
+- `createOccurrence(name, kindUid?)` — create a new occurrence classified
+  under a kind (defaults to generic OCCURRENCE). Produces 1 fact. Returns
+  the new UID via the dual-shape extraction pattern
+  (`entityUid ?? entities[0]?.model?._uid ?? entities[0]?.uid`).
+- `setOccurrencePeriod(occurrenceUid, beginMs, endMs, timeUnit?)` — anchor
+  to a time period (4872 OCCURRENCE_DURING_PERIOD with 1384/1281 anchors
+  and scale-value endpoints).
+- `setOccurrencePoint(occurrenceUid, atMs, timeUnit?)` — anchor to a
+  single point in time (4800 LOCATION_IN_TIME with scale-value endpoint).
+  Archivist #701 rewrote this from a 7-fact degenerate-period model to the
+  correct 4-fact direct-point shape; `setOccurrencePeriod` and
+  `setOccurrencePoint` are now disjoint.
+
+Backend `sdk.occurrences` (dual-perspective involvement writes):
+
+- `addInvolvement(occurrenceUid, objectUid, involvementRelUid)` — generic
+  involvement write; accepts any involvement subtype (e.g. 5644 performer,
+  5478 subject, 5479 input, 4767 generic IS_INVOLVED_IN).
+- `removeInvolvement(occurrenceUid, objectUid, involvementRelUid)` —
+  query-based removal by the full triple (not by fact UID), per archivist
+  #702.
+
+Backend `sdk.physicalObjectOps` (PO-perspective involvement mount,
+dual-perspective symmetry):
+
+- `addInvolvement(poUid, occurrenceUid, involvementRelUid)` — mirror
+  dispatched on the PO entity. Produces the same underlying fact as the
+  occurrence-perspective method; reachable from both sides.
+- `removeInvolvement(poUid, occurrenceUid, involvementRelUid)` — mirror
+  query-based removal from the PO perspective.
+
+Protocol:
+
+- New `EntityCommandType` members: `CREATE_OCCURRENCE`,
+  `SET_OCCURRENCE_PERIOD`, `SET_OCCURRENCE_POINT`, `ADD_INVOLVEMENT`,
+  `REMOVE_INVOLVEMENT`. Backend `translateCommand` wires these to the new
+  domain methods.
+
+### Rewired (#162)
+
+- `sdk.occurrences.createEvent` — now a thin wrapper over
+  `createOccurrence → setOccurrencePeriod → addInvolvement` per
+  participant. **Fixes the active regression** where `createEvent` hit an
+  archivist-deleted method (archivist #695 deletion); all 5 tests in
+  `event-creation.integration.test.ts` now pass. Marked `@deprecated` —
+  prefer the atomic primitives directly. The wrapper is NOT atomic: a
+  mid-sequence failure leaves orphan facts.
+- `sdk.occurrences.addParticipant(occurrenceUid, participantUid)` —
+  one-liner wrapping `addInvolvement` with `INVOLVEMENT_AS_PARTICIPANT`
+  (5644). External signature unchanged.
+- Frontend `SemanticEntity.setPeriod` / `setPointInTime` — marked
+  `@deprecated` with JSDoc pointers to the new `SET_OCCURRENCE_PERIOD` /
+  `SET_OCCURRENCE_POINT` command types. The deprecated commands remain
+  functional: `translateCommand` routes `SET_PERIOD` / `SET_POINT_IN_TIME`
+  to the new backend methods via op-type aliasing.
+
+### Deprecated (#162)
+
+- `EntityCommandType.SET_PERIOD` — alias for `SET_OCCURRENCE_PERIOD`.
+  Prefer the new command; the alias is preserved for command-level
+  back-compat and will be removed in a future MAJOR.
+- `EntityCommandType.SET_POINT_IN_TIME` — alias for
+  `SET_OCCURRENCE_POINT`.
+- `sdk.occurrences.createEvent` — see Rewired note above.
+- `SemanticEntity.setPeriod` / `setPointInTime` frontend behaviors.
+
+### Removed (internal) (#162)
+
+- `backend-sdk.ts` private methods `updatePeriod`, `updatePointInTime`,
+  and `legacyPeriodSpec` — the deprecated `pullUpdatePersist` path for
+  temporal writes. `setPeriod` / `setPointInTime` cases in
+  `executePortalOperation` deleted (commands route directly to the new
+  atomic primitives now). `pullUpdatePersist` itself, `updateEntityField`
+  (setName path), and `updateInformationAspect` (UPDATE_INFORMATION path)
+  retained — out of scope for #162.
+- `INVOLVEMENT_AS_PARTICIPANT`, `HAS_AS_START_POINT`, `HAS_AS_END_POINT`
+  imports in `backend-sdk.ts` — no longer referenced after legacy
+  deletion.
+
+### Regressions fixed (#162)
+
+- `sdk.occurrences.createEvent` — was returning 500 against archivist
+  (method deleted in systema-relica#695); now composes atomic primitives
+  and succeeds.
+- `sdk.occurrences.removeParticipant` — was passing `factUid` to archivist
+  #702 which expects `participantUid`; signature fixed + delegated to
+  `removeInvolvement`.
+
 ## 3.4.0 — 2026-04-17
 
 ### Added (#161)

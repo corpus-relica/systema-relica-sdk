@@ -1308,4 +1308,72 @@ export class PhysicalObjectOperations extends DomainOperations {
     const response = await this.portal.invokeMethod(token, poUid, 'getStates', {});
     return extractResolvedEntities(response.data);
   }
+
+  // ============================================================
+  // Dual-perspective involvement writes (archivist #702)
+  //
+  // Mirror of `sdk.occurrences.addInvolvement` / `removeInvolvement` —
+  // same underlying fact, PO-dispatched. Produces a single fact reachable
+  // from both sides (dual-perspective symmetry).
+  // ============================================================
+
+  /**
+   * Add an involvement relation between a physical object and an occurrence
+   * (PO-perspective mount).
+   *
+   * @param poUid - UID of the physical object
+   * @param occurrenceUid - UID of the occurrence this object is involved in
+   * @param involvementRelUid - UID of the involvement subtype relation
+   *                            (e.g. 5644 performer, 5478 subject, 4767
+   *                            generic IS_INVOLVED_IN)
+   * @returns Object containing the created fact UIDs
+   */
+  async addInvolvement(
+    poUid: number,
+    occurrenceUid: number,
+    involvementRelUid: number
+  ): Promise<{ factUids: number[] }> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const params: Record<string, unknown> = { occurrenceUid, involvementRelUid };
+    if (collectionUid != null) params.collectionUid = collectionUid;
+
+    const response = await this.portal.invokeMethod(
+      token,
+      poUid,
+      'addInvolvement',
+      params
+    );
+
+    await this.sdk.invalidateCache(poUid);
+    await this.sdk.invalidateCache(occurrenceUid);
+
+    return { factUids: response.data?.createdFacts ?? [] };
+  }
+
+  /**
+   * Remove an involvement relation between a physical object and an occurrence
+   * (PO-perspective mount).
+   *
+   * Query-based (archivist #702) — identifies the fact by the triple
+   * `(poUid, occurrenceUid, involvementRelUid)`.
+   *
+   * @param poUid - UID of the physical object
+   * @param occurrenceUid - UID of the occurrence to disinvolve from
+   * @param involvementRelUid - UID of the involvement subtype relation to remove
+   */
+  async removeInvolvement(
+    poUid: number,
+    occurrenceUid: number,
+    involvementRelUid: number
+  ): Promise<void> {
+    const { token } = this.getMethodInvocationContext();
+
+    await this.portal.invokeMethod(token, poUid, 'removeInvolvement', {
+      occurrenceUid,
+      involvementRelUid,
+    });
+
+    await this.sdk.invalidateCache(poUid);
+    await this.sdk.invalidateCache(occurrenceUid);
+  }
 }

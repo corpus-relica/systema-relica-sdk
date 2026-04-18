@@ -22,11 +22,8 @@ import {
   CollectionContext,
   EnvironmentContext,
   SessionContext,
-  INVOLVEMENT_AS_PARTICIPANT,
   IS_IN_STATE,
   IS_CHANGED_INTO,
-  HAS_AS_START_POINT,
-  HAS_AS_END_POINT,
   AuthenticationError,
   ScalarKinds,
   MethodInvokeResult,
@@ -2188,35 +2185,71 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     switch (command.type) {
       case 'occurrence.addParticipant':
         return [{
-          type: 'relate',
+          type: 'occurrence.addParticipant',
           token,
-          lhUid: command.entityUid,
-          relTypeUid: INVOLVEMENT_AS_PARTICIPANT,
-          rhUid: command.args.participantUid
+          occurrenceUid: command.entityUid,
+          participantUid: command.args.participantUid
         }];
 
       case 'occurrence.removeParticipant':
         return [{
           type: 'occurrence.removeParticipant',
           token,
-          factUid: command.args.factUid
+          occurrenceUid: command.entityUid,
+          participantUid: command.args.participantUid
         }];
 
+      case 'occurrence.create':
+        return [{
+          type: 'occurrence.create',
+          token,
+          name: command.args.name,
+          kindUid: command.args.kindUid
+        }];
+
+      // SET_PERIOD is a deprecated alias that routes to the new
+      // setOccurrencePeriod primitive. Accepts both {beginMs,endMs} (new
+      // shape) and legacy {startMs,endMs}.
       case 'occurrence.setPeriod':
+      case 'occurrence.setOccurrencePeriod':
         return [{
-          type: 'setPeriod',
+          type: 'occurrence.setOccurrencePeriod',
           token,
-          entityUid: command.entityUid,
-          startMs: command.args.startMs,
-          endMs: command.args.endMs
+          occurrenceUid: command.entityUid,
+          beginMs: command.args.beginMs ?? command.args.startMs,
+          endMs: command.args.endMs,
+          timeUnit: command.args.timeUnit
         }];
 
+      // SET_POINT_IN_TIME is a deprecated alias that routes to the new
+      // setOccurrencePoint primitive. Accepts both {atMs} (new shape) and
+      // legacy {timeMs}.
       case 'occurrence.setPointInTime':
+      case 'occurrence.setOccurrencePoint':
         return [{
-          type: 'setPointInTime',
+          type: 'occurrence.setOccurrencePoint',
           token,
-          entityUid: command.entityUid,
-          timeMs: command.args.timeMs
+          occurrenceUid: command.entityUid,
+          atMs: command.args.atMs ?? command.args.timeMs,
+          timeUnit: command.args.timeUnit
+        }];
+
+      case 'occurrence.addInvolvement':
+        return [{
+          type: 'occurrence.addInvolvement',
+          token,
+          occurrenceUid: command.entityUid,
+          objectUid: command.args.objectUid,
+          involvementRelUid: command.args.involvementRelUid
+        }];
+
+      case 'occurrence.removeInvolvement':
+        return [{
+          type: 'occurrence.removeInvolvement',
+          token,
+          occurrenceUid: command.entityUid,
+          objectUid: command.args.objectUid,
+          involvementRelUid: command.args.involvementRelUid
         }];
 
       case 'occurrence.updateInformation':
@@ -2438,14 +2471,6 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         await this.updateEntityField(op.token, op.entityUid, 'lh_object_name', op.name);
         break;
 
-      case 'setPeriod':
-        await this.updatePeriod(op.token, op.entityUid, op.startMs, op.endMs);
-        break;
-
-      case 'setPointInTime':
-        await this.updatePointInTime(op.token, op.entityUid, op.timeMs);
-        break;
-
       case 'updateInformation':
         await this.updateInformationAspect(op.token, op.entityUid, op.note);
         break;
@@ -2552,8 +2577,44 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       case 'occurrence.setEnd':
         return await this.occurrences.setOccurrenceEnd(op.uid, op.atMs, op.timeUnit);
 
+      case 'occurrence.create':
+        return await this.occurrences.createOccurrence(op.name, op.kindUid);
+
+      case 'occurrence.setOccurrencePeriod':
+        return await this.occurrences.setOccurrencePeriod(
+          op.occurrenceUid,
+          op.beginMs,
+          op.endMs,
+          op.timeUnit
+        );
+
+      case 'occurrence.setOccurrencePoint':
+        return await this.occurrences.setOccurrencePoint(
+          op.occurrenceUid,
+          op.atMs,
+          op.timeUnit
+        );
+
+      case 'occurrence.addInvolvement':
+        return await this.occurrences.addInvolvement(
+          op.occurrenceUid,
+          op.objectUid,
+          op.involvementRelUid
+        );
+
+      case 'occurrence.removeInvolvement':
+        await this.occurrences.removeInvolvement(
+          op.occurrenceUid,
+          op.objectUid,
+          op.involvementRelUid
+        );
+        return { success: true };
+
+      case 'occurrence.addParticipant':
+        return await this.occurrences.addParticipant(op.occurrenceUid, op.participantUid);
+
       case 'occurrence.removeParticipant':
-        await this.occurrences.removeParticipant(op.factUid);
+        await this.occurrences.removeParticipant(op.occurrenceUid, op.participantUid);
         return { success: true };
 
       default:
@@ -2643,88 +2704,6 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       (currentData) => ({
         _uid: entityUid,
         name: value,
-      })
-    );
-  }
-
-  // Inlined period-subspec previously sourced from EVENT_SPEC.period.
-  // Only consumed by the deprecated pullUpdatePersist path (#162 retires this).
-  private get legacyPeriodSpec() {
-    return {
-      period: {
-        _via: 4872, // OCCURRENCE_DURING_PERIOD
-        _type: [1225, 2064], // IS_CLASSIFIED_AS → period
-        name: { _field: 'rh_object_name' },
-        start_point: {
-          _via: HAS_AS_START_POINT,
-          _type: [1225, 550023],
-          name: { _field: 'rh_object_name' },
-          value: { _via: 5025, _field: 'rh_object_name', _type: [1726, 1000000023] },
-          precision: { _via: 5025, _field: 'uom_name' },
-        },
-        end_point: {
-          _via: HAS_AS_END_POINT,
-          _type: [1225, 550023],
-          name: { _field: 'rh_object_name' },
-          value: { _via: 5025, _field: 'rh_object_name', _type: [1726, 1000000023] },
-          precision: { _via: 5025, _field: 'uom_name' },
-        },
-      },
-    } as const;
-  }
-
-  /**
-   * Update period (temporal location with start and end)
-   */
-  private async updatePeriod(token: string, entityUid: number, startMs: number, endMs: number): Promise<void> {
-    const spec = this.legacyPeriodSpec;
-
-    await this.pullUpdatePersist(
-      token,
-      entityUid,
-      spec,
-      spec,
-      (currentData) => ({
-        _uid: entityUid,
-        period: {
-          _uid: currentData?.period?._uid || 1,
-          start_point: {
-            _uid: currentData?.period?.start_point?._uid || 2,
-            value: startMs.toString(),
-          },
-          end_point: {
-            _uid: currentData?.period?.end_point?._uid || 3,
-            value: endMs.toString(),
-          },
-        },
-      })
-    );
-  }
-
-  /**
-   * Update point in time (single temporal point)
-   */
-  private async updatePointInTime(token: string, entityUid: number, timeMs: number): Promise<void> {
-    const spec = this.legacyPeriodSpec;
-
-    await this.pullUpdatePersist(
-      token,
-      entityUid,
-      spec,
-      spec,
-      (currentData) => ({
-        _uid: entityUid,
-        period: {
-          _uid: currentData?.period?._uid || 1,
-          start_point: {
-            _uid: currentData?.period?.start_point?._uid || 2,
-            value: timeMs.toString(),
-          },
-          end_point: {
-            _uid: currentData?.period?.end_point?._uid || 3,
-            value: timeMs.toString(),
-          },
-        },
       })
     );
   }
