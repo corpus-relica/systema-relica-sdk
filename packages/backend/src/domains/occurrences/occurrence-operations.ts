@@ -9,8 +9,10 @@ import {
   EntityData,
   QuintessentialTypes,
   INVOLVEMENT_AS_PARTICIPANT,
+  IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
+import { SearchKindsOptions } from '../shared/search-kinds-options';
 import { extractResolvedEntities, mapResolvedToEntityData } from '../../utils/resolved-mapper';
 
 /**
@@ -20,6 +22,55 @@ import { extractResolvedEntities, mapResolvedToEntityData } from '../../utils/re
  * events, processes, and activities with temporal location.
  */
 export class OccurrenceOperations extends DomainOperations {
+  /**
+   * Get all subtypes (kinds) of OCCURRENCE.
+   *
+   * @example
+   * const kinds = await sdk.occurrences.getKinds();
+   * // [{ lh_object_uid: 200001, lh_object_name: 'startup event', ... }, ...]
+   */
+  async getKinds(): Promise<any[]> {
+    const response = await this.portal.subtypes(
+      this.userToken,
+      QuintessentialTypes.OCCURRENCE
+    );
+    return response.data?.subtypes || [];
+  }
+
+  /**
+   * Search occurrence kinds by name.
+   *
+   * GEL query: `?1 > IS_SPECIALIZATION_OF > OCCURRENCE` with text filter.
+   *
+   * @param term - substring to match against `lh_object_name`
+   * @param options - optional `{ mode: 'contains' | 'prefix' | 'fuzzy' }`
+   *
+   * @example
+   * const results = await sdk.occurrences.searchKinds('startup');
+   * // [{ lh_object_uid: 200001, lh_object_name: 'startup event', ... }]
+   */
+  async searchKinds(term: string, options?: SearchKindsOptions): Promise<any[]> {
+    const query = `?1 > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.OCCURRENCE}`;
+    const response = await this.portal.queryExecute(
+      this.userToken,
+      query,
+      {
+        page: 1,
+        pageSize: 5000,
+        filterOptions: {
+          search: {
+            field: 'lh_object_name',
+            term,
+            mode: options?.mode || 'contains',
+          },
+        },
+      }
+    );
+    const facts = response.data?.data?.facts || response.data?.facts || [];
+    if (!response.success || !Array.isArray(facts)) return [];
+    return facts;
+  }
+
   /**
    * Get an event — thin alias for getOccurrence's resolution-layer fetch.
    * Shape determined by the archivist-side canonical spec.
@@ -356,29 +407,6 @@ export class OccurrenceOperations extends DomainOperations {
     const { token } = this.getMethodInvocationContext();
 
     const response = await this.portal.invokeMethod(token, occurrenceUid, 'getParticipants', {});
-    return extractResolvedEntities(response.data);
-  }
-
-  /**
-   * Get all Occurrence kinds (subtypes of OCCURRENCE)
-   *
-   * Queries all entities that are specializations of OCCURRENCE kind.
-   *
-   * @returns Array of Occurrence kind entities
-   *
-   * @example
-   * const kinds = await sdk.occurrences.getKinds();
-   * console.log(kinds); // [{ uid: 123, name: "Meeting", ... }, ...]
-   */
-  async getKinds(): Promise<any[]> {
-    const { token } = this.getMethodInvocationContext();
-
-    const response = await this.portal.invokeMethod(
-      token,
-      QuintessentialTypes.OCCURRENCE,
-      'getSubtypes',
-      {}
-    );
     return extractResolvedEntities(response.data);
   }
 
