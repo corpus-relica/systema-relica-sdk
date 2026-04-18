@@ -36,6 +36,7 @@ import {
   OccurrenceOperations,
   AspectOperations,
   StateOperations,
+  RoleOperations,
   FactOperations,
   ScaleOperations,
 } from '../domains';
@@ -289,6 +290,7 @@ export interface IBackendSDK {
   readonly occurrences: OccurrenceOperations;
   readonly aspects: AspectOperations;
   readonly states: StateOperations;
+  readonly roles: RoleOperations;
   readonly facts: FactOperations;
   readonly scales: ScaleOperations;
 
@@ -363,6 +365,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private _occurrences?: OccurrenceOperations;
   private _aspects?: AspectOperations;
   private _states?: StateOperations;
+  private _roles?: RoleOperations;
   private _facts?: FactOperations;
   private _scales?: ScaleOperations;
 
@@ -421,6 +424,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       this._states = new StateOperations(this);
     }
     return this._states;
+  }
+
+  /**
+   * Roles domain operations
+   * Lazily initialized with SDK instance and current user token
+   */
+  get roles(): RoleOperations {
+    if (!this._roles) {
+      this._roles = new RoleOperations(this);
+    }
+    return this._roles;
   }
 
   /**

@@ -11,5 +11,6 @@ export { PhysicalObjectOperations, StructuredAspect } from './physical-objects';
 export { OccurrenceOperations } from './occurrences';
 export { AspectOperations } from './aspects';
 export { StateOperations } from './states';
+export { RoleOperations } from './roles';
 export { FactOperations, FACT_DEFAULT_SPEC } from './facts';
 export { ScaleOperations, SCALE_DEFAULT_SPEC } from './scales';
