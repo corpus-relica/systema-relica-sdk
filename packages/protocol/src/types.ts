@@ -39,6 +39,13 @@ export interface SpecRelation {
   _via: number;
   _type?: number[] | readonly number[]; // Classification filter for relations
   _array?: boolean;
+  // Opt-in subtype-cone matching. When `true`, `_via` matches the relation's
+  // full subtype cone (parent + transitive descendants, resolved from
+  // Archivist's cone cache) instead of the exact UID. Omitted/false keeps the
+  // default exact-match behavior. Matched output retains the leaf
+  // `rel_type_uid`/`rel_type_name` so consumers can still distinguish subtypes.
+  // Resolver-side support: systema-relica#823.
+  _cone?: boolean;
   [key: string]: any;
 }
 
