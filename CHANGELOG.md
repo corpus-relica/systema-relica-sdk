@@ -2,6 +2,36 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.9.0 — 2026-06-13
+
+### Added (#177)
+
+SDK-side mirror of the opt-in `_cone` pull-spec flag added to the Archivist
+resolver in corpus-relica/systema-relica#823 (Linear RLC-498).
+
+Protocol:
+
+- `SpecRelation._cone?: boolean` — when `true`, a `_via` clause matches the
+  relation's full **subtype cone** (parent + transitive descendants, resolved
+  from Archivist's Redis cone cache, the same source as
+  `getRelatedSubtypesCone`) instead of the exact relation UID. Omitted/`false`
+  preserves the default exact-match behavior. Matched output retains the leaf
+  `rel_type_uid` / `rel_type_name`, so consumers can still distinguish subtypes
+  (e.g. cook vs. server).
+
+The flag is **additive and opt-in** — the existing `[key: string]: any` index
+signature on `SpecRelation` already tolerated it at runtime; this release makes
+it an explicit, documented field with type help for consumers (sightcone,
+knowledge-integrator, relica-mcp, future apps). No backend logic change: the
+backend `pull(uid, spec)` already passes specs through to the resolver
+opaquely, and the resolver (#823) does the matching.
+
+### Notes (#177)
+
+- All three packages bumped to 3.9.0 in lockstep per the versioning invariant,
+  though only `protocol` carries a code change.
+- Depends on corpus-relica/systema-relica#823 (merged) for runtime effect.
+
 ## 3.8.0 — 2026-04-18
 
 ### Added (#174)
