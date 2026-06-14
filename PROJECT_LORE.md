@@ -12,6 +12,7 @@ make a wrong choice without this?
 
 - Archivist `invokeMethod` responses return newly-created entities as `response.data.entities[0].model._uid` (with `quintType: "relation"` for states), NOT `response.data.entityUid` — *why: discovered during #160 enterState integration; SDK now falls back through `entityUid ?? entities[0]?.model?._uid ?? entities[0]?.uid`. Any new SDK method that creates entities via the archivist runtime must handle both shapes.*
 - Archivist `getInvolvements` parameterized query matches the **exact** `involvementRelUid` passed, NOT its subtype cone — querying `IS_INVOLVED_IN` (4767) will NOT return performer/subject/input subtype-mounted facts (5644 / 5478 / 5479). *Why: discovered in #162 while writing AC #5 "3-way coexistence" — expected the generic supertype view to return all three, got an empty result. Per-subtype queries work. Consumers needing "all involvements on an occurrence" must union queries across the subtype UIDs until archivist adds supertype-walk on parameterized reads.*
+- `npm version <v> --workspaces` regenerates a stray `package-lock.json` at repo root — this repo is **Yarn-only** (lockfile deliberately dropped in f71fd0c) and it is NOT in `.gitignore`. *Why: discovered #177 — every release version bump must `rm -f package-lock.json` afterward or it gets accidentally committed, reintroducing the npm/yarn lockfile conflict CLAUDE.md warns about. Use `yarn install` to refresh `yarn.lock`, never `npm install`.*
 
 ## Glossary
 
