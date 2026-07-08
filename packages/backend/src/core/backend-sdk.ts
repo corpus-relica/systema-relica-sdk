@@ -38,6 +38,7 @@ import {
   StateOperations,
   RoleOperations,
   RelationOperations,
+  InformationOperations,
   FactOperations,
   ScaleOperations,
 } from '../domains';
@@ -293,6 +294,7 @@ export interface IBackendSDK {
   readonly states: StateOperations;
   readonly roles: RoleOperations;
   readonly relations: RelationOperations;
+  readonly information: InformationOperations;
   readonly facts: FactOperations;
   readonly scales: ScaleOperations;
 
@@ -369,6 +371,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private _states?: StateOperations;
   private _roles?: RoleOperations;
   private _relations?: RelationOperations;
+  private _information?: InformationOperations;
   private _facts?: FactOperations;
   private _scales?: ScaleOperations;
 
@@ -449,6 +452,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       this._relations = new RelationOperations(this);
     }
     return this._relations;
+  }
+
+  /**
+   * Information domain operations
+   * Lazily initialized with SDK instance and current user token
+   */
+  get information(): InformationOperations {
+    if (!this._information) {
+      this._information = new InformationOperations(this);
+    }
+    return this._information;
   }
 
   /**
