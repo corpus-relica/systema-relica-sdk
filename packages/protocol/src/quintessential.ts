@@ -24,6 +24,9 @@ export const QuintessentialTypes = {
   OCCURRENCE: 193671,
 
   STATE: 790123,
+
+  /** Information - documents, notes, datasets (⊂ ASPECT; own detected category since systema-relica#866) */
+  INFORMATION: 970002,
 } as const;
 
 /**

@@ -1,6 +1,6 @@
 {
   "name": "@corpus-relica/sdk-frontend",
-  "version": "3.9.0",
+  "version": "3.10.0",
   "description": "Frontend SDK for Relica - rich semantic entity model",
   "type": "module",
   "main": "dist/index.js",
@@ -39,7 +39,7 @@
     "directory": "packages/frontend"
   },
   "dependencies": {
-    "@corpus-relica/sdk-protocol": "^3.9.0",
+    "@corpus-relica/sdk-protocol": "^3.10.0",
     "socket.io-client": "^4.6.0"
   },
   "peerDependencies": {

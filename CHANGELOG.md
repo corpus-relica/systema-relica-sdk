@@ -2,6 +2,57 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 3.10.0 — 2026-07-08
+
+### Added (#179)
+
+`information` (970002) as a first-class search domain, completing the
+corpus-relica/systema-relica#866 promotion on the search side (SDK-scoped
+recreation of systema-relica#887). Until now information entities
+(documents, notes, datasets) were only findable through the **aspects**
+bucket (970002 ⊂ 790229), so search consumers stamped them `aspect` at
+the source.
+
+Protocol:
+
+- `QuintessentialTypes.INFORMATION = 970002` — the previously missing
+  root constant (all six other roots were already present).
+
+Backend SDK — new `sdk.information` domain namespace:
+
+- `sdk.information.getKinds()` — all subtypes of INFORMATION
+  (`portal.subtypes`).
+- `sdk.information.searchKinds(term, options?)` — cone-scoped kind
+  search via the standard GEL specialization query, same shape as
+  roles/states/aspects.
+- `sdk.information.searchIndividuals(term)` — **new capability with no
+  precedent on other domains**: wraps
+  `portal.classified(970002, recursive)` with a case-insensitive
+  substring filter on `lh_object_name` client-side (the classified
+  endpoint has no server-side text filter). Mirrors the pattern
+  sightcone's entity-resolution inlines today, so adoption
+  (corpus-relica/sightcone#433) is a drop-in that deletes code.
+- `sdk.information.createKind({ name, description? })` — parity with
+  the other quintessential domains.
+
+### Notes (#179)
+
+- No backend (systema-relica) changes required: both underlying
+  endpoints are already root-generic (the GEL descendant CTE
+  cone-expands any concrete UID; `getClassified` unions
+  `[uid, ...allDescendantsOf(uid)]`).
+- The information cone overlaps the aspect cone by construction —
+  aspect searches legitimately return the same UIDs. Consumers dedupe
+  by UID most-specific-first with `information` ordered before
+  `aspect` (occurrence ⊂ state ⊂ relation precedent).
+- All three packages bumped to 3.10.0 in lockstep per the versioning
+  invariant; backend and frontend re-pinned to protocol ^3.10.0.
+  `frontend` carries no code change.
+- Downstream: sightcone#433 adopts the domain and deletes both halves
+  of the interim `get_entity_category` double-check workaround
+  (sightcone#427 individuals, sightcone#432 kinds).
+  systema-relica#887 closes when this lands.
+
 ## 3.9.0 — 2026-06-13
 
 ### Added (#177)
