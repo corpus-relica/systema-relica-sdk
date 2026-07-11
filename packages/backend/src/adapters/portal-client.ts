@@ -604,6 +604,7 @@ export class PortalClient {
     // Support both the new resolved shape and the legacy flat shape.
     const responseData = response.data as any;
     const raw = responseData?.raw ?? responseData;
+    const factUidMap = this.buildQueryFactUidMap(raw?.queryResults);
     return {
       success: true,
       data: {
@@ -613,9 +614,9 @@ export class PortalClient {
         // Pass through resolution layer data for read operations.
         // Stitch query-result factUids onto resolved entities so that
         // callers can identify the relation fact (needed for removal ops).
-        entities: this.stitchQueryFactUids(responseData?.entities, raw?.queryResults),
+        entities: this.stitchQueryFactUids(responseData?.entities, factUidMap),
         facts: responseData?.facts,
-        returnMap: responseData?.returnMap,
+        returnMap: this.stitchReturnMap(responseData?.returnMap, factUidMap),
       },
     };
   }
@@ -633,21 +634,18 @@ export class PortalClient {
   }
 
   /**
-   * Stitch query-result factUids onto resolved entities.
+   * Build a uid → factUid map from raw.queryResults.
    *
    * The resolution layer returns entities hydrated with canonical specs,
    * but the relation factUid (from the query that found them) is only in
-   * raw.queryResults.$results[].factUid.  We correlate by entity UID and
-   * attach _queryFactUid so callers can use it for removal operations.
+   * raw.queryResults.$results[].factUid.
    */
-  private stitchQueryFactUids(
-    entities: any[] | undefined,
+  private buildQueryFactUidMap(
     queryResults: Record<string, Array<{ uid: number; factUid: number }>> | undefined
-  ): any[] | undefined {
-    if (!entities || !queryResults) return entities;
-
-    // Build uid → factUid map from all query result arrays
+  ): Map<number, number> {
     const factUidMap = new Map<number, number>();
+    if (!queryResults) return factUidMap;
+
     for (const results of Object.values(queryResults)) {
       if (Array.isArray(results)) {
         for (const item of results) {
@@ -658,17 +656,46 @@ export class PortalClient {
       }
     }
 
-    if (factUidMap.size === 0) return entities;
+    return factUidMap;
+  }
 
-    // Attach _queryFactUid to each resolved entity
-    return entities.map((entity: any) => {
-      const uid = entity.uid;
-      const queryFactUid = factUidMap.get(uid);
-      if (queryFactUid != null) {
-        return { ...entity, _queryFactUid: queryFactUid };
-      }
-      return entity;
-    });
+  /**
+   * Stitch query-result factUids onto resolved entities.
+   *
+   * Correlates by entity UID and attaches _queryFactUid so callers can
+   * use it for removal operations.
+   */
+  private stitchQueryFactUids(
+    entities: any[] | undefined,
+    factUidMap: Map<number, number>
+  ): any[] | undefined {
+    if (!entities || factUidMap.size === 0) return entities;
+    return entities.map((entity: any) => this.stitchEntity(entity, factUidMap));
+  }
+
+  /**
+   * Stitch query-result factUids onto returnMap values (scalar or array).
+   * Facts (no `uid` field) pass through untouched; stitching always copies,
+   * so values shared with the entities array are never double-mutated.
+   */
+  private stitchReturnMap(
+    returnMap: Record<string, any> | undefined,
+    factUidMap: Map<number, number>
+  ): Record<string, any> | undefined {
+    if (!returnMap || factUidMap.size === 0) return returnMap;
+
+    const stitched: Record<string, any> = {};
+    for (const [key, value] of Object.entries(returnMap)) {
+      stitched[key] = Array.isArray(value)
+        ? value.map((v: any) => this.stitchEntity(v, factUidMap))
+        : this.stitchEntity(value, factUidMap);
+    }
+    return stitched;
+  }
+
+  private stitchEntity(entity: any, factUidMap: Map<number, number>): any {
+    const queryFactUid = entity?.uid != null ? factUidMap.get(Number(entity.uid)) : undefined;
+    return queryFactUid != null ? { ...entity, _queryFactUid: queryFactUid } : entity;
   }
 
   private debugLog(...args: any[]) {

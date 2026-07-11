@@ -118,6 +118,37 @@ describe('PortalClient.invokeMethod unwrap', () => {
     expect(result.data?.returnMap).toBeUndefined();
   });
 
+  it('stitches _queryFactUid onto returnMap array entries from raw.queryResults', async () => {
+    mockInvokeResponse({
+      type: 'resolved',
+      entities: STATE_ENTITIES,
+      facts: [],
+      returnMap: { currentWeather: STATE_ENTITIES, anchor: POINT_ENTITY },
+      raw: {
+        returnMap: { currentWeather: STATE_ENTITIES.map((e) => e.uid) },
+        queryResults: {
+          $states: [
+            { uid: STATE_ENTITIES[0].uid, factUid: 880001 },
+            { uid: STATE_ENTITIES[1].uid, factUid: 880002 },
+          ],
+        },
+      },
+    });
+
+    const result = await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'getCurrentWeather');
+
+    const weather = result.data?.returnMap?.currentWeather as any[];
+    expect(weather.map((e) => e._queryFactUid)).toEqual([880001, 880002]);
+    // Scalar returnMap value not present in queryResults passes through untouched
+    expect(result.data?.returnMap?.anchor).toEqual(POINT_ENTITY);
+    // entities array stitching is unaffected by the returnMap stitching
+    expect((result.data?.entities as any[]).map((e) => e._queryFactUid)).toEqual([
+      880001, 880002,
+    ]);
+    // stitching copies — the shared fixture objects are not mutated
+    expect((STATE_ENTITIES[0] as any)._queryFactUid).toBeUndefined();
+  });
+
   it('handles the legacy flat response shape without a returnMap', async () => {
     mockInvokeResponse({ createdFacts: ['7001'], deletedFacts: [] });
 
