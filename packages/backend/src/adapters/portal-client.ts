@@ -615,6 +615,7 @@ export class PortalClient {
         // callers can identify the relation fact (needed for removal ops).
         entities: this.stitchQueryFactUids(responseData?.entities, raw?.queryResults),
         facts: responseData?.facts,
+        returnMap: responseData?.returnMap,
       },
     };
   }
