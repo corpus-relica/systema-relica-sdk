@@ -42,6 +42,14 @@ export interface MethodInvokeResult {
   entities?: ResolvedEntity[];
   /** Resolved facts from the resolution layer (read operations). */
   facts?: ResolvedFact[];
+  /**
+   * Keyed return values from the method's DSL `return:` statement(s),
+   * hydrated to full entity/fact models by the resolution layer.
+   * Scalar refs resolve to a single value; query-result refs resolve to
+   * an array. Present only when the invoked method declares a `return:`
+   * label — the way read methods hand results back to callers.
+   */
+  returnMap?: Record<string, ResolvedReturnValue | ResolvedReturnValue[]>;
 }
 
 // =====================================================
@@ -89,6 +97,9 @@ export interface ResolvedFact {
   rel: { _uid: number; name: string };
   rh: { _uid: number; name: string };
 }
+
+/** A single hydrated return-map value — either an entity or a fact. */
+export type ResolvedReturnValue = ResolvedEntity | ResolvedFact;
 
 // =====================================================
 // METHOD INFO TYPES
