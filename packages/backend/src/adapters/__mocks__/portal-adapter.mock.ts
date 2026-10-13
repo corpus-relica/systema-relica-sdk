@@ -5,7 +5,7 @@
  * for unit testing domain methods without actual Portal API calls.
  */
 
-import { Fact, FactBatchResult, EntityData, MethodInvokeResult } from '@corpus-relica/sdk-protocol';
+import { Fact, FactBatchResult, EntityData, MethodInvokeOptions, MethodInvokeResult } from '@corpus-relica/sdk-protocol';
 import {
   BackendAuthLoginInput,
   BackendAuthLogoutInput,
@@ -341,9 +341,10 @@ export class MockPortalAPIClient implements PortalAPIClient {
     entityUid: number,
     methodName: string,
     params?: Record<string, unknown>,
-    requestContext?: PortalRequestContext
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
   ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }> {
-    this.recordCall('invokeMethod', [userToken, entityUid, methodName, params, requestContext]);
+    this.recordCall('invokeMethod', [userToken, entityUid, methodName, params, requestContext, options]);
 
     // Check per-method results first, then fall back to single result
     if (this.config.invokeMethodResults && methodName && this.config.invokeMethodResults[methodName]) {

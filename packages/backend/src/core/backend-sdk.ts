@@ -27,6 +27,7 @@ import {
   IS_CHANGED_INTO,
   AuthenticationError,
   ScalarKinds,
+  MethodInvokeOptions,
   MethodInvokeResult,
 } from '@corpus-relica/sdk-protocol';
 import { createHash } from 'crypto';
@@ -232,7 +233,8 @@ export interface PortalAPIClient {
     entityUid: number,
     methodName: string,
     params?: Record<string, unknown>,
-    requestContext?: PortalRequestContext
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
   ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }>;
 
   login(input: BackendAuthLoginInput): Promise<any>;
@@ -690,10 +692,11 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         entityUid: number,
         methodName: string,
         params?: Record<string, unknown>,
-        requestContextOverride?: PortalRequestContext
+        requestContextOverride?: PortalRequestContext,
+        options?: MethodInvokeOptions
       ) => this.executePortalWithRefresh(
         userToken,
-        token => baseClient.invokeMethod(token, entityUid, methodName, params, resolveRequestContext(requestContextOverride))
+        token => baseClient.invokeMethod(token, entityUid, methodName, params, resolveRequestContext(requestContextOverride), options)
       ),
       login: (input: BackendAuthLoginInput) => baseClient.login(input),
       refresh: (input: BackendAuthRefreshInput) => baseClient.refresh(input),
