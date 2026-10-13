@@ -20,4 +20,6 @@ make a wrong choice without this?
 
 ## Coupling
 
+- Adding a parameter to `PortalAPIClient` (`core/backend-sdk.ts`) → also update the refresh-wrapping client (~L688), which forwards it, and the mock adapter's `args[N]` recording (`adapters/__mocks__/portal-adapter.mock.ts`). Then append a trailing `undefined` to the base-client `toHaveBeenCalledWith` assertions (`auth-context.test.ts`, `primitives.test.ts`). *Why: discovered #183. The wrapper always forwards every positional arg, so adding `options` to `invokeMethod` broke 5 unrelated assertions that only appeared after the domain-op migration.*
+
 ## Do-not-touch
