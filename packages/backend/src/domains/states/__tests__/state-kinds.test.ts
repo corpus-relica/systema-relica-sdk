@@ -192,8 +192,8 @@ describe('StateOperations — kind discovery', () => {
         name: 'running',
         supertypeUid: QuintessentialTypes.STATE,
         description: 'Operational state',
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
     });
 
     it('omits description when not provided', async () => {

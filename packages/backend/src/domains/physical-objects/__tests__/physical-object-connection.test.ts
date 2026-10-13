@@ -67,8 +67,8 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
       expect(calls[0].args[2]).toBe('connect');
       expect(calls[0].args[3]).toEqual({
         targetUid: ENTITY_B_UID,
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
     });
   });
 

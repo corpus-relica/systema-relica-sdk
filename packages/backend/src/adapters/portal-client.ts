@@ -10,6 +10,7 @@ import {
   Fact,
   FactBatchResult,
   AuthenticationError,
+  MethodInvokeOptions,
   MethodInvokeResult,
   MethodRuntimeUnavailableError,
   MethodInvokeError,
@@ -567,18 +568,27 @@ export class PortalClient {
   /**
    * Invoke a method on the Archivist method runtime
    * Maps to POST /method/invoke
+   *
+   * `options.collectionUid` rides in the request body, not in `params` —
+   * Portal reads it only there.
    */
   async invokeMethod(
     userToken: string,
     entityUid: number,
     methodName: string,
     params?: Record<string, unknown>,
-    requestContext?: PortalRequestContext
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
   ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }> {
     const response = await this.makeRequest<{ createdFacts?: number[]; deletedFacts?: number[]; entityUid?: number }>(
       'POST',
       '/method/invoke',
-      { entityUid, methodName, params },
+      {
+        entityUid,
+        methodName,
+        params,
+        ...(options?.collectionUid != null && { collectionUid: options.collectionUid }),
+      },
       userToken,
       true,
       requestContext

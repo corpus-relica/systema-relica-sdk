@@ -181,8 +181,8 @@ describe('AspectOperations - createKind', () => {
       name: 'pressure',
       supertypeUid: QuintessentialTypes.ASPECT,
       description: 'Force per unit area',
-      collectionUid: 100,
     });
+    expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
   });
 
   it('should omit description when not provided', async () => {

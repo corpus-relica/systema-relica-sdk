@@ -160,8 +160,8 @@ describe('RoleOperations — kind discovery', () => {
         name: 'operator',
         supertypeUid: QuintessentialTypes.ROLE,
         description: 'Entity performing an operation',
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
     });
 
     it('omits description when not provided', async () => {

@@ -264,8 +264,8 @@ describe('PhysicalObjectOperations', () => {
         name: 'Centrifugal Pump',
         supertypeUid: QuintessentialTypes.PHYSICAL_OBJECT,
         description: 'A pump using centrifugal force',
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
     });
 
     it('should create a kind with only name (no description in params)', async () => {
@@ -696,8 +696,8 @@ describe('PhysicalObjectOperations', () => {
       expect(calls[0].args[3]).toEqual({
         name: 'Pump #5',
         kindUid: PUMP_KIND._uid,
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
     });
 
     it('should create an instance with only name (no description passed to runtime)', async () => {

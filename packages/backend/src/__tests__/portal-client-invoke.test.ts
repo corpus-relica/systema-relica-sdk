@@ -158,3 +158,58 @@ describe('PortalClient.invokeMethod unwrap', () => {
     expect(result.data?.returnMap).toBeUndefined();
   });
 });
+
+describe('PortalClient.invokeMethod collectionUid (#183)', () => {
+  const WRITE_RESPONSE = { type: 'resolved', entities: [], facts: [], raw: { createdFacts: ['5001'] } };
+
+  beforeEach(() => {
+    mockPost.mockReset();
+  });
+
+  function sentBody(): Record<string, unknown> {
+    return mockPost.mock.calls[0][1];
+  }
+
+  it('sends collectionUid in the request body, not in params', async () => {
+    mockInvokeResponse(WRITE_RESPONSE);
+
+    await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'recordWeather', { atMs: 1 }, undefined, {
+      collectionUid: 4242,
+    });
+
+    expect(sentBody()).toEqual({
+      entityUid: ENTITY_UID,
+      methodName: 'recordWeather',
+      params: { atMs: 1 },
+      collectionUid: 4242,
+    });
+  });
+
+  it('omits the collectionUid key when no options are given', async () => {
+    mockInvokeResponse(WRITE_RESPONSE);
+
+    await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'recordWeather', { atMs: 1 });
+
+    expect(sentBody()).not.toHaveProperty('collectionUid');
+  });
+
+  it('omits the collectionUid key when options.collectionUid is undefined', async () => {
+    mockInvokeResponse(WRITE_RESPONSE);
+
+    await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'recordWeather', {}, undefined, {
+      collectionUid: undefined,
+    });
+
+    expect(sentBody()).not.toHaveProperty('collectionUid');
+  });
+
+  it('sends collectionUid 0 rather than treating it as absent', async () => {
+    mockInvokeResponse(WRITE_RESPONSE);
+
+    await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'recordWeather', {}, undefined, {
+      collectionUid: 0,
+    });
+
+    expect(sentBody()).toHaveProperty('collectionUid', 0);
+  });
+});

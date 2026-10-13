@@ -32,6 +32,20 @@ export interface MethodInvokeParams {
 }
 
 /**
+ * Request-level options for a method invocation, sent alongside
+ * (not inside) the method's own params.
+ */
+export interface MethodInvokeOptions {
+  /**
+   * Collection to write created facts into, including those written by
+   * nested method calls. Must be the caller's default collection or one
+   * they own; anything else is refused with a 403. Omitted → Portal falls
+   * back to the caller's default collection.
+   */
+  collectionUid?: number;
+}
+
+/**
  * Result of a successful method invocation (write operations).
  */
 export interface MethodInvokeResult {

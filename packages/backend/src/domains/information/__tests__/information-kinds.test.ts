@@ -160,8 +160,8 @@ describe('InformationOperations — kind discovery', () => {
         name: 'specification',
         supertypeUid: QuintessentialTypes.INFORMATION,
         description: 'Document prescribing requirements',
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
     });
 
     it('omits description when not provided', async () => {

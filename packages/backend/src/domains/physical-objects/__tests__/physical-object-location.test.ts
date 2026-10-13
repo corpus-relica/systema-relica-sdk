@@ -50,7 +50,8 @@ describe('PhysicalObjectOperations - Location Operations', () => {
       expect(calls).toHaveLength(1);
       expect(calls[0].args[1]).toBe(DESK_UID);
       expect(calls[0].args[2]).toBe('locate');
-      expect(calls[0].args[3]).toEqual({ locationUid: OFFICE_UID, collectionUid: 100 });
+      expect(calls[0].args[3]).toEqual({ locationUid: OFFICE_UID });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
       expect(result.factUid).toBe(90006);
     });
   });

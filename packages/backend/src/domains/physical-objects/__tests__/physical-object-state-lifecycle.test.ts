@@ -50,11 +50,12 @@ describe('PhysicalObjectOperations - State Lifecycle', () => {
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
       expect(invokeCalls).toHaveLength(1);
 
-      const [, entityUid, methodName, params] = invokeCalls[0].args;
+      const [, entityUid, methodName, params, , options] = invokeCalls[0].args;
       expect(entityUid).toBe(PO_UID);
       expect(methodName).toBe('enterState');
       expect(params.stateKindUid).toBe(STATE_KIND_UID);
-      expect(params.collectionUid).toBe(100);
+      expect(params.collectionUid).toBeUndefined();
+      expect(options).toEqual({ collectionUid: 100 });
 
       expect(result.stateUid).toBe(MOCK_STATE_UID);
       expect(result.factUids).toEqual(MOCK_FACT_UIDS);
@@ -75,13 +76,14 @@ describe('PhysicalObjectOperations - State Lifecycle', () => {
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
       expect(invokeCalls).toHaveLength(1);
 
-      const [, entityUid, methodName, params] = invokeCalls[0].args;
+      const [, entityUid, methodName, params, , options] = invokeCalls[0].args;
       expect(entityUid).toBe(PO_UID);
       expect(methodName).toBe('enterStateAt');
       expect(params.stateKindUid).toBe(STATE_KIND_UID);
       expect(params.beginAtMs).toBe(BEGIN_AT);
       expect(params.timeUnit).toBeUndefined();
-      expect(params.collectionUid).toBe(100);
+      expect(params.collectionUid).toBeUndefined();
+      expect(options).toEqual({ collectionUid: 100 });
 
       expect(result.stateUid).toBe(MOCK_STATE_UID);
     });

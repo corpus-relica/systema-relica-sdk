@@ -99,13 +99,14 @@ export class RelationOperations extends DomainOperations {
       supertypeUid: QuintessentialTypes.RELATION,
     };
     if (data.description) params.description = data.description;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       QuintessentialTypes.RELATION,
       'createKind',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     const newKindUid = response.data?.entityUid;

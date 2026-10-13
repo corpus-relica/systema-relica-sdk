@@ -215,13 +215,14 @@ export class PhysicalObjectOperations extends DomainOperations {
       supertypeUid: QuintessentialTypes.PHYSICAL_OBJECT,
     };
     if (data.description) params.description = data.description;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       QuintessentialTypes.PHYSICAL_OBJECT,
       'createKind',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     const newKindUid = response.data?.entityUid;
@@ -307,13 +308,14 @@ export class PhysicalObjectOperations extends DomainOperations {
       name: data.name,
       kindUid: data.kindUid,
     };
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       data.kindUid,
       'create',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     const newInstanceUid = response.data?.entityUid;
@@ -351,9 +353,8 @@ export class PhysicalObjectOperations extends DomainOperations {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { targetUid: bUid };
 
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    await this.portal.invokeMethod(token, aUid, 'connect', params);
+    await this.portal.invokeMethod(token, aUid, 'connect', params, undefined, { collectionUid });
 
     // Invalidate cache for both entities since their relations changed
     await this.sdk.invalidateCache(aUid);
@@ -537,9 +538,8 @@ export class PhysicalObjectOperations extends DomainOperations {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { wholeUid };
 
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await this.portal.invokeMethod(token, partUid, 'makePartOf', params);
+    const response = await this.portal.invokeMethod(token, partUid, 'makePartOf', params, undefined, { collectionUid });
 
     // Invalidate cache for both entities since their relations changed
     await this.sdk.invalidateCache(partUid);
@@ -721,9 +721,8 @@ export class PhysicalObjectOperations extends DomainOperations {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { containerUid };
 
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await this.portal.invokeMethod(token, itemUid, 'putIn', params);
+    const response = await this.portal.invokeMethod(token, itemUid, 'putIn', params, undefined, { collectionUid });
 
     // Invalidate cache for both entities since their relations changed
     await this.sdk.invalidateCache(itemUid);
@@ -904,9 +903,8 @@ export class PhysicalObjectOperations extends DomainOperations {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { locationUid: locatorUid };
 
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await this.portal.invokeMethod(token, objectUid, 'locate', params);
+    const response = await this.portal.invokeMethod(token, objectUid, 'locate', params, undefined, { collectionUid });
 
     // Invalidate cache for both entities since their relations changed
     await this.sdk.invalidateCache(objectUid);
@@ -1217,9 +1215,8 @@ export class PhysicalObjectOperations extends DomainOperations {
   ): Promise<{ stateUid: number; factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { stateKindUid };
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await this.portal.invokeMethod(token, poUid, 'enterState', params);
+    const response = await this.portal.invokeMethod(token, poUid, 'enterState', params, undefined, { collectionUid });
 
     await this.sdk.invalidateCache(poUid);
 
@@ -1262,9 +1259,8 @@ export class PhysicalObjectOperations extends DomainOperations {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { stateKindUid, beginAtMs };
     if (timeUnit != null) params.timeUnit = timeUnit;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await this.portal.invokeMethod(token, poUid, 'enterStateAt', params);
+    const response = await this.portal.invokeMethod(token, poUid, 'enterStateAt', params, undefined, { collectionUid });
 
     await this.sdk.invalidateCache(poUid);
 
@@ -1324,13 +1320,14 @@ export class PhysicalObjectOperations extends DomainOperations {
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { occurrenceUid, involvementRelUid };
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       poUid,
       'addInvolvement',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     await this.sdk.invalidateCache(poUid);

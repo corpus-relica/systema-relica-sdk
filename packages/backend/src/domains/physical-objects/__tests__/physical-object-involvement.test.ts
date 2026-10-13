@@ -45,7 +45,7 @@ describe('PhysicalObjectOperations - Involvement (dual-perspective)', () => {
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      const [token, entityUid, methodName, params] = calls[0].args;
+      const [token, entityUid, methodName, params, , options] = calls[0].args;
 
       expect(token).toBe(TEST_USER_TOKEN);
       expect(entityUid).toBe(PO_UID); // PO-dispatched
@@ -53,8 +53,8 @@ describe('PhysicalObjectOperations - Involvement (dual-perspective)', () => {
       expect(params).toEqual({
         occurrenceUid: OCCURRENCE_UID,
         involvementRelUid: INVOLVEMENT_AS_PARTICIPANT,
-        collectionUid: 100,
       });
+      expect(options).toEqual({ collectionUid: 100 });
       expect(result.factUids).toEqual([MOCK_FACT_UID]);
     });
 

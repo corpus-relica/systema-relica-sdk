@@ -50,7 +50,8 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       expect(calls).toHaveLength(1);
       expect(calls[0].args[1]).toBe(SCREW_UID);
       expect(calls[0].args[2]).toBe('makePartOf');
-      expect(calls[0].args[3]).toEqual({ wholeUid: WHEEL_UID, collectionUid: 100 });
+      expect(calls[0].args[3]).toEqual({ wholeUid: WHEEL_UID });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
       expect(result.factUid).toBe(90002);
     });
   });

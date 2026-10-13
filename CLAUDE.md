@@ -572,6 +572,24 @@ async getConnections(@Param('uid') uid: number, @Req() req: AuthenticatedRequest
 **Important:** `setUserToken()` has been removed. `withToken()` is now the only
 supported auth pattern for backend request scoping. See #103.
 
+#### Target Collection for Method Writes
+
+`PortalAPIClient.invokeMethod` takes a trailing `MethodInvokeOptions`. Its
+`collectionUid` goes in the `/method/invoke` request **body**. Portal ignores a
+`collectionUid` inside `params`. The created facts land there, including those
+written by nested method calls. Omit it and Portal falls back to the caller's
+default collection.
+
+```typescript
+await portal.invokeMethod(token, cityUid, 'recordWeather', params, undefined, {
+  collectionUid: weatherCollectionUid,
+});
+```
+
+The target must be the caller's default collection or one they **own**.
+Visible or public isn't enough, and anything else is a 403 (#183). Domain
+operations pass the JWT default collection this way automatically.
+
 ### Frontend Integration (React)
 - Wrap app in `RelicaSDKProvider`
 - Use `useEntity(uid)` and `useEntities(kindUid)` hooks

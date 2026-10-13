@@ -118,13 +118,14 @@ export class StateOperations extends DomainOperations {
       supertypeUid: QuintessentialTypes.STATE,
     };
     if (data.description) params.description = data.description;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       QuintessentialTypes.STATE,
       'createKind',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     const newKindUid = response.data?.entityUid;
@@ -289,13 +290,14 @@ export class StateOperations extends DomainOperations {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { toStateUid, viaOccurrenceUid };
     if (atMs != null) params.atMs = atMs;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       fromStateUid,
       'transitionState',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     await this.sdk.invalidateCache(fromStateUid);
@@ -381,9 +383,8 @@ export class StateOperations extends DomainOperations {
     const params: Record<string, unknown> = {};
     if (options?.atMs != null) params.atMs = options.atMs;
     if (options?.viaOccurrenceUid != null) params.viaOccurrenceUid = options.viaOccurrenceUid;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await this.portal.invokeMethod(token, stateUid, 'exitState', params);
+    const response = await this.portal.invokeMethod(token, stateUid, 'exitState', params, undefined, { collectionUid });
 
     await this.sdk.invalidateCache(stateUid);
 
@@ -415,9 +416,8 @@ export class StateOperations extends DomainOperations {
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { causeUid };
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await this.portal.invokeMethod(token, effectUid, 'relateCause', params);
+    const response = await this.portal.invokeMethod(token, effectUid, 'relateCause', params, undefined, { collectionUid });
 
     await this.sdk.invalidateCache(effectUid);
     await this.sdk.invalidateCache(causeUid);
