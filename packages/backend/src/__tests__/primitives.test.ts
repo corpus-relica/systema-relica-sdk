@@ -113,7 +113,8 @@ describe('Core Primitive Operations', () => {
         790123,
         'getEntity',
         {},
-        testScopeContext
+        testScopeContext,
+        undefined
       );
 
       // Verify batch submission with complete fact

@@ -99,13 +99,14 @@ export class RoleOperations extends DomainOperations {
       supertypeUid: QuintessentialTypes.ROLE,
     };
     if (data.description) params.description = data.description;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       QuintessentialTypes.ROLE,
       'createKind',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     const newKindUid = response.data?.entityUid;

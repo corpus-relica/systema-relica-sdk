@@ -141,13 +141,14 @@ export class OccurrenceOperations extends DomainOperations {
   ): Promise<number> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { name, kindUid };
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       QuintessentialTypes.OCCURRENCE,
       'createOccurrence',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     const data = response.data ?? {};
@@ -184,13 +185,14 @@ export class OccurrenceOperations extends DomainOperations {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { beginMs, endMs };
     if (timeUnit != null) params.timeUnit = timeUnit;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       occurrenceUid,
       'setOccurrencePeriod',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     await this.sdk.invalidateCache(occurrenceUid);
@@ -218,13 +220,14 @@ export class OccurrenceOperations extends DomainOperations {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
     if (timeUnit != null) params.timeUnit = timeUnit;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       occurrenceUid,
       'setOccurrencePoint',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     await this.sdk.invalidateCache(occurrenceUid);
@@ -313,13 +316,14 @@ export class OccurrenceOperations extends DomainOperations {
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { objectUid, involvementRelUid };
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       occurrenceUid,
       'addInvolvement',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     await this.sdk.invalidateCache(occurrenceUid);
@@ -463,13 +467,14 @@ export class OccurrenceOperations extends DomainOperations {
       supertypeUid: QuintessentialTypes.OCCURRENCE,
     };
     if (data.description) params.description = data.description;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       QuintessentialTypes.OCCURRENCE,
       'createKind',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     const newKindUid = response.data?.entityUid;
@@ -544,9 +549,8 @@ export class OccurrenceOperations extends DomainOperations {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
     if (timeUnit != null) params.timeUnit = timeUnit;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await this.portal.invokeMethod(token, uid, 'setOccurrenceBegin', params);
+    const response = await this.portal.invokeMethod(token, uid, 'setOccurrenceBegin', params, undefined, { collectionUid });
 
     await this.sdk.invalidateCache(uid);
 
@@ -576,9 +580,8 @@ export class OccurrenceOperations extends DomainOperations {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
     if (timeUnit != null) params.timeUnit = timeUnit;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await this.portal.invokeMethod(token, uid, 'setOccurrenceEnd', params);
+    const response = await this.portal.invokeMethod(token, uid, 'setOccurrenceEnd', params, undefined, { collectionUid });
 
     await this.sdk.invalidateCache(uid);
 

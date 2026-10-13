@@ -138,7 +138,8 @@ describe('Auth Context', () => {
         123,
         'getEntity',
         {},
-        scopedContext
+        scopedContext,
+        undefined
       );
     });
 
@@ -164,7 +165,8 @@ describe('Auth Context', () => {
         124,
         'getEntity',
         {},
-        scopedContext
+        scopedContext,
+        undefined
       );
     });
 
@@ -407,8 +409,8 @@ describe('Auth Context', () => {
 
       expect(resultA).toEqual(resultB);
       expect(mockPortal.invokeMethod).toHaveBeenCalledTimes(2);
-      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(tokenA, 500, 'getEntity', {}, scopedContext);
-      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(tokenB, 500, 'getEntity', {}, scopedContext);
+      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(tokenA, 500, 'getEntity', {}, scopedContext, undefined);
+      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(tokenB, 500, 'getEntity', {}, scopedContext, undefined);
     });
   });
 
@@ -447,11 +449,11 @@ describe('Auth Context', () => {
       expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(1, staleToken, 700, 'getEntity', {}, {
         collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
         environmentId: 'env-a',
-      });
+      }, undefined);
       expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(2, refreshedToken, 700, 'getEntity', {}, {
         collectionContext: { visibleCollections: [200, 201], defaultCollectionId: 200 },
         environmentId: 'env-b',
-      });
+      }, undefined);
       expect(scoped._resolveAuthContext().token).toBe(refreshedToken);
       expect(scoped.getDefaultCollectionId()).toBe(200);
       expect(scoped.getVisibleCollections()).toEqual([200, 201]);
@@ -486,7 +488,7 @@ describe('Auth Context', () => {
       expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(2, refreshedToken, 701, 'getEntity', {}, {
         collectionContext: { visibleCollections: [300], defaultCollectionId: 300 },
         environmentId: 'env-c',
-      });
+      }, undefined);
       expect(scoped._resolveAuthContext().token).toBe(refreshedToken);
       expect(scoped.getDefaultCollectionId()).toBe(300);
     });

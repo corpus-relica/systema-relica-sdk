@@ -53,11 +53,12 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
 
       const result = await sdk.states.relateCause(STATE_UID, CAUSE_UID);
 
-      const [, entityUid, methodName, params] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
+      const [, entityUid, methodName, params, , options] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
       expect(entityUid).toBe(STATE_UID);
       expect(methodName).toBe('relateCause');
       expect(params.causeUid).toBe(CAUSE_UID);
-      expect(params.collectionUid).toBe(100);
+      expect(params.collectionUid).toBeUndefined();
+      expect(options).toEqual({ collectionUid: 100 });
       expect(result.factUids).toEqual(MOCK_FACT_UIDS);
     });
   });

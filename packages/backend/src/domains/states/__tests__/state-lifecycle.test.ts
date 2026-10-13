@@ -53,14 +53,15 @@ describe('StateOperations - Lifecycle', () => {
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
       expect(invokeCalls).toHaveLength(1);
 
-      const [, entityUid, methodName, params] = invokeCalls[0].args;
+      const [, entityUid, methodName, params, , options] = invokeCalls[0].args;
       expect(entityUid).toBe(FROM_STATE_UID);
       expect(methodName).toBe('transitionState');
       expect(params.toStateUid).toBe(TO_STATE_UID);
       expect(params.toStateKindUid).toBeUndefined();
       expect(params.viaOccurrenceUid).toBe(VIA_OCCURRENCE_UID);
       expect(params.atMs).toBeUndefined();
-      expect(params.collectionUid).toBe(100);
+      expect(params.collectionUid).toBeUndefined();
+      expect(options).toEqual({ collectionUid: 100 });
 
       expect(result.toStateUid).toBe(TO_STATE_UID);
       expect(result.factUids).toEqual(MOCK_FACT_UIDS);
@@ -141,12 +142,13 @@ describe('StateOperations - Lifecycle', () => {
 
       await sdk.states.exitState(FROM_STATE_UID);
 
-      const [, entityUid, methodName, params] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
+      const [, entityUid, methodName, params, , options] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
       expect(entityUid).toBe(FROM_STATE_UID);
       expect(methodName).toBe('exitState');
       expect(params.atMs).toBeUndefined();
       expect(params.viaOccurrenceUid).toBeUndefined();
-      expect(params.collectionUid).toBe(100);
+      expect(params.collectionUid).toBeUndefined();
+      expect(options).toEqual({ collectionUid: 100 });
     });
 
     it('should forward atMs only', async () => {

@@ -48,8 +48,8 @@ describe('OccurrenceOperations', () => {
       expect(calls[0].args[3]).toEqual({
         name: 'test-occ',
         kindUid: QuintessentialTypes.OCCURRENCE,
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
       expect(result).toBe(OCC_UID);
     });
 
@@ -147,8 +147,8 @@ describe('OccurrenceOperations', () => {
       expect(calls[0].args[3]).toEqual({
         beginMs: 1700000000000,
         endMs: 1700000600000,
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
       expect(result.factUids).toEqual([88001, 88002, 88003]);
     });
 
@@ -196,8 +196,8 @@ describe('OccurrenceOperations', () => {
       expect(calls[0].args[2]).toBe('setOccurrencePoint');
       expect(calls[0].args[3]).toEqual({
         atMs: 1700000000000,
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
       expect(result.factUids).toHaveLength(4);
     });
   });
@@ -230,8 +230,8 @@ describe('OccurrenceOperations', () => {
       expect(calls[0].args[3]).toEqual({
         objectUid: OBJECT_UID,
         involvementRelUid: IS_INVOLVED_IN,
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
       expect(result.factUids).toEqual([MOCK_FACT_UID]);
     });
   });
@@ -291,8 +291,8 @@ describe('OccurrenceOperations', () => {
       expect(calls[0].args[3]).toEqual({
         objectUid: PARTICIPANT_UID,
         involvementRelUid: INVOLVEMENT_AS_PARTICIPANT,
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
       expect(result).toBe(MOCK_FACT_UID);
     });
   });
@@ -367,8 +367,8 @@ describe('OccurrenceOperations', () => {
         name: 'Workshop',
         supertypeUid: QuintessentialTypes.OCCURRENCE,
         description: 'Educational session',
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
     });
 
     it('should omit description when not provided', async () => {
@@ -476,16 +476,16 @@ describe('OccurrenceOperations', () => {
       expect(periodCall.args[3]).toEqual({
         beginMs: 1000000,
         endMs: 2000000,
-        collectionUid: 100,
       });
+      expect(periodCall.args[5]).toEqual({ collectionUid: 100 });
 
       const firstInvolvementCall = calls[2];
       expect(firstInvolvementCall.args[1]).toBe(MOCK_EVENT_UID);
       expect(firstInvolvementCall.args[3]).toEqual({
         objectUid: 123,
         involvementRelUid: INVOLVEMENT_AS_PARTICIPANT,
-        collectionUid: 100,
       });
+      expect(firstInvolvementCall.args[5]).toEqual({ collectionUid: 100 });
     });
 
     it('should skip setOccurrencePeriod when startMs not provided', async () => {

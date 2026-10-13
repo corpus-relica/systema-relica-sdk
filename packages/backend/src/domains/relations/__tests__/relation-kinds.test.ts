@@ -160,8 +160,8 @@ describe('RelationOperations — kind discovery', () => {
         name: 'is connected to',
         supertypeUid: QuintessentialTypes.RELATION,
         description: 'Structural connection',
-        collectionUid: 100,
       });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
     });
 
     it('omits description when not provided', async () => {

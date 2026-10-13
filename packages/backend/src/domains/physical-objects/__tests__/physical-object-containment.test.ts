@@ -50,7 +50,8 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       expect(calls).toHaveLength(1);
       expect(calls[0].args[1]).toBe(TOOL_UID); // item entity
       expect(calls[0].args[2]).toBe('putIn');
-      expect(calls[0].args[3]).toEqual({ containerUid: DRAWER_UID, collectionUid: 100 });
+      expect(calls[0].args[3]).toEqual({ containerUid: DRAWER_UID });
+      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
       expect(result.factUid).toBe(90004);
     });
   });

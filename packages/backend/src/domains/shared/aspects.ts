@@ -68,9 +68,8 @@ export async function addAspect(
       aspectKindUid,
       qualificationUid: data.qualification!,
     };
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await ctx.portal.invokeMethod(token, ownerUid, 'addQualifiedAspect', params);
+    const response = await ctx.portal.invokeMethod(token, ownerUid, 'addQualifiedAspect', params, undefined, { collectionUid });
     result = response.data!;
   } else {
     const scalarKind = data.scalarKind ?? ScalarKinds.RATIONAL_NUMBER;
@@ -83,9 +82,8 @@ export async function addAspect(
     };
     if (data.unit != null) params.unit = data.unit;
     if (data.unitName != null) params.unitName = data.unitName;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
-    const response = await ctx.portal.invokeMethod(token, ownerUid, 'addQuantitativeAspect', params);
+    const response = await ctx.portal.invokeMethod(token, ownerUid, 'addQuantitativeAspect', params, undefined, { collectionUid });
     result = response.data!;
   }
 

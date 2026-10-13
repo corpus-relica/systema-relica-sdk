@@ -47,12 +47,13 @@ describe('OccurrenceOperations - Time-Point Helpers', () => {
 
       const result = await sdk.occurrences.setOccurrenceBegin(OCCURRENCE_UID, AT);
 
-      const [, entityUid, methodName, params] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
+      const [, entityUid, methodName, params, , options] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
       expect(entityUid).toBe(OCCURRENCE_UID);
       expect(methodName).toBe('setOccurrenceBegin');
       expect(params.atMs).toBe(AT);
       expect(params.timeUnit).toBeUndefined();
-      expect(params.collectionUid).toBe(100);
+      expect(params.collectionUid).toBeUndefined();
+      expect(options).toEqual({ collectionUid: 100 });
 
       expect(result.factUids).toEqual(MOCK_FACT_UIDS);
     });
@@ -84,11 +85,12 @@ describe('OccurrenceOperations - Time-Point Helpers', () => {
 
       await sdk.occurrences.setOccurrenceEnd(OCCURRENCE_UID, AT);
 
-      const [, entityUid, methodName, params] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
+      const [, entityUid, methodName, params, , options] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
       expect(entityUid).toBe(OCCURRENCE_UID);
       expect(methodName).toBe('setOccurrenceEnd');
       expect(params.atMs).toBe(AT);
-      expect(params.collectionUid).toBe(100);
+      expect(params.collectionUid).toBeUndefined();
+      expect(options).toEqual({ collectionUid: 100 });
     });
 
     it('should pass a State UID through (dual-mount)', async () => {

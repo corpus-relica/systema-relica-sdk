@@ -109,13 +109,14 @@ export class AspectOperations extends DomainOperations {
       supertypeUid: QuintessentialTypes.ASPECT,
     };
     if (data.description) params.description = data.description;
-    if (collectionUid != null) params.collectionUid = collectionUid;
 
     const response = await this.portal.invokeMethod(
       token,
       QuintessentialTypes.ASPECT,
       'createKind',
-      params
+      params,
+      undefined,
+      { collectionUid }
     );
 
     const newKindUid = response.data?.entityUid;

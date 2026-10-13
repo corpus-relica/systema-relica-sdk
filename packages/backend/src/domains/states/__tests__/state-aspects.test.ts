@@ -57,14 +57,15 @@ describe('StateOperations - Aspect Operations', () => {
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
       expect(invokeCalls).toHaveLength(1);
 
-      const [, entityUid, methodName, params] = invokeCalls[0].args;
+      const [, entityUid, methodName, params, , options] = invokeCalls[0].args;
       expect(entityUid).toBe(STATE_UID);
       expect(methodName).toBe('addQuantitativeAspect');
       expect(params.aspectKindUid).toBe(ASPECT_KIND_UID);
       expect(params.valueStr).toBe('500');
       expect(params.scalarKind).toBe(ScalarKinds.RATIONAL_NUMBER);
       expect(params.unit).toBe(920247);
-      expect(params.collectionUid).toBe(100);
+      expect(params.collectionUid).toBeUndefined();
+      expect(options).toEqual({ collectionUid: 100 });
 
       expect(result.aspectUid).toBe(MOCK_ASPECT_UID);
       expect(result.factUid).toBe(MOCK_FACT_UID);
@@ -101,12 +102,13 @@ describe('StateOperations - Aspect Operations', () => {
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
       expect(invokeCalls).toHaveLength(1);
 
-      const [, entityUid, methodName, params] = invokeCalls[0].args;
+      const [, entityUid, methodName, params, , options] = invokeCalls[0].args;
       expect(entityUid).toBe(STATE_UID);
       expect(methodName).toBe('addQualifiedAspect');
       expect(params.aspectKindUid).toBe(ASPECT_KIND_UID);
       expect(params.qualificationUid).toBe(QUALIFICATION_UID);
-      expect(params.collectionUid).toBe(100);
+      expect(params.collectionUid).toBeUndefined();
+      expect(options).toEqual({ collectionUid: 100 });
 
       expect(result.aspectUid).toBe(MOCK_ASPECT_UID);
       expect(result.factUid).toBe(MOCK_FACT_UID);
