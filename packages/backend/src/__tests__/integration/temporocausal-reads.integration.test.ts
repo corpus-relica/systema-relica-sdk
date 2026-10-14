@@ -7,9 +7,10 @@
  * methods + interpreter fan-out).
  *
  * Acceptance criteria from systema-relica-sdk#161:
- * - AC #1: `sdk.states.getCauses(occurrenceUid)` works — proves
- *   supertype-walk dispatch (method registered on State; Occurrence
- *   reaches via taxonomy walk).
+ * - AC #1: `sdk.states.getCauses(stateUid)` returns the occurrence that
+ *   caused it; `sdk.occurrences.getEffects(occurrenceUid)` (on Occurrence
+ *   only since systema-relica#1302) returns the state. unrelateCause takes
+ *   the cause and answers what it removed (#184).
  * - AC #2: `sdk.occurrences.getPoint(uid)` returns a hydrated point for
  *   point-anchored occurrences and an empty array for period-anchored
  *   ones (discrimination between 4800 and 4872 shapes).
@@ -141,11 +142,9 @@ describe('Temporocausal Reads Integration Tests (#161)', () => {
       expect(causeUids).toContain(closingEventUid);
     }, 30000);
 
-    test('getEffects returns empty for an entity with no effects', async () => {
-      const effects = await sdk.states.getEffects(closingEventUid);
-      // closingEventUid has no recorded effects yet (we wired it as a cause,
-      // not as an effect). Just assert the call succeeds and returns an array.
-      expect(Array.isArray(effects)).toBe(true);
+    test('occurrences.getEffects returns the state the occurrence caused', async () => {
+      const effects = await sdk.occurrences.getEffects(closingEventUid);
+      expect(effects.map((e) => e._uid)).toContain(closedStateUid);
     }, 30000);
   });
 
@@ -251,6 +250,33 @@ describe('Temporocausal Reads Integration Tests (#161)', () => {
         IS_INVOLVED_IN
       );
       expect(Array.isArray(occurrences)).toBe(true);
+    }, 30000);
+  });
+
+  // Last: these remove the scaffold's causal facts.
+  describe('Removing causes (#184)', () => {
+    test('unrelateCause removes exactly the 1922 fact and answers it', async () => {
+      const { removed } = await sdk.states.unrelateCause(closedStateUid, closingEventUid);
+      expect(removed).toHaveLength(1);
+      expect(removed[0].lh._uid).toBe(closingEventUid);
+      expect(removed[0].rel._uid).toBe(1922);
+      expect(removed[0].rh._uid).toBe(closedStateUid);
+
+      // Nothing left to remove; the transition's cause of begin (4671) stays
+      expect(await sdk.states.unrelateCause(closedStateUid, closingEventUid)).toEqual({ removed: [] });
+    }, 30000);
+
+    test("removeCauseBeginOf / removeCauseEndOf remove the transition's 4671 / 4672 facts", async () => {
+      // transitionState recorded the closing event as the cause of the
+      // closed state's begin and of the open state's end
+      const begin = await sdk.occurrences.removeCauseBeginOf(closingEventUid, closedStateUid);
+      expect(begin.removed.map((f) => f.rel._uid)).toEqual([4671]);
+
+      const end = await sdk.occurrences.removeCauseEndOf(closingEventUid, openStateUid);
+      expect(end.removed.map((f) => f.rel._uid)).toEqual([4672]);
+
+      expect(await sdk.occurrences.removeCauseBeginOf(closingEventUid, closedStateUid)).toEqual({ removed: [] });
+      expect(await sdk.occurrences.removeCauseEndOf(closingEventUid, openStateUid)).toEqual({ removed: [] });
     }, 30000);
   });
 });

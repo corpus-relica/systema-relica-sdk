@@ -1,9 +1,17 @@
 # ADR-001: Bidirectional Relation Traversal API Pattern
 
 **Date**: 2026-01-22
-**Status**: Accepted
+**Status**: Superseded for connections (4.0.0, #184)
 **Context**: Adding `connectedTo` (inbound connections) to PHYSICAL_OBJECT_SPEC revealed need for bidirectional relation traversal
 **Decision**: Use direction parameter pattern with typed union for all bidirectional relations
+
+> **Superseded for connections (2026-10-14, #184).** Since systema-relica#1302
+> only connection assemblies (340022) can be on the left of 1487, so an
+> object's "outbound connections" no longer exist. Backend
+> `getConnections(uid)` answers the assemblies on a thing; `getConnected(assemblyUid)`
+> answers what an assembly joins; the `direction` option is gone. The
+> pattern below still describes the frontend's cache-only readers
+> (`getConnections(direction)`, `getLocation(direction)`).
 
 ## Context
 

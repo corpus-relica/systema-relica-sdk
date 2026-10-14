@@ -87,21 +87,6 @@ describe('PhysicalObjectOperations - State Lifecycle', () => {
 
       expect(result.stateUid).toBe(MOCK_STATE_UID);
     });
-
-    it('should forward explicit timeUnit when provided', async () => {
-      const { sdk, mockPortalClient } = createSdk();
-      const CUSTOM_TIME_UNIT = 999;
-
-      await sdk.physicalObjectOps.enterStateAt(
-        PO_UID,
-        STATE_KIND_UID,
-        1700000000000,
-        CUSTOM_TIME_UNIT
-      );
-
-      const [, , , params] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
-      expect(params.timeUnit).toBe(CUSTOM_TIME_UNIT);
-    });
   });
 
   describe('getStates() — runtime variant (#161)', () => {

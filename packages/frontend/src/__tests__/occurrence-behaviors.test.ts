@@ -55,19 +55,7 @@ describe('Frontend Occurrence Behaviors', () => {
       expect(mockBackend.sentCommands).toContainEqual({
         type: EntityCommandType.SET_OCCURRENCE_BEGIN,
         entityUid: 44001,
-        args: { atMs: 1700000000000, timeUnit: undefined },
-      });
-    });
-
-    it('should forward explicit timeUnit', async () => {
-      const occ = createOccurrence();
-      mockBackend.mockResponse({ factUids: [77001] }, EntityCommandType.SET_OCCURRENCE_BEGIN);
-
-      await (occ as any).setBegin(1700000000000, 999);
-
-      expect(mockBackend.sentCommands[0].args).toEqual({
-        atMs: 1700000000000,
-        timeUnit: 999,
+        args: { atMs: 1700000000000 },
       });
     });
   });
@@ -82,7 +70,7 @@ describe('Frontend Occurrence Behaviors', () => {
       expect(mockBackend.sentCommands).toContainEqual({
         type: EntityCommandType.SET_OCCURRENCE_END,
         entityUid: 44001,
-        args: { atMs: 1700000003600, timeUnit: undefined },
+        args: { atMs: 1700000003600 },
       });
     });
   });

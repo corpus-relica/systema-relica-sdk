@@ -10,10 +10,9 @@
  *   runtime, not from the deleted pull-update-persist plumbing)
  * - AC #3: `removeParticipant(occurrenceUid, participantUid)` works against
  *   current archivist (archivist #702 query-based signature)
- * - AC #4: `addInvolvement` on an Occurrence and on a PhysicalObject both
- *   produce the same underlying fact (dual-perspective symmetry — one fact
- *   reachable from both sides)
- * - AC #5: 3-way coexistence — performer + subject + input involvements on
+ * - AC #4: `addInvolvement` (an occurrence method only since
+ *   systema-relica#1302) writes one fact, reachable from both sides
+ * - AC #5: 3-way coexistence — participant + concerned + input involvements on
  *   one occurrence, all reachable via getInvolvements with the matching
  *   involvement subtype relation
  */
@@ -33,11 +32,13 @@ import {
   TestEntitySpec,
 } from './test-setup';
 
-// Involvement subtypes (per archivist documentation)
-const INVOLVEMENT_AS_SUBJECT = 5478;
-const INVOLVEMENT_AS_INPUT = 5479;
+// Involvement subtypes: subtypes of 4767 "involvement in an occurrence".
+// (5478 is a physical-object-to-physical-object relation and 5479 the
+// role "counterpart"; neither is an involvement.)
+const INVOLVEMENT_AS_CONCERNED = 4760;
+const INVOLVEMENT_AS_INPUT = 4785;
 
-describe('Atomic Occurrence Writes + Dual-Perspective Involvement Integration (#162)', () => {
+describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
   const testEntityUids: number[] = [];
@@ -149,71 +150,40 @@ describe('Atomic Occurrence Writes + Dual-Perspective Involvement Integration (#
     }, 30000);
   });
 
-  describe('AC #4: dual-perspective involvement symmetry', () => {
-    test('addInvolvement on occurrence and on PO both produce the same fact', async () => {
+  describe('AC #4: an involvement is readable from both sides', () => {
+    test('addInvolvement on the occurrence is seen from the occurrence and the object', async () => {
       const suffix = Date.now();
       const entities = await createTestEntities(portalClient, [
         { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-po-occ-${suffix}` },
-        { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-po-po-${suffix}` },
       ]);
       for (const e of entities) testEntityUids.push(e.uid);
-      const [poForOccPath, poForPoPath] = entities.map((e) => e.uid);
+      const poUid = entities[0].uid;
 
-      const occA = await sdk.occurrences.createOccurrence(
-        `test-occ-perspective-a-${suffix}`
-      );
-      const occB = await sdk.occurrences.createOccurrence(
-        `test-occ-perspective-b-${suffix}`
-      );
-      testEntityUids.push(occA, occB);
+      const occUid = await sdk.occurrences.createOccurrence(`test-occ-perspective-${suffix}`);
+      testEntityUids.push(occUid);
 
-      // Path A: occurrence-perspective add
-      const occPathResult = await sdk.occurrences.addInvolvement(
-        occA,
-        poForOccPath,
-        IS_INVOLVED_IN
-      );
-      expect(occPathResult.factUids.length).toBeGreaterThan(0);
+      // addInvolvement is an occurrence method only (systema-relica#1302)
+      const result = await sdk.occurrences.addInvolvement(occUid, poUid, IS_INVOLVED_IN);
+      expect(result.factUids.length).toBeGreaterThan(0);
 
-      // Path B: PO-perspective add (mirror)
-      const poPathResult = await sdk.physicalObjectOps.addInvolvement(
-        poForPoPath,
-        occB,
-        IS_INVOLVED_IN
-      );
-      expect(poPathResult.factUids.length).toBeGreaterThan(0);
+      const forward = await sdk.occurrences.getInvolvements(occUid, IS_INVOLVED_IN);
+      expect(forward.map((e) => e._uid)).toContain(poUid);
 
-      // Symmetry check: each fact is reachable from BOTH sides.
-      const occAForwardView = await sdk.occurrences.getInvolvements(occA, IS_INVOLVED_IN);
-      expect(occAForwardView.map((e) => e._uid)).toContain(poForOccPath);
-
-      const poForOccPathReverseView = await sdk.occurrences.getOccurrencesFor(
-        poForOccPath,
-        IS_INVOLVED_IN
-      );
-      expect(poForOccPathReverseView.map((e) => e._uid)).toContain(occA);
-
-      const occBForwardView = await sdk.occurrences.getInvolvements(occB, IS_INVOLVED_IN);
-      expect(occBForwardView.map((e) => e._uid)).toContain(poForPoPath);
-
-      const poForPoPathReverseView = await sdk.occurrences.getOccurrencesFor(
-        poForPoPath,
-        IS_INVOLVED_IN
-      );
-      expect(poForPoPathReverseView.map((e) => e._uid)).toContain(occB);
-    }, 45000);
+      const reverse = await sdk.occurrences.getOccurrencesFor(poUid, IS_INVOLVED_IN);
+      expect(reverse.map((e) => e._uid)).toContain(occUid);
+    }, 30000);
   });
 
-  describe('AC #5: 3-way coexistence — performer + subject + input on one occurrence', () => {
+  describe('AC #5: 3-way coexistence — participant + concerned + input on one occurrence', () => {
     test('three involvement subtypes coexist and are independently queryable', async () => {
       const suffix = Date.now();
       const entities = await createTestEntities(portalClient, [
         { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-performer-${suffix}` },
-        { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-subject-${suffix}` },
+        { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-concerned-${suffix}` },
         { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-input-${suffix}` },
       ]);
       for (const e of entities) testEntityUids.push(e.uid);
-      const [performerUid, subjectUid, inputUid] = entities.map((e) => e.uid);
+      const [performerUid, concernedUid, inputUid] = entities.map((e) => e.uid);
 
       const occUid = await sdk.occurrences.createOccurrence(
         `test-3way-occ-${suffix}`
@@ -225,7 +195,7 @@ describe('Atomic Occurrence Writes + Dual-Perspective Involvement Integration (#
         performerUid,
         INVOLVEMENT_AS_PARTICIPANT
       );
-      await sdk.occurrences.addInvolvement(occUid, subjectUid, INVOLVEMENT_AS_SUBJECT);
+      await sdk.occurrences.addInvolvement(occUid, concernedUid, INVOLVEMENT_AS_CONCERNED);
       await sdk.occurrences.addInvolvement(occUid, inputUid, INVOLVEMENT_AS_INPUT);
 
       // Per-subtype queries should surface only that subtype's involvement.
@@ -235,11 +205,11 @@ describe('Atomic Occurrence Writes + Dual-Perspective Involvement Integration (#
       );
       expect(performers.map((e) => e._uid)).toContain(performerUid);
 
-      const subjects = await sdk.occurrences.getInvolvements(
+      const concerned = await sdk.occurrences.getInvolvements(
         occUid,
-        INVOLVEMENT_AS_SUBJECT
+        INVOLVEMENT_AS_CONCERNED
       );
-      expect(subjects.map((e) => e._uid)).toContain(subjectUid);
+      expect(concerned.map((e) => e._uid)).toContain(concernedUid);
 
       const inputs = await sdk.occurrences.getInvolvements(
         occUid,
@@ -280,32 +250,6 @@ describe('Atomic Occurrence Writes + Dual-Perspective Involvement Integration (#
 
       const after = await sdk.occurrences.getInvolvements(occUid, IS_INVOLVED_IN);
       expect(after.map((e) => e._uid)).not.toContain(poUid);
-    }, 30000);
-  });
-
-  describe('PO-perspective removeInvolvement (dual-mount symmetry)', () => {
-    test('removes via PO side and the fact is gone from both views', async () => {
-      const suffix = Date.now();
-      const entities = await createTestEntities(portalClient, [
-        { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-poRm-po-${suffix}` },
-      ]);
-      for (const e of entities) testEntityUids.push(e.uid);
-      const poUid = entities[0].uid;
-
-      const occUid = await sdk.occurrences.createOccurrence(
-        `test-poRm-occ-${suffix}`
-      );
-      testEntityUids.push(occUid);
-
-      await sdk.physicalObjectOps.addInvolvement(poUid, occUid, IS_INVOLVED_IN);
-
-      await sdk.physicalObjectOps.removeInvolvement(poUid, occUid, IS_INVOLVED_IN);
-
-      const occSideView = await sdk.occurrences.getInvolvements(occUid, IS_INVOLVED_IN);
-      expect(occSideView.map((e) => e._uid)).not.toContain(poUid);
-
-      const poSideView = await sdk.occurrences.getOccurrencesFor(poUid, IS_INVOLVED_IN);
-      expect(poSideView.map((e) => e._uid)).not.toContain(occUid);
     }, 30000);
   });
 });

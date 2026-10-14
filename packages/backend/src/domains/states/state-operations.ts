@@ -15,6 +15,7 @@ import {
   EntityData,
   QuintessentialTypes,
   IS_SPECIALIZATION_OF,
+  RemoveResult,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { addAspect as addAspectFn, AspectOperationsContext } from '../shared/aspects';
@@ -153,8 +154,11 @@ export class StateOperations extends DomainOperations {
    *
    * @param stateUid - UID of the state
    * @param aspectKindUid - UID of the aspect kind
-   * @param data - Aspect data (value + scalarKind + unit, OR qualification)
+   * @param data - Aspect data (value + unit, OR qualification)
    * @returns Created aspect UID and relation fact UID
+   * @throws MethodInvokeError when the aspect kind's category isn't exactly
+   *   aspect (790229), e.g. a role or information kind: the platform refuses
+   *   it with a 422 (systema-relica#1268)
    *
    * @example
    * // Qualified temporal aspect: state is currently soot-stained
@@ -165,7 +169,6 @@ export class StateOperations extends DomainOperations {
    * // Quantitative temporal aspect: state has temperature 500°C
    * await sdk.states.addAspect(stateUid, temperatureKindUid, {
    *   value: 500,
-   *   scalarKind: 928234,
    *   unit: 920247, // celsius
    * });
    */
@@ -174,46 +177,35 @@ export class StateOperations extends DomainOperations {
     aspectKindUid: number,
     data: {
       value?: any;
-      scalarKind?: number;
       unit?: number;
       unitName?: string;
       qualification?: number;
-      name?: string;
     }
   ): Promise<{ aspectUid: number; factUid: number }> {
     return addAspectFn(this.operationContext, stateUid, aspectKindUid, data);
   }
 
   /**
-   * Remove an aspect from a state with cascade delete
+   * Remove an aspect from a state
    *
-   * Delegates to the archivist method runtime which handles:
-   * 1. Deprecates the "has as aspect" relation fact
-   * 2. Queries and deletes any value entities
-   * 3. Deletes the aspect entity
+   * Invoked on the state: removes the aspect it has (`state > =1727 >
+   * aspect`) with its classification and value, and the aspect's number only
+   * when nothing else uses it. Not this state's aspect: removes nothing
+   * (systema-relica#1315).
    *
-   * Dispatched on the STATE quintessential type UID — the method is
-   * fact-scoped, not entity-scoped, so no stateUid parameter is needed.
-   *
-   * @param factUid - UID of the "has as aspect" (1727) relation fact
-   * @param aspectUid - UID of the aspect entity to delete
+   * @param stateUid - UID of the state that has the aspect
+   * @param aspectUid - UID of the aspect to remove
+   * @returns The `has as aspect` fact removed; empty when it wasn't this state's aspect
    *
    * @example
    * const aspects = await sdk.states.getAspects(stateUid);
    * const soot = aspects.find(a => a.name === 'sootiness');
-   * await sdk.states.removeAspect(soot._factUid, soot._uid);
+   * await sdk.states.removeAspect(stateUid, soot._uid);
    */
-  async removeAspect(factUid: number, aspectUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.STATE, 'removeAspect', {
-      factUid,
-      aspectUid,
-    });
-
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+  async removeAspect(stateUid: number, aspectUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(stateUid, 'removeAspect', { aspectUid }, aspectUid);
   }
+
 
   /**
    * Get all aspects of a state
@@ -396,10 +388,10 @@ export class StateOperations extends DomainOperations {
   // ============================================================
   // Causal links (archivist #705)
   //
-  // `relateCause` / `unrelateCause` and `getCauses` / `getEffects` are
-  // registered on STATE only; Occurrence (193671) is a subtype of State per
-  // Gellish, so dispatch reaches these methods for occurrence entities via
-  // the supertype walk. Same uid can be a State or an Occurrence.
+  // `relateCause` / `unrelateCause` and `getCauses` are individual methods
+  // of STATE (790123); Occurrence (193671) is a subtype of State, so they
+  // work on occurrences too. `getEffects` is on Occurrence only:
+  // `occurrences.getEffects`.
   // ============================================================
 
   /**
@@ -428,26 +420,26 @@ export class StateOperations extends DomainOperations {
   }
 
   /**
-   * Remove a causal relation by deprecating the 1922 `has as cause` fact.
+   * Remove that a state or occurrence was caused by `causeUid`
    *
-   * @param factUid - UID of the fact to deprecate (obtain via pull / query)
+   * Removes the `cause > =1922 > effect` fact (exactly 1922; cause of begin
+   * 4671 and cause of end 4672 stay, see `occurrences.removeCauseBeginOf` /
+   * `removeCauseEndOf`). Inverse of `relateCause`.
+   *
+   * @param effectUid - UID of the state or occurrence that was caused
+   * @param causeUid - UID of the cause to unlink
+   * @returns The causal facts removed; empty when causeUid wasn't its cause
    */
-  async unrelateCause(factUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.STATE, 'unrelateCause', {
-      factUid,
-    });
-
-    // Fact-scoped removal — clear all cache (we don't know which entities were affected).
-    await this.sdk.clearCache();
+  async unrelateCause(effectUid: number, causeUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(effectUid, 'unrelateCause', { causeUid }, causeUid);
   }
+
 
   /**
    * Get causes of this state or occurrence (forward 1922).
    *
-   * Works for both State and Occurrence UIDs — archivist registers the
-   * method on State, Occurrence reaches it via supertype walk.
+   * Works for both State and Occurrence UIDs: the method is on State, and
+   * Occurrence is a subtype of State.
    *
    * @param uid - State or Occurrence UID
    * @returns Array of cause entities (states or occurrences)
@@ -458,19 +450,7 @@ export class StateOperations extends DomainOperations {
     return extractResolvedEntities(response.data);
   }
 
-  /**
-   * Get effects of this state or occurrence (reverse 1922).
-   *
-   * Works for both State and Occurrence UIDs — same dispatch as `getCauses`.
-   *
-   * @param uid - State or Occurrence UID
-   * @returns Array of effect entities (states or occurrences)
-   */
-  async getEffects(uid: number): Promise<EntityData[]> {
-    const { token } = this.getMethodInvocationContext();
-    const response = await this.portal.invokeMethod(token, uid, 'getEffects', {});
-    return extractResolvedEntities(response.data);
-  }
+
 
   // ============================================================
   // Transition reads (archivist #706)

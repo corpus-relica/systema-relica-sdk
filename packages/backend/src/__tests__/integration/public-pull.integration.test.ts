@@ -22,7 +22,6 @@ import {
 const PHYSICAL_OBJECT_KIND = 730044;
 const WIDTH_KIND_UID = 550464;
 const CM_UNIT = 570399;
-const SCALAR_RATIONAL = 928234;
 
 const HAS_AS_ASPECT = 1727;
 const IS_CLASSIFIED_AS = 1225;
@@ -60,9 +59,7 @@ describe('sdk.pull(uid, spec) Integration Tests', () => {
       WIDTH_KIND_UID,
       {
         value: 120,
-        scalarKind: SCALAR_RATIONAL,
         unit: CM_UNIT,
-        name: 'width-public-pull',
       }
     );
     widthAspectUid = result.aspectUid;
@@ -74,7 +71,7 @@ describe('sdk.pull(uid, spec) Integration Tests', () => {
   afterAll(async () => {
     if (widthFactUid && widthAspectUid) {
       try {
-        await sdk.physicalObjectOps.removeAspect(widthFactUid, widthAspectUid);
+        await sdk.physicalObjectOps.removeAspect(tableUid, widthAspectUid);
       } catch (_) { /* ignore */ }
     }
     await cleanupTestEntities(portalClient, testEntityUids);

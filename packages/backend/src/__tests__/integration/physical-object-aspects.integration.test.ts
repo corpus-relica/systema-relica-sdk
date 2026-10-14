@@ -24,7 +24,6 @@ const WIDTH_ASPECT_KIND = 550464;
 const HEIGHT_ASPECT_KIND = 550465;
 
 // Scalar kinds for values
-const SCALAR_RATIONAL_TWO_DECIMALS = 928234;
 
 // Unit of measure UIDs
 const CM_UNIT = 570399;
@@ -78,9 +77,7 @@ describe('Physical Object Aspect Integration Tests', () => {
         WIDTH_ASPECT_KIND,
         {
           value: 120,
-          scalarKind: SCALAR_RATIONAL_TWO_DECIMALS,
           unit: CM_UNIT,
-          name: 'table-width',
         }
       );
 
@@ -148,9 +145,9 @@ describe('Physical Object Aspect Integration Tests', () => {
       expect(value?.uom_uid?.value).toBe(CM_UNIT);
     });
 
-    test('should remove aspect with cascade delete using factUid', async () => {
-      // Remove the aspect using factUid + aspectUid
-      await sdk.physicalObjectOps.removeAspect(createdFactUid, createdAspectUid);
+    test('should remove aspect with cascade delete by owner and aspect', async () => {
+      // Remove the aspect, invoked on its owner
+      await sdk.physicalObjectOps.removeAspect(tableUid, createdAspectUid);
 
       // Verify aspect is no longer attached
       const hasResult = await sdk.physicalObjectOps.hasAspect(tableUid, createdAspectUid);
@@ -181,7 +178,7 @@ describe('Physical Object Aspect Integration Tests', () => {
       const widthResult = await sdk.physicalObjectOps.addAspect(
         tableUid,
         WIDTH_ASPECT_KIND,
-        { value: 100, name: 'width-multi' }
+        { value: 100 }
       );
       widthUid = widthResult.aspectUid;
       widthFactUid = widthResult.factUid;
@@ -189,7 +186,7 @@ describe('Physical Object Aspect Integration Tests', () => {
       const heightResult = await sdk.physicalObjectOps.addAspect(
         tableUid,
         HEIGHT_ASPECT_KIND,
-        { value: 75, name: 'height-multi' }
+        { value: 75 }
       );
       heightUid = heightResult.aspectUid;
       heightFactUid = heightResult.factUid;
@@ -198,12 +195,12 @@ describe('Physical Object Aspect Integration Tests', () => {
     afterAll(async () => {
       // Clean up aspects using factUid + aspectUid
       try {
-        await sdk.physicalObjectOps.removeAspect(widthFactUid, widthUid);
+        await sdk.physicalObjectOps.removeAspect(tableUid, widthUid);
       } catch (e) {
         // Ignore if already removed
       }
       try {
-        await sdk.physicalObjectOps.removeAspect(heightFactUid, heightUid);
+        await sdk.physicalObjectOps.removeAspect(tableUid, heightUid);
       } catch (e) {
         // Ignore if already removed
       }
@@ -237,7 +234,7 @@ describe('Physical Object Aspect Integration Tests', () => {
       const result1 = await sdk.physicalObjectOps.addAspect(
         tableUid,
         WIDTH_ASPECT_KIND,
-        { value: 50, name: 'lifecycle-test' }
+        { value: 50 }
       );
       expect(result1.aspectUid).toBeGreaterThan(0);
 
@@ -246,7 +243,7 @@ describe('Physical Object Aspect Integration Tests', () => {
       expect(has1.hasAspect).toBe(true);
 
       // Remove aspect using factUid + aspectUid
-      await sdk.physicalObjectOps.removeAspect(result1.factUid, result1.aspectUid);
+      await sdk.physicalObjectOps.removeAspect(tableUid, result1.aspectUid);
 
       // Verify removed
       const has2 = await sdk.physicalObjectOps.hasAspect(tableUid, result1.aspectUid);
@@ -256,7 +253,7 @@ describe('Physical Object Aspect Integration Tests', () => {
       const result2 = await sdk.physicalObjectOps.addAspect(
         tableUid,
         WIDTH_ASPECT_KIND,
-        { value: 60, name: 'lifecycle-test-2' }
+        { value: 60 }
       );
       expect(result2.aspectUid).toBeGreaterThan(0);
       expect(result2.aspectUid).not.toBe(result1.aspectUid);
@@ -266,7 +263,7 @@ describe('Physical Object Aspect Integration Tests', () => {
       expect(has3.hasAspect).toBe(true);
 
       // Clean up
-      await sdk.physicalObjectOps.removeAspect(result2.factUid, result2.aspectUid);
+      await sdk.physicalObjectOps.removeAspect(tableUid, result2.aspectUid);
     });
   });
 

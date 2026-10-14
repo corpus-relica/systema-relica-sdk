@@ -20,9 +20,6 @@ export function mapResolvedToEntityData(resolved: ResolvedEntity): EntityData {
     ...model,
     _uid: resolved.uid ?? model._uid,
     _taxonomy: model._taxonomy ?? [],
-    // Attach the relation fact UID from the query that found this entity.
-    // This is the fact UID needed for removal operations (takeOut, disconnect, etc.).
-    ...(resolved._queryFactUid != null ? { _factUid: resolved._queryFactUid } : {}),
   };
 }
 

@@ -3,13 +3,13 @@
  *
  * Kind-agnostic aspect lifecycle helpers used by multiple domains.
  *
- * Archivist's `addQualifiedAspect` / `addQuantitativeAspect` methods are
- * dual-registered on PHYSICAL_OBJECT (730044) and STATE (790123) — the same
- * payload shape works for both. Consumers dispatch on whichever entity UID
- * owns the aspect.
+ * Archivist's `addQualifiedAspect` / `addQuantitativeAspect` are individual
+ * methods wired on physical object (730044), individual object (730067) and
+ * state (790123), with the same params on each. They're invoked on the
+ * individual that owns the aspect.
  */
 
-import { ScalarKinds, MethodInvokeResult } from '@corpus-relica/sdk-protocol';
+import { MethodInvokeResult } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /**
@@ -37,11 +37,13 @@ export interface AspectOperationsContext {
  * @param aspectKindUid - UID of the aspect kind (e.g., 550464 for width)
  * @param data - Aspect data
  * @param data.value - Value for quantified aspects
- * @param data.scalarKind - Scalar kind UID (rational number, integer, etc.)
  * @param data.unit - Unit of measure UID
+ * @param data.unitName - Unit name, when the unit is given by name
  * @param data.qualification - Qualification UID for qualified aspects
- * @param data.name - Optional aspect name
  * @returns Created aspect UID and relation fact UID
+ * @throws MethodInvokeError when the aspect kind's category isn't exactly
+ *   aspect (790229), e.g. a role or information kind: the platform refuses
+ *   it with a 422 (systema-relica#1268)
  */
 export async function addAspect(
   ctx: AspectOperationsContext,
@@ -49,11 +51,9 @@ export async function addAspect(
   aspectKindUid: number,
   data: {
     value?: any;
-    scalarKind?: number;
     unit?: number;
     unitName?: string;
     qualification?: number;
-    name?: string;
   }
 ): Promise<{ aspectUid: number; factUid: number }> {
   const authContext = ctx.sdk._resolveAuthContext();
@@ -72,13 +72,11 @@ export async function addAspect(
     const response = await ctx.portal.invokeMethod(token, ownerUid, 'addQualifiedAspect', params, undefined, { collectionUid });
     result = response.data!;
   } else {
-    const scalarKind = data.scalarKind ?? ScalarKinds.RATIONAL_NUMBER;
     const valueStr = data.value != null ? String(data.value) : '0';
 
     const params: Record<string, unknown> = {
       aspectKindUid,
       valueStr,
-      scalarKind,
     };
     if (data.unit != null) params.unit = data.unit;
     if (data.unitName != null) params.unitName = data.unitName;

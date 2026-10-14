@@ -267,13 +267,12 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * `setOccurrenceBegin` method (dual-mounted on Occurrence and State).
      *
      * @param atMs - Epoch milliseconds marking the begin point
-     * @param timeUnit - Optional time unit
      */
-    async setBegin(this: SemanticEntity, atMs: number, timeUnit?: number): Promise<void> {
+    async setBegin(this: SemanticEntity, atMs: number): Promise<void> {
       const command: EntityCommand = {
         type: EntityCommandType.SET_OCCURRENCE_BEGIN,
         entityUid: this.getUid(),
-        args: { atMs, timeUnit },
+        args: { atMs },
       };
 
       await this._sdk.executeCommand(command);
@@ -286,13 +285,12 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * `setOccurrenceEnd` method (dual-mounted on Occurrence and State).
      *
      * @param atMs - Epoch milliseconds marking the end point
-     * @param timeUnit - Optional time unit
      */
-    async setEnd(this: SemanticEntity, atMs: number, timeUnit?: number): Promise<void> {
+    async setEnd(this: SemanticEntity, atMs: number): Promise<void> {
       const command: EntityCommand = {
         type: EntityCommandType.SET_OCCURRENCE_END,
         entityUid: this.getUid(),
-        args: { atMs, timeUnit },
+        args: { atMs },
       };
 
       await this._sdk.executeCommand(command);
@@ -379,14 +377,19 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
-    async removePart(this: SemanticEntity, factUid: number) {
+    /**
+     * Remove a part from this whole (1190, exactly)
+     *
+     * @param partUid - UID of the part that is no longer part of this whole
+     */
+    async removePart(this: SemanticEntity, partUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.REMOVE_PART,
         entityUid: this.getUid(),
-        args: { factUid }
+        args: { partUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('parts', factUid);
+      const rollback = this._optimisticallyRemoveFromArray('parts', partUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -397,6 +400,15 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
+    /**
+     * Connect this connection assembly to a physical object (1487)
+     *
+     * Only connection assemblies (340022) can connect: the platform refuses
+     * `connect` on any other physical object (systema-relica#1302). Two
+     * objects are connected through an assembly that connects to each.
+     *
+     * @param targetUid - UID of the physical object this assembly connects to
+     */
     async connect(this: SemanticEntity, targetUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.CONNECT,
@@ -421,9 +433,14 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * Retrieves connected entities with support for directional traversal.
      * Accesses local entity data fields populated by backend SDK.
      *
+     * Only a connection assembly has outbound connections: what it connects.
+     * Any other physical object's connections are inbound: the assemblies
+     * connected to it (backend: `physicalObjectOps.getConnected` /
+     * `getConnections`).
+     *
      * @param direction - Direction of relation traversal (default: 'outbound')
-     *   - 'outbound': Entities this object connects to (uses 'connections' field)
-     *   - 'inbound': Entities connecting to this object (uses 'connected' field)
+     *   - 'outbound': What this assembly connects (uses 'connections' field)
+     *   - 'inbound': Assemblies connected to this object (uses 'connected' field)
      *   - 'both': All connections in both directions (merged and deduplicated)
      * @returns Array of connected SemanticEntity instances
      *
@@ -463,20 +480,31 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       return [];
     },
 
-    async disconnect(this: SemanticEntity, factUid: number) {
+    /**
+     * Disconnect this physical object from another (1487, either direction)
+     *
+     * Optimistically drops `targetUid` from both `connections` and
+     * `connected`, rolling back if the backend fails.
+     *
+     * @param targetUid - UID of the thing at the other end of the connection
+     */
+    async disconnect(this: SemanticEntity, targetUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.DISCONNECT,
         entityUid: this.getUid(),
-        args: { factUid }
+        args: { targetUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('connections', factUid);
+      const rollbackOutbound = this._optimisticallyRemoveFromArray('connections', targetUid);
+      const rollbackInbound = this._optimisticallyRemoveFromArray('connected', targetUid);
 
       try {
         await this._sdk.executeCommand(command);
         this._confirmOptimisticRemove('connections');
+        this._confirmOptimisticRemove('connected');
       } catch (error) {
-        rollback();
+        rollbackInbound();
+        rollbackOutbound();
         throw error;
       }
     },
@@ -558,14 +586,20 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    async takeOut(this: SemanticEntity, factUid: number) {
+    /**
+     * Take an item out of this container (4692, exactly)
+     *
+     * @param itemUid - UID of the item taken out
+     */
+    async takeOut(this: SemanticEntity, itemUid: number) {
+      const containerUid = this.getUid();
       const command: EntityCommand = {
         type: EntityCommandType.TAKE_OUT,
-        entityUid: this.getUid(),
-        args: { factUid }
+        entityUid: containerUid,
+        args: { itemUid, containerUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('contained', factUid);
+      const rollback = this._optimisticallyRemoveFromArray('contained', itemUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -595,14 +629,20 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    async removeFrom(this: SemanticEntity, factUid: number) {
+    /**
+     * Take this item out of a container (4692, exactly)
+     *
+     * @param containerUid - UID of the container it is taken out of
+     */
+    async removeFrom(this: SemanticEntity, containerUid: number) {
+      const itemUid = this.getUid();
       const command: EntityCommand = {
         type: EntityCommandType.TAKE_OUT,
-        entityUid: this.getUid(),
-        args: { factUid }
+        entityUid: itemUid,
+        args: { itemUid, containerUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('containers', factUid);
+      const rollback = this._optimisticallyRemoveFromArray('containers', containerUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -654,11 +694,9 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       aspectKindUid: number,
       data: {
         value?: any;
-        scalarKind?: number;
         unit?: number;
         unitName?: string;
         qualification?: number;
-        name?: string;
       }
     ) {
       const command: EntityCommand = {
@@ -670,14 +708,19 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
-    async removeAspect(this: SemanticEntity, factUid: number, aspectUid: number) {
+    /**
+     * Remove an aspect this physical object has (with its value)
+     *
+     * @param aspectUid - UID of the aspect to remove
+     */
+    async removeAspect(this: SemanticEntity, aspectUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.REMOVE_ASPECT,
         entityUid: this.getUid(),
-        args: { factUid, aspectUid }
+        args: { aspectUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('aspects', factUid);
+      const rollback = this._optimisticallyRemoveFromArray('aspects', aspectUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -729,13 +772,12 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param stateKindUid - UID of the state kind (e.g., "running" state kind)
      * @param options - Optional begin-time configuration
      * @param options.beginAtMs - Epoch milliseconds marking the begin
-     * @param options.timeUnit - Optional time unit
      * @returns UID of the newly created state
      */
     async enterState(
       this: SemanticEntity,
       stateKindUid: number,
-      options?: { beginAtMs?: number; timeUnit?: number }
+      options?: { beginAtMs?: number }
     ): Promise<number> {
       const command: EntityCommand = {
         type: EntityCommandType.ENTER_STATE,
@@ -743,7 +785,6 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         args: {
           stateKindUid,
           beginAtMs: options?.beginAtMs,
-          timeUnit: options?.timeUnit,
         },
       };
 
@@ -821,18 +862,16 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * in one archivist method call.
      *
      * @param aspectKindUid - UID of the aspect kind (e.g., sootiness)
-     * @param data - Aspect data (value + scalarKind + unit, OR qualification)
+     * @param data - Aspect data (value + unit, OR qualification)
      */
     async addAspectKind(
       this: SemanticEntity,
       aspectKindUid: number,
       data: {
         value?: any;
-        scalarKind?: number;
         unit?: number;
         unitName?: string;
         qualification?: number;
-        name?: string;
       }
     ): Promise<void> {
       const command: EntityCommand = {
@@ -845,27 +884,21 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
     },
 
     /**
-     * Remove an aspect from this state with cascade delete
+     * Remove an aspect this state has (with its value)
      *
-     * Deprecates the "has as aspect" relation fact, then deletes the aspect
-     * entity and any value entities. Optimistically removes the aspect from
-     * the state's local `aspects` array.
+     * Optimistically removes the aspect from the state's local `aspects`
+     * array.
      *
-     * @param factUid - UID of the HAS_AS_ASPECT relation fact
-     * @param aspectUid - UID of the aspect entity to delete
+     * @param aspectUid - UID of the aspect to remove
      */
-    async removeAspect(
-      this: SemanticEntity,
-      factUid: number,
-      aspectUid: number
-    ): Promise<void> {
+    async removeAspect(this: SemanticEntity, aspectUid: number): Promise<void> {
       const command: EntityCommand = {
         type: EntityCommandType.STATE_REMOVE_ASPECT,
         entityUid: this.getUid(),
-        args: { factUid, aspectUid }
+        args: { aspectUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('aspects', factUid);
+      const rollback = this._optimisticallyRemoveFromArray('aspects', aspectUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -1175,24 +1208,6 @@ export class SemanticEntity {
     this._optimisticSnapshots.set(key, items.slice());
     (this._data as any)[key] = items.filter(
       (item: any) => (item?._uid ?? item?.uid) !== uid
-    );
-    this._markOptimistic();
-
-    return () => {
-      const snapshot = this._optimisticSnapshots.get(key);
-      if (snapshot) {
-        (this._data as any)[key] = snapshot;
-        this._optimisticSnapshots.delete(key);
-      }
-      this._optimistic = false;
-    };
-  }
-
-  _optimisticallyRemoveFromArrayByFactUid(key: string, factUid: number): () => void {
-    const items = this._ensureArray(key);
-    this._optimisticSnapshots.set(key, items.slice());
-    (this._data as any)[key] = items.filter(
-      (item: any) => item?._factUid !== factUid
     );
     this._markOptimistic();
 

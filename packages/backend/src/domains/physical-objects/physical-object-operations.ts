@@ -8,7 +8,7 @@
 import {
   EntityData,
   QuintessentialTypes,
-  RelationDirection,
+  RemoveResult,
   IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
@@ -26,6 +26,12 @@ import {
   LocationOperationsContext,
 } from './location';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
+
+/** Keep only entities classified under `kindUid` (all when not given). */
+function filterByKind(entities: EntityData[], kindUid?: number): EntityData[] {
+  if (!kindUid) return entities;
+  return entities.filter(e => (e._taxonomy as number[])?.includes(kindUid));
+}
 
 /**
  * Physical Object domain operation class
@@ -60,11 +66,10 @@ export class PhysicalObjectOperations extends DomainOperations {
     const entity = response.data?.entities?.[0];
     if (!entity) throw new Error('Physical Object instance not found');
 
-    const result = mapResolvedToEntityData(entity);
-    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
+    if (entity.quintType !== 'physicalObject') {
       throw new Error('Entity is not a Physical Object instance');
     }
-    return result;
+    return mapResolvedToEntityData(entity);
   }
 
   /**
@@ -178,11 +183,10 @@ export class PhysicalObjectOperations extends DomainOperations {
     const entity = response.data?.entities?.[0];
     if (!entity) throw new Error('Physical Object kind not found');
 
-    const result = mapResolvedToEntityData(entity);
-    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
+    if (entity.quintType !== 'physicalObject') {
       throw new Error('Entity is not a Physical Object kind');
     }
-    return result;
+    return mapResolvedToEntityData(entity);
   }
 
   /**
@@ -276,14 +280,16 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Create a new Physical Object instance
    *
-   * Creates a new physical object instance classified by the specified kind.
-   * Uses the instantiateKind primitive with classification relation 1225.
+   * Creates a new physical object instance classified by the specified kind,
+   * via the kind's `create` method (classification 1225).
    *
    * @param data - Instance creation data
    * @param data.kindUid - UID of the Physical Object kind to instantiate
    * @param data.name - Name of the new instance
    * @param data.description - Optional description
    * @returns Created Physical Object instance with full data
+   * @throws MethodInvokeError when kindUid is a role or relation kind: the
+   *   platform refuses it with a 422 (systema-relica#1268)
    *
    * @example
    * const newPump = await sdk.physicalObjects.create({
@@ -308,6 +314,7 @@ export class PhysicalObjectOperations extends DomainOperations {
       name: data.name,
       kindUid: data.kindUid,
     };
+    if (data.description) params.description = data.description;
 
     const response = await this.portal.invokeMethod(
       token,
@@ -338,177 +345,94 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Connect two physical objects
+   * Connect a connection assembly to a physical object
    *
-   * Creates a connection between two physical entities using relation UID 1487.
+   * Writes `assembly > 1487 > target`. Role 1 of 1487 ("connecting
+   * assembly") is played only by connection assemblies (340022), so physical
+   * objects are never connected directly: two things are connected through an
+   * assembly that connects to each (systema-relica#1302). The platform
+   * refuses `connect` on anything that isn't a connection assembly.
    *
-   * @param aUid - UID of the first entity
-   * @param bUid - UID of the second entity
-   * @returns Promise that resolves when connection is created
+   * @param assemblyUid - UID of the connection assembly (a 340022 individual)
+   * @param targetUid - UID of the physical object it connects to
+   * @returns Promise that resolves when the connection is created
    *
    * @example
-   * await sdk.physicalObjects.connect(10001, 10002);
+   * // A flange joining a pump and a pipe
+   * await sdk.physicalObjectOps.connect(flangeUid, pumpUid);
+   * await sdk.physicalObjectOps.connect(flangeUid, pipeUid);
    */
-  async connect(aUid: number, bUid: number): Promise<void> {
+  async connect(assemblyUid: number, targetUid: number): Promise<void> {
     const { token, collectionUid } = this.getMethodInvocationContext();
-    const params: Record<string, unknown> = { targetUid: bUid };
+    const params: Record<string, unknown> = { targetUid };
 
-
-    await this.portal.invokeMethod(token, aUid, 'connect', params, undefined, { collectionUid });
+    await this.portal.invokeMethod(token, assemblyUid, 'connect', params, undefined, { collectionUid });
 
     // Invalidate cache for both entities since their relations changed
-    await this.sdk.invalidateCache(aUid);
-    await this.sdk.invalidateCache(bUid);
+    await this.sdk.invalidateCache(assemblyUid);
+    await this.sdk.invalidateCache(targetUid);
   }
 
   /**
-   * Disconnect two physical objects by deprecating the connection fact
+   * Disconnect two physical objects
    *
-   * Removes the connection between two physical entities by fact UID.
-   * The factUid is available from Pull results (e.g., `entity.getConnections()[0]._factUid`).
+   * Removes the connection (1487, exactly) between the two, whichever of them
+   * is stored first. Either end may be given first.
    *
-   * @param factUid - UID of the connection fact to deprecate
-   * @returns Promise that resolves when connection is removed
+   * @param aUid - UID of one end of the connection
+   * @param bUid - UID of the other end
+   * @returns The connection facts removed; empty when they weren't connected
    *
    * @example
-   * const connections = entity.getConnections();
-   * await sdk.physicalObjects.disconnect(connections[0]._factUid);
+   * const { removed } = await sdk.physicalObjectOps.disconnect(flangeUid, pumpUid);
    */
-  async disconnect(factUid: number): Promise<void> {
+  async disconnect(aUid: number, bUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(aUid, 'disconnect', { targetUid: bUid }, bUid);
+  }
+
+  /**
+   * Get what a connection assembly connects (`assembly > 1487 > *`)
+   *
+   * Only connection assemblies (340022) have `getConnected`; the platform
+   * refuses it on anything else.
+   *
+   * @param assemblyUid - UID of the connection assembly
+   * @param options.kindUid - Only connected things classified under this kind
+   * @returns The physical objects the assembly connects
+   *
+   * @example
+   * const joined = await sdk.physicalObjectOps.getConnected(flangeUid);
+   */
+  async getConnected(
+    assemblyUid: number,
+    options?: { kindUid?: number }
+  ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'disconnect', { factUid });
-
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+    const response = await this.portal.invokeMethod(token, assemblyUid, 'getConnected', {});
+    return filterByKind(extractResolvedEntities(response.data), options?.kindUid);
   }
 
   /**
-   * Check if two physical objects are connected
+   * Get the connection assemblies connected to a physical object
+   * (`* > 1487 > self`)
    *
-   * Verifies whether a direct connection exists between two entities
-   * using relation UID 1487.
+   * Works on any physical object. To reach the things on the other side of an
+   * assembly, follow up with `getConnected(assemblyUid)`.
    *
-   * @param aUid - UID of the first entity
-   * @param bUid - UID of the second entity
-   * @returns True if entities are connected, false otherwise
-   *
-   * @example
-   * const connected = await sdk.physicalObjects.areConnected(10001, 10002);
-   * if (connected) {
-   *   console.log('Entities are connected');
-   * }
-   */
-  async areConnected(aUid: number, bUid: number): Promise<boolean> {
-    const connections = await this.getConnections(aUid, { direction: 'both' });
-    return connections.some(c => (c._uid as number) === bUid);
-  }
-
-  /**
-   * Get all connections for a physical object
-   *
-   * Retrieves connected entities with support for directional traversal,
-   * depth traversal, and kind filtering. Default depth is 1 (direct connections only).
-   * Automatically detects and prevents circular connection loops when depth > 1.
-   *
-   * @param uid - UID of the entity
-   * @param options - Optional configuration
-   * @param options.direction - Direction of relation traversal (default: 'outbound')
-   *   - 'outbound': Follow relations from entity (uses 'connections' field)
-   *   - 'inbound': Follow relations to entity (uses 'connected' field with reverse)
-   *   - 'both': Combine outbound and inbound relations (merged and deduplicated)
-   * @param options.depth - Traversal depth (default: 1, direct connections only)
-   * @param options.kindUid - Filter results by kind UID
-   * @returns Array of connected entities
+   * @param uid - UID of the physical object
+   * @param options.kindUid - Only assemblies classified under this kind
+   * @returns The connection assemblies connected to it
    *
    * @example
-   * // Get direct outbound connections (default)
-   * const connections = await sdk.physicalObjects.getConnections(10001);
-   *
-   * // Get inbound connections (entities connecting TO this entity)
-   * const inbound = await sdk.physicalObjects.getConnections(10001, { direction: 'inbound' });
-   *
-   * // Get all connections (both directions)
-   * const allConnections = await sdk.physicalObjects.getConnections(10001, { direction: 'both' });
-   *
-   * // Get connections 2 levels deep
-   * const deepConnections = await sdk.physicalObjects.getConnections(10001, { depth: 2 });
-   *
-   * // Filter by kind
-   * const pumps = await sdk.physicalObjects.getConnections(10001, { kindUid: 100001 });
+   * const assemblies = await sdk.physicalObjectOps.getConnections(pumpUid);
    */
   async getConnections(
     uid: number,
-    options?: {
-      direction?: RelationDirection;
-      depth?: number;
-      kindUid?: number;
-    }
+    options?: { kindUid?: number }
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
-    const direction = options?.direction ?? 'outbound';
-    const kindUid = options?.kindUid;
-
-    // Depth > 1 not supported by method runtime — limit to 1
-
-    let connections: EntityData[] = [];
-
-    if (direction === 'outbound' || direction === 'both') {
-      const fwd = await this.portal.invokeMethod(token, uid, 'getConnected', {});
-      connections.push(...extractResolvedEntities(fwd.data));
-    }
-
-    if (direction === 'inbound' || direction === 'both') {
-      const rev = await this.portal.invokeMethod(token, uid, 'getConnections', {});
-      const inbound = extractResolvedEntities(rev.data);
-      if (direction === 'both') {
-        // Deduplicate
-        const seenUids = new Set(connections.map(c => c._uid as number));
-        for (const conn of inbound) {
-          if (!seenUids.has(conn._uid as number)) {
-            connections.push(conn);
-          }
-        }
-      } else {
-        connections = inbound;
-      }
-    }
-
-    // Filter by kind if specified
-    if (kindUid) {
-      connections = connections.filter(c =>
-        (c._taxonomy as number[])?.includes(kindUid)
-      );
-    }
-
-    return connections;
-  }
-
-  /**
-   * Get mutual connections between two entities
-   *
-   * Finds all entities that are connected to both input entities.
-   * Only searches direct connections (depth 1).
-   *
-   * @param aUid - UID of the first entity
-   * @param bUid - UID of the second entity
-   * @returns Array of entities connected to both A and B
-   *
-   * @example
-   * // Find entities connected to both A and B
-   * const mutual = await sdk.physicalObjects.getMutualConnections(10001, 10002);
-   * console.log(`${mutual.length} mutual connections found`);
-   */
-  async getMutualConnections(
-    aUid: number,
-    bUid: number
-  ): Promise<EntityData[]> {
-    const [connectionsA, connectionsB] = await Promise.all([
-      this.getConnections(aUid, { direction: 'both' }),
-      this.getConnections(bUid, { direction: 'both' }),
-    ]);
-    const bUids = new Set(connectionsB.map(c => c._uid as number));
-    return connectionsA.filter(c => bUids.has(c._uid as number));
+    const response = await this.portal.invokeMethod(token, uid, 'getConnections', {});
+    return filterByKind(extractResolvedEntities(response.data), options?.kindUid);
   }
 
   // ============================================================
@@ -573,25 +497,20 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Remove a part from a whole by deprecating the composition fact
+   * Remove a part from a whole
    *
-   * Removes the IS_PART_OF relationship by fact UID.
-   * The factUid is available from Pull results (e.g., `entity.getParts()[0]._factUid`).
+   * Removes the part's `part > 1190 > whole` fact (exactly 1190, not its
+   * subtypes). Inverse of `addPart` / `makePartOf`.
    *
-   * @param factUid - UID of the composition fact to deprecate
-   * @returns Promise that resolves when relationship is removed
+   * @param wholeUid - UID of the whole
+   * @param partUid - UID of the part that is no longer part of it
+   * @returns The composition facts removed; empty when it wasn't a part
    *
    * @example
-   * const parts = entity.getParts();
-   * await sdk.physicalObjects.removePart(parts[0]._factUid);
+   * const { removed } = await sdk.physicalObjectOps.removePart(carUid, wheelUid);
    */
-  async removePart(factUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'removePart', { factUid });
-
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+  async removePart(wholeUid: number, partUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(partUid, 'removePart', { wholeUid }, wholeUid);
   }
 
   /**
@@ -756,25 +675,20 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Take an item out of a container by deprecating the containment fact
+   * Take an item out of a container
    *
-   * Removes the IS_CONTAINED_BY relationship by fact UID.
-   * The factUid is available from Pull results (e.g., `entity.getContained()[0]._factUid`).
+   * Removes the item's `item > 4692 > container` fact (exactly 4692, not its
+   * subtypes). Inverse of `putIn` / `putInto`.
    *
-   * @param factUid - UID of the containment fact to deprecate
-   * @returns Promise that resolves when relationship is removed
+   * @param containerUid - UID of the container
+   * @param itemUid - UID of the item taken out of it
+   * @returns The containment facts removed; empty when it wasn't in there
    *
    * @example
-   * const contained = entity.getContained();
-   * await sdk.physicalObjects.takeOut(contained[0]._factUid);
+   * const { removed } = await sdk.physicalObjectOps.takeOut(boxUid, bookUid);
    */
-  async takeOut(factUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'takeOut', { factUid });
-
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+  async takeOut(containerUid: number, itemUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(itemUid, 'takeOut', { containerUid }, containerUid);
   }
 
   /**
@@ -954,7 +868,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @param objectUid - UID of the object entity
    * @param locatorUid - UID of the locator entity
-   * @returns Object with located boolean and optional factUids
+   * @returns Whether the object is located in the locator
    *
    * @example
    * const result = await sdk.physicalObjects.isLocatedIn(deskUid, officeUid);
@@ -965,21 +879,13 @@ export class PhysicalObjectOperations extends DomainOperations {
   async isLocatedIn(
     objectUid: number,
     locatorUid: number
-  ): Promise<{ located: boolean; factUids?: number[] }> {
+  ): Promise<{ located: boolean }> {
     // Query all locations of the object via method runtime
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
     const locations = extractResolvedEntities(response.data);
 
-    const factUids: number[] = [];
-    const located = locations.some(loc => {
-      if ((loc._uid as number) === locatorUid) {
-        if (loc._factUid) factUids.push(loc._factUid as number);
-        return true;
-      }
-      return false;
-    });
-    return { located, ...(factUids.length > 0 ? { factUids } : {}) };
+    return { located: locations.some(loc => (loc._uid as number) === locatorUid) };
   }
 
   /**
@@ -1054,19 +960,19 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @param aspectKindUid - UID of the aspect kind (e.g., 550464 for width)
    * @param data - Aspect data
    * @param data.value - Value for quantified aspects
-   * @param data.scalarKind - Scalar kind UID (rational number, integer, etc.)
    * @param data.unit - Unit of measure UID
+   * @param data.unitName - Unit name, when the unit is given by name
    * @param data.qualification - Qualification UID for qualified aspects
-   * @param data.name - Optional aspect name
    * @returns Created aspect UID and relation fact UID
+   * @throws MethodInvokeError when the aspect kind's category isn't exactly
+   *   aspect (790229), e.g. a role or information kind: the platform refuses
+   *   it with a 422 (systema-relica#1268)
    *
    * @example
    * // Add width aspect with value and unit
    * const result = await sdk.physicalObjects.addAspect(tableUid, 550464, {
    *   value: 120,
-   *   scalarKind: 928234,
    *   unit: 920245, // cm
-   *   name: 'width'
    * });
    * console.log(result.aspectUid, result.factUid);
    */
@@ -1075,40 +981,35 @@ export class PhysicalObjectOperations extends DomainOperations {
     aspectKindUid: number,
     data: {
       value?: any;
-      scalarKind?: number;
       unit?: number;
       unitName?: string;
       qualification?: number;
-      name?: string;
     }
   ): Promise<{ aspectUid: number; factUid: number }> {
     return addAspectFn(this.operationContext, objectUid, aspectKindUid, data);
   }
 
   /**
-   * Remove an aspect from a physical object with cascade delete
+   * Remove an aspect from a physical object
    *
-   * Delegates to method runtime which handles:
-   * 1. Deprecates the "has as aspect" relation fact
-   * 2. Queries and deletes any value entities
-   * 3. Deletes the aspect entity
+   * Invoked on the owner: removes the aspect it has (`owner > =1727 >
+   * aspect`) with its classification and value, and the aspect's number only
+   * when nothing else uses it (numbers are shared by name). Not this owner's
+   * aspect: removes nothing (systema-relica#1315).
    *
-   * @param factUid - UID of the "has as aspect" (1727) relation fact (from pull data `_factUid`)
-   * @param aspectUid - UID of the aspect entity to delete
+   * @param objectUid - UID of the physical object that has the aspect
+   * @param aspectUid - UID of the aspect to remove
+   * @returns The `has as aspect` fact removed; empty when it wasn't this owner's aspect
    *
    * @example
-   * const aspects = await sdk.physicalObjects.getAspects(tableUid);
+   * const aspects = await sdk.physicalObjectOps.getAspects(tableUid);
    * const width = aspects.find(a => a.name === 'width');
-   * await sdk.physicalObjects.removeAspect(width._factUid, width._uid);
+   * await sdk.physicalObjectOps.removeAspect(tableUid, width._uid);
    */
-  async removeAspect(factUid: number, aspectUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'removeAspect', { factUid, aspectUid });
-
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+  async removeAspect(objectUid: number, aspectUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(objectUid, 'removeAspect', { aspectUid }, aspectUid);
   }
+
 
   /**
    * Get all aspects of a physical object
@@ -1199,7 +1100,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * Creates a State entity classified by `stateKindUid` and relates this
    * physical object to it via IS_IN_STATE (5448). Delegates to the archivist
-   * `enterState` method (dual-registered on Physical Object in
+   * `enterState` method (a physical object method,
    * corpus-relica/systema-relica#704).
    *
    * @param poUid - UID of the physical object entering the state
@@ -1240,7 +1141,6 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @param poUid - UID of the physical object entering the state
    * @param stateKindUid - UID of the state kind to classify the new state by
    * @param beginAtMs - Epoch milliseconds marking the begin of the state
-   * @param timeUnit - Optional time unit (archivist default applied when omitted)
    * @returns Object containing the new state UID and created fact UIDs
    *
    * @example
@@ -1253,12 +1153,10 @@ export class PhysicalObjectOperations extends DomainOperations {
   async enterStateAt(
     poUid: number,
     stateKindUid: number,
-    beginAtMs: number,
-    timeUnit?: number
+    beginAtMs: number
   ): Promise<{ stateUid: number; factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { stateKindUid, beginAtMs };
-    if (timeUnit != null) params.timeUnit = timeUnit;
 
     const response = await this.portal.invokeMethod(token, poUid, 'enterStateAt', params, undefined, { collectionUid });
 
@@ -1292,74 +1190,5 @@ export class PhysicalObjectOperations extends DomainOperations {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, poUid, 'getStates', {});
     return extractResolvedEntities(response.data);
-  }
-
-  // ============================================================
-  // Dual-perspective involvement writes (archivist #702)
-  //
-  // Mirror of `sdk.occurrences.addInvolvement` / `removeInvolvement` —
-  // same underlying fact, PO-dispatched. Produces a single fact reachable
-  // from both sides (dual-perspective symmetry).
-  // ============================================================
-
-  /**
-   * Add an involvement relation between a physical object and an occurrence
-   * (PO-perspective mount).
-   *
-   * @param poUid - UID of the physical object
-   * @param occurrenceUid - UID of the occurrence this object is involved in
-   * @param involvementRelUid - UID of the involvement subtype relation
-   *                            (e.g. 5644 performer, 5478 subject, 4767
-   *                            generic IS_INVOLVED_IN)
-   * @returns Object containing the created fact UIDs
-   */
-  async addInvolvement(
-    poUid: number,
-    occurrenceUid: number,
-    involvementRelUid: number
-  ): Promise<{ factUids: number[] }> {
-    const { token, collectionUid } = this.getMethodInvocationContext();
-    const params: Record<string, unknown> = { occurrenceUid, involvementRelUid };
-
-    const response = await this.portal.invokeMethod(
-      token,
-      poUid,
-      'addInvolvement',
-      params,
-      undefined,
-      { collectionUid }
-    );
-
-    await this.sdk.invalidateCache(poUid);
-    await this.sdk.invalidateCache(occurrenceUid);
-
-    return { factUids: response.data?.createdFacts ?? [] };
-  }
-
-  /**
-   * Remove an involvement relation between a physical object and an occurrence
-   * (PO-perspective mount).
-   *
-   * Query-based (archivist #702) — identifies the fact by the triple
-   * `(poUid, occurrenceUid, involvementRelUid)`.
-   *
-   * @param poUid - UID of the physical object
-   * @param occurrenceUid - UID of the occurrence to disinvolve from
-   * @param involvementRelUid - UID of the involvement subtype relation to remove
-   */
-  async removeInvolvement(
-    poUid: number,
-    occurrenceUid: number,
-    involvementRelUid: number
-  ): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, poUid, 'removeInvolvement', {
-      occurrenceUid,
-      involvementRelUid,
-    });
-
-    await this.sdk.invalidateCache(poUid);
-    await this.sdk.invalidateCache(occurrenceUid);
   }
 }

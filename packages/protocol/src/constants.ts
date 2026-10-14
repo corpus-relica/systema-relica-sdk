@@ -9,9 +9,7 @@
  * import { RELATION_DIRECTIONS } from '@corpus-relica/sdk-protocol';
  *
  * // Use constants for type-safe direction specification
- * const connections = await sdk.getConnections(uid, {
- *   direction: RELATION_DIRECTIONS.INBOUND
- * });
+ * const inbound = entity.getConnections(RELATION_DIRECTIONS.INBOUND);
  * ```
  */
 export const RELATION_DIRECTIONS = {

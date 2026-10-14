@@ -5,6 +5,7 @@
  * Uses the actual SDK's physicalObjectOps methods to verify end-to-end flow.
  */
 
+import { EntityCommandType, EntityEvent, EntityEventType } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK } from '../../core/backend-sdk';
 import {
   PortalAPITestClient,
@@ -18,6 +19,7 @@ import {
 describe('Physical Object Containment Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
+  let pubsub: ReturnType<typeof createIntegrationTestSdk>['pubsub'];
   let testEntityUids: number[] = [];
   let boxUid: number;
   let item1Uid: number;
@@ -38,6 +40,7 @@ describe('Physical Object Containment Integration Tests', () => {
     // 2. Create SDK instance with the token
     const testSdk = createIntegrationTestSdk(loginResponse.access_token);
     sdk = testSdk.sdk;
+    pubsub = testSdk.pubsub;
 
     // 3. Create test entities (box and multiple items)
     const entitySpecs: TestEntitySpec[] = [
@@ -103,19 +106,21 @@ describe('Physical Object Containment Integration Tests', () => {
       expect(boxContainer).toBeDefined();
     });
 
-    test('should take item out of container by factUid', async () => {
-      // Get the factUid from contents pull data
-      const contents = await sdk.physicalObjectOps.getContents(boxUid);
-      const item1Content = contents.find((c: any) => c._uid === item1Uid);
-      expect(item1Content).toBeDefined();
-      expect(item1Content!._factUid).toBeGreaterThan(0);
+    test('should take item out of container and answer the removed fact', async () => {
+      const { removed } = await sdk.physicalObjectOps.takeOut(boxUid, item1Uid);
 
-      // Take item1 out of box using factUid
-      await sdk.physicalObjectOps.takeOut(item1Content!._factUid);
+      expect(removed).toHaveLength(1);
+      expect(removed[0].lh._uid).toBe(item1Uid);
+      expect(removed[0].rel._uid).toBe(4692);
+      expect(removed[0].rh._uid).toBe(boxUid);
 
       // Verify relationship no longer exists
       const containsResult = await sdk.physicalObjectOps.contains(boxUid, item1Uid);
       expect(containsResult.contains).toBe(false);
+    });
+
+    test('taking out something that is not in there answers removed: []', async () => {
+      expect(await sdk.physicalObjectOps.takeOut(boxUid, item1Uid)).toEqual({ removed: [] });
     });
 
     test('should support putInto (reversed argument order)', async () => {
@@ -130,9 +135,7 @@ describe('Physical Object Containment Integration Tests', () => {
       expect(containsResult.contains).toBe(true);
 
       // Clean up
-      const contents2 = await sdk.physicalObjectOps.getContents(boxUid);
-      const item2Content = contents2.find((c: any) => c._uid === item2Uid);
-      if (item2Content?._factUid) await sdk.physicalObjectOps.takeOut(item2Content._factUid);
+      await sdk.physicalObjectOps.takeOut(boxUid, item2Uid);
     });
   });
 
@@ -145,13 +148,8 @@ describe('Physical Object Containment Integration Tests', () => {
 
     afterAll(async () => {
       try {
-        const item1Contents = await sdk.physicalObjectOps.getContents(item1Uid);
-        const item2C = item1Contents.find((c: any) => c._uid === item2Uid);
-        if (item2C?._factUid) await sdk.physicalObjectOps.takeOut(item2C._factUid);
-
-        const boxContents = await sdk.physicalObjectOps.getContents(boxUid);
-        const item1C = boxContents.find((c: any) => c._uid === item1Uid);
-        if (item1C?._factUid) await sdk.physicalObjectOps.takeOut(item1C._factUid);
+        await sdk.physicalObjectOps.takeOut(item1Uid, item2Uid);
+        await sdk.physicalObjectOps.takeOut(boxUid, item1Uid);
       } catch (e) {
         // Ignore if already removed
       }
@@ -197,7 +195,7 @@ describe('Physical Object Containment Integration Tests', () => {
       try {
         const contents = await sdk.physicalObjectOps.getContents(boxUid);
         for (const c of contents) {
-          if ((c as any)._factUid) await sdk.physicalObjectOps.takeOut((c as any)._factUid);
+          await sdk.physicalObjectOps.takeOut(boxUid, c._uid as number);
         }
       } catch (e) {
         // Ignore if already removed
@@ -242,9 +240,47 @@ describe('Physical Object Containment Integration Tests', () => {
       expect(item3Content).toBeDefined();
 
       // Clean up
-      const contents3 = await sdk.physicalObjectOps.getContents(boxUid);
-      const item3C = contents3.find((c: any) => c._uid === item3Uid);
-      if (item3C?._factUid) await sdk.physicalObjectOps.takeOut(item3C._factUid);
+      await sdk.physicalObjectOps.takeOut(boxUid, item3Uid);
+    });
+  });
+
+  describe('Through commands (execute)', () => {
+    // execute() publishes each event on the entity's channel and on entity:all
+    let boxEvents: EntityEvent[];
+    let unsubscribe: () => void;
+
+    beforeEach(() => {
+      boxEvents = [];
+      unsubscribe = pubsub.subscribe(`entity:${boxUid}`, (event) => boxEvents.push(event));
+    });
+
+    afterEach(() => unsubscribe());
+
+    test('PUT_IN puts the item in and publishes UPDATED for the container', async () => {
+      const result = await sdk.execute({
+        type: EntityCommandType.PUT_IN,
+        entityUid: boxUid,
+        args: { itemUid: item3Uid, containerUid: boxUid },
+      });
+
+      expect(result.success).toBe(true);
+      expect((await sdk.physicalObjectOps.contains(boxUid, item3Uid)).contains).toBe(true);
+      expect(boxEvents).toHaveLength(1);
+      expect(boxEvents[0].type).toBe(EntityEventType.UPDATED);
+    });
+
+    test('TAKE_OUT answers the removed fact and publishes UPDATED for the container', async () => {
+      const result = await sdk.execute({
+        type: EntityCommandType.TAKE_OUT,
+        entityUid: boxUid,
+        args: { itemUid: item3Uid, containerUid: boxUid },
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.data.removed).toHaveLength(1);
+      expect(result.data.removed[0].lh._uid).toBe(item3Uid);
+      expect(boxEvents).toHaveLength(1);
+      expect(boxEvents[0].type).toBe(EntityEventType.UPDATED);
     });
   });
 

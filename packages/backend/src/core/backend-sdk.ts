@@ -2288,8 +2288,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
           token,
           occurrenceUid: command.entityUid,
           beginMs: command.args.beginMs ?? command.args.startMs,
-          endMs: command.args.endMs,
-          timeUnit: command.args.timeUnit
+          endMs: command.args.endMs
         }];
 
       // SET_POINT_IN_TIME is a deprecated alias that routes to the new
@@ -2301,8 +2300,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
           type: 'occurrence.setOccurrencePoint',
           token,
           occurrenceUid: command.entityUid,
-          atMs: command.args.atMs ?? command.args.timeMs,
-          timeUnit: command.args.timeUnit
+          atMs: command.args.atMs ?? command.args.timeMs
         }];
 
       case 'occurrence.addInvolvement':
@@ -2374,7 +2372,8 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.disconnect',
           token,
-          factUid: command.args.factUid
+          entityUid: command.entityUid,
+          targetUid: command.args.targetUid
         }];
 
       case 'physicalObject.putIn':
@@ -2389,7 +2388,8 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.takeOut',
           token,
-          factUid: command.args.factUid
+          itemUid: command.args.itemUid,
+          containerUid: command.args.containerUid
         }];
 
       case 'physicalObject.setLocation':
@@ -2435,7 +2435,8 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.removePart',
           token,
-          factUid: command.args.factUid
+          wholeUid: command.entityUid,
+          partUid: command.args.partUid
         }];
 
       case 'physicalObject.addAspect':
@@ -2451,7 +2452,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.removeAspect',
           token,
-          factUid: command.args.factUid,
+          ownerUid: command.entityUid,
           aspectUid: command.args.aspectUid
         }];
 
@@ -2468,7 +2469,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'state.removeAspect',
           token,
-          factUid: command.args.factUid,
+          ownerUid: command.entityUid,
           aspectUid: command.args.aspectUid
         }];
 
@@ -2478,8 +2479,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
           token,
           poUid: command.entityUid,
           stateKindUid: command.args.stateKindUid,
-          beginAtMs: command.args.beginAtMs,
-          timeUnit: command.args.timeUnit
+          beginAtMs: command.args.beginAtMs
         }];
 
       case 'state.transitionState':
@@ -2506,8 +2506,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
           type: 'occurrence.setBegin',
           token,
           uid: command.entityUid,
-          atMs: command.args.atMs,
-          timeUnit: command.args.timeUnit
+          atMs: command.args.atMs
         }];
 
       case 'occurrence.setEnd':
@@ -2515,8 +2514,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
           type: 'occurrence.setEnd',
           token,
           uid: command.entityUid,
-          atMs: command.args.atMs,
-          timeUnit: command.args.timeUnit
+          atMs: command.args.atMs
         }];
 
       default:
@@ -2567,15 +2565,13 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return { success: true };
 
       case 'physicalObject.disconnect':
-        await this.physicalObjectOps.disconnect(op.factUid);
-        return { success: true };
+        return await this.physicalObjectOps.disconnect(op.entityUid, op.targetUid);
 
       case 'physicalObject.putIn':
         return await this.physicalObjectOps.putIn(op.containerUid, op.itemUid);
 
       case 'physicalObject.takeOut':
-        await this.physicalObjectOps.takeOut(op.factUid);
-        return { success: true };
+        return await this.physicalObjectOps.takeOut(op.containerUid, op.itemUid);
 
       case 'physicalObject.locate':
         return await this.physicalObjectOps.locate(op.objectUid, op.locatorUid);
@@ -2592,8 +2588,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return await this.physicalObjectOps.addPart(op.wholeUid, op.partUid);
 
       case 'physicalObject.removePart':
-        await this.physicalObjectOps.removePart(op.factUid);
-        return { success: true };
+        return await this.physicalObjectOps.removePart(op.wholeUid, op.partUid);
 
       case 'physicalObject.addAspect':
         return await this.physicalObjectOps.addAspect(
@@ -2603,8 +2598,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         );
 
       case 'physicalObject.removeAspect':
-        await this.physicalObjectOps.removeAspect(op.factUid, op.aspectUid);
-        return { success: true };
+        return await this.physicalObjectOps.removeAspect(op.ownerUid, op.aspectUid);
 
       case 'state.addAspectKind':
         return await this.states.addAspect(
@@ -2614,16 +2608,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         );
 
       case 'state.removeAspect':
-        await this.states.removeAspect(op.factUid, op.aspectUid);
-        return { success: true };
+        return await this.states.removeAspect(op.ownerUid, op.aspectUid);
 
       case 'physicalObject.enterState':
         if (op.beginAtMs != null) {
           return await this.physicalObjectOps.enterStateAt(
             op.poUid,
             op.stateKindUid,
-            op.beginAtMs,
-            op.timeUnit
+            op.beginAtMs
           );
         }
         return await this.physicalObjectOps.enterState(op.poUid, op.stateKindUid);
@@ -2643,10 +2635,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         });
 
       case 'occurrence.setBegin':
-        return await this.occurrences.setOccurrenceBegin(op.uid, op.atMs, op.timeUnit);
+        return await this.occurrences.setOccurrenceBegin(op.uid, op.atMs);
 
       case 'occurrence.setEnd':
-        return await this.occurrences.setOccurrenceEnd(op.uid, op.atMs, op.timeUnit);
+        return await this.occurrences.setOccurrenceEnd(op.uid, op.atMs);
 
       case 'occurrence.create':
         return await this.occurrences.createOccurrence(op.name, op.kindUid);
@@ -2655,15 +2647,13 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return await this.occurrences.setOccurrencePeriod(
           op.occurrenceUid,
           op.beginMs,
-          op.endMs,
-          op.timeUnit
+          op.endMs
         );
 
       case 'occurrence.setOccurrencePoint':
         return await this.occurrences.setOccurrencePoint(
           op.occurrenceUid,
-          op.atMs,
-          op.timeUnit
+          op.atMs
         );
 
       case 'occurrence.addInvolvement':

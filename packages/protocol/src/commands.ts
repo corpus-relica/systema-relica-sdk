@@ -18,14 +18,19 @@ export enum EntityCommandType {
   SET_LOCATION = 'physicalObject.setLocation',
   GET_LOCATION = 'physicalObject.getLocation',
   ADD_PART = 'physicalObject.addPart',
+  /** Sent to the whole, args `{ partUid }` (as ADD_PART). Answers `{ removed }`. */
   REMOVE_PART = 'physicalObject.removePart',
   GET_PARTS = 'physicalObject.getParts',
   ADD_ASPECT = 'physicalObject.addAspect',
+  /** Sent to the owner, args `{ aspectUid }`. Answers `{ removed }`. */
   REMOVE_ASPECT = 'physicalObject.removeAspect',
   SET_MATERIAL = 'physicalObject.setMaterial',
+  /** Sent to a connection assembly (340022), args `{ targetUid }`: only assemblies connect. */
   CONNECT = 'physicalObject.connect',
+  /** args `{ targetUid }`: the other end, either direction. Answers `{ removed }`. */
   DISCONNECT = 'physicalObject.disconnect',
   PUT_IN = 'physicalObject.putIn',
+  /** args `{ itemUid, containerUid }` (as PUT_IN), from either end. Answers `{ removed }`. */
   TAKE_OUT = 'physicalObject.takeOut',
   UNLOCATE = 'physicalObject.unlocate',
   REMOVE_FROM_LOCATION = 'physicalObject.removeFromLocation',
@@ -59,6 +64,7 @@ export enum EntityCommandType {
   ADD_ASPECT_TO_ENTITY = 'entity.addAspectToEntity',
   SUCCEED_STATE = 'state.succeedWith',
   STATE_ADD_ASPECT_KIND = 'state.addAspectKind',
+  /** Sent to the state, args `{ aspectUid }`. Answers `{ removed }`. */
   STATE_REMOVE_ASPECT = 'state.removeAspect',
 
   // State lifecycle (archivist #704)

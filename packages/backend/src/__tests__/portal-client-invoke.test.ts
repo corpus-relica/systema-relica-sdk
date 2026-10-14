@@ -70,11 +70,11 @@ describe('PortalClient.invokeMethod unwrap', () => {
       raw: { returnMap: { point: POINT_ENTITY.uid } },
     });
 
-    const result = await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'reanchor');
+    const result = await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'reanchorPoint');
 
     expect(mockPost).toHaveBeenCalledWith(
       '/method/invoke',
-      { entityUid: ENTITY_UID, methodName: 'reanchor', params: undefined },
+      { entityUid: ENTITY_UID, methodName: 'reanchorPoint', params: undefined },
       expect.anything()
     );
     expect(result.success).toBe(true);
@@ -118,7 +118,7 @@ describe('PortalClient.invokeMethod unwrap', () => {
     expect(result.data?.returnMap).toBeUndefined();
   });
 
-  it('stitches _queryFactUid onto returnMap array entries from raw.queryResults', async () => {
+  it('passes returnMap and entities through unchanged, adding no fact UIDs', async () => {
     mockInvokeResponse({
       type: 'resolved',
       entities: STATE_ENTITIES,
@@ -137,16 +137,10 @@ describe('PortalClient.invokeMethod unwrap', () => {
 
     const result = await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'getCurrentWeather');
 
-    const weather = result.data?.returnMap?.currentWeather as any[];
-    expect(weather.map((e) => e._queryFactUid)).toEqual([880001, 880002]);
-    // Scalar returnMap value not present in queryResults passes through untouched
-    expect(result.data?.returnMap?.anchor).toEqual(POINT_ENTITY);
-    // entities array stitching is unaffected by the returnMap stitching
-    expect((result.data?.entities as any[]).map((e) => e._queryFactUid)).toEqual([
-      880001, 880002,
-    ]);
-    // stitching copies — the shared fixture objects are not mutated
-    expect((STATE_ENTITIES[0] as any)._queryFactUid).toBeUndefined();
+    // Removes take the other thing, never a fact UID (#184), so the query
+    // results' fact UIDs are no longer stitched onto entities (#151)
+    expect(result.data?.returnMap).toEqual({ currentWeather: STATE_ENTITIES, anchor: POINT_ENTITY });
+    expect(result.data?.entities).toEqual(STATE_ENTITIES);
   });
 
   it('handles the legacy flat response shape without a returnMap', async () => {

@@ -5,10 +5,10 @@
  * Verifies that:
  * - Quantitative aspects call addQuantitativeAspect with correct params
  * - Qualified aspects call addQualifiedAspect with correct params
- * - Default scalarKind (RATIONAL_NUMBER) is applied when omitted
+ * - Only the method's own params are sent (no scalarKind or name)
  */
 
-import { ScalarKinds, QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
+import { QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -45,13 +45,12 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
   }
 
   describe('addAspect() quantitative → addQuantitativeAspect', () => {
-    it('should delegate to addQuantitativeAspect with default scalarKind', async () => {
+    it('should delegate to addQuantitativeAspect with only its own params', async () => {
       const { sdk, mockPortalClient } = createSdk();
 
       const result = await sdk.physicalObjectOps.addAspect(OBJECT_UID, ASPECT_KIND_UID, {
         value: 120,
         unit: 920245, // cm
-        name: 'width',
       });
 
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
@@ -62,31 +61,13 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
       expect(methodName).toBe('addQuantitativeAspect');
       expect(params.aspectKindUid).toBe(ASPECT_KIND_UID);
       expect(params.valueStr).toBe('120');
-      expect(params.scalarKind).toBe(ScalarKinds.RATIONAL_NUMBER);
       expect(params.unit).toBe(920245);
+      expect(Object.keys(params).sort()).toEqual(['aspectKindUid', 'unit', 'valueStr']);
       expect(params.collectionUid).toBeUndefined();
       expect(options).toEqual({ collectionUid: 100 });
 
       expect(result.aspectUid).toBe(MOCK_ASPECT_UID);
       expect(result.factUid).toBe(MOCK_FACT_UID);
-    });
-
-    it('should respect explicit scalarKind when provided', async () => {
-      const { sdk, mockPortalClient } = createSdk();
-      const CUSTOM_SCALAR_KIND = 999999;
-
-      await sdk.physicalObjectOps.addAspect(OBJECT_UID, ASPECT_KIND_UID, {
-        value: 42,
-        scalarKind: CUSTOM_SCALAR_KIND,
-        unit: 920245,
-        name: 'width',
-      });
-
-      const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(invokeCalls).toHaveLength(1);
-
-      const [, , , params] = invokeCalls[0].args;
-      expect(params.scalarKind).toBe(CUSTOM_SCALAR_KIND);
     });
   });
 
@@ -97,7 +78,6 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
 
       const result = await sdk.physicalObjectOps.addAspect(OBJECT_UID, ASPECT_KIND_UID, {
         qualification: QUALIFICATION_UID,
-        name: 'color',
       });
 
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
@@ -117,14 +97,19 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
   });
 
   describe('removeAspect()', () => {
-    it('should call invokeMethod with correct removeAspect params', async () => {
-      const FACT_UID = 77001;
+    it('invokes removeAspect on the owner with only the aspect and answers removed', async () => {
       const ASPECT_UID = 88002;
+      const removedFact = {
+        _factUid: 77001,
+        lh: { _uid: OBJECT_UID, name: 'owner' },
+        rel: { _uid: 1727, name: 'has as aspect' },
+        rh: { _uid: ASPECT_UID, name: 'aspect' },
+      };
 
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: {
           success: true,
-          data: { deletedFacts: [FACT_UID] },
+          data: { deletedFacts: [77001, 77002, 77003], returnMap: { removed: [removedFact] } },
         },
       });
 
@@ -134,13 +119,15 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
         createTestPubSubAdapter()
       ).withToken(TEST_USER_TOKEN);
 
-      await sdk.physicalObjectOps.removeAspect(FACT_UID, ASPECT_UID);
+      const result = await sdk.physicalObjectOps.removeAspect(OBJECT_UID, ASPECT_UID);
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      expect(calls[0].args[1]).toBe(QuintessentialTypes.PHYSICAL_OBJECT);
+      expect(calls[0].args[1]).toBe(OBJECT_UID);
       expect(calls[0].args[2]).toBe('removeAspect');
-      expect(calls[0].args[3]).toEqual({ factUid: FACT_UID, aspectUid: ASPECT_UID });
+      expect(calls[0].args[3]).toEqual({ aspectUid: ASPECT_UID });
+      // removed is the 1727 fact only, not every fact the cascade deleted
+      expect(result).toEqual({ removed: [removedFact] });
     });
   });
 

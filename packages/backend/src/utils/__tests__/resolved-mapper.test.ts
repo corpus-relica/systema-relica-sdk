@@ -65,23 +65,6 @@ describe('resolved-mapper', () => {
       const result = mapResolvedToEntityData(entity);
       expect(result._uid).toBe(111);
     });
-
-    it('should attach _queryFactUid as _factUid when present', () => {
-      const entity: ResolvedEntity = {
-        uid: 333,
-        quintType: 'physicalObject',
-        nature: 'individual',
-        model: { _uid: 333, name: { value: 'With Fact' }, _taxonomy: [] },
-        _queryFactUid: 88888,
-      };
-      const result = mapResolvedToEntityData(entity);
-      expect(result._factUid).toBe(88888);
-    });
-
-    it('should not attach _factUid when _queryFactUid is absent', () => {
-      const result = mapResolvedToEntityData(mockEntity);
-      expect(result._factUid).toBeUndefined();
-    });
   });
 
   describe('mapResolvedEntitiesToEntityData()', () => {

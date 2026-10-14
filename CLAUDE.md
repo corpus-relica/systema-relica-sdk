@@ -306,86 +306,58 @@ Frontend SDK does **not** currently expose `pull`. Spec-driven reads live on
 the backend only until real client-side UX evidence justifies a browser
 wrapper (per PROJECT_LORE invariant).
 
-### Bidirectional Relation Traversal
+### Connections Go Through Connection Assemblies
 
-The SDK supports **bidirectional relation traversal** for querying relationships in multiple directions. This pattern is implemented for physical object connections and can be applied to other relation types.
+Role 1 of relation 1487 ("connecting assembly") is played only by
+**connection assemblies** (340022). Physical objects are never connected
+directly: a flange connects to the pump and to the pipe
+(systema-relica#1302). The backend SDK mirrors that:
 
-**Direction Parameter:**
-- `'outbound'` (default): Follow relations FROM the entity (standard direction)
-- `'inbound'`: Follow relations TO the entity (reverse direction)
-- `'both'`: Combine outbound and inbound (merged and deduplicated)
+| Method | Invoked on | Answers |
+|---|---|---|
+| `connect(assemblyUid, targetUid)` | the assembly | writes `assembly > 1487 > target`; refused on a non-assembly |
+| `getConnected(assemblyUid)` | the assembly | what it joins (`assembly > 1487 > *`) |
+| `getConnections(uid)` | any physical object | the assemblies on it (`* > 1487 > self`) |
+| `disconnect(aUid, bUid)` | either end | removes 1487 in either direction |
 
-**Backend SDK Example:**
 ```typescript
-import { RELATION_DIRECTIONS } from '@corpus-relica/sdk-protocol';
+await sdk.physicalObjectOps.connect(flangeUid, pumpUid);
+await sdk.physicalObjectOps.connect(flangeUid, pipeUid);
 
-// Get outbound connections (default - backward compatible)
-const outbound = await backendSdk.physicalObjects.getConnections(tableUid);
-
-// Get inbound connections (entities connecting TO this table)
-const inbound = await backendSdk.physicalObjects.getConnections(tableUid, {
-  direction: 'inbound'
-});
-
-// Get all connections in both directions
-const allConnections = await backendSdk.physicalObjects.getConnections(tableUid, {
-  direction: RELATION_DIRECTIONS.BOTH
-});
-
-// Combine with other options (depth, kindUid filtering)
-const deepInbound = await backendSdk.physicalObjects.getConnections(tableUid, {
-  direction: 'inbound',
-  depth: 2,
-  kindUid: PUMP_KIND_UID
-});
+const assemblies = await sdk.physicalObjectOps.getConnections(pumpUid); // [flange]
+const joined = await sdk.physicalObjectOps.getConnected(flangeUid);     // [pump, pipe]
 ```
 
-**Frontend SDK Example:**
-```typescript
-// Frontend entities use the same direction parameter
-const table = await frontendSdk.getPhysicalObject(tableUid);
+`getConnections` has no `direction` option any more, and `areConnected` /
+`getMutualConnections` are gone (4.0.0, #184). The frontend's cache-only
+`entity.getConnections(direction)` still reads the pulled `connections` /
+`connected` fields: outbound is non-empty only for an assembly.
 
-// Get outbound connections (default)
-const connections = table.getConnections();
+### Removes Take the Other Thing, and Answer What They Removed
 
-// Get inbound connections
-const inbound = table.getConnections('inbound');
+Every remove method finds its fact from the two things and the exact
+relation, never from a fact UID (systema-relica#1305, #1315). Each answers
+`{ removed: ResolvedFact[] }`, built from the method's `removed` return
+(systema-relica#1319). It's `[]` when nothing matched, because a remove never
+fails for want of something to remove.
 
-// Get all connections
-const allConnections = table.getConnections('both');
-```
+| SDK method | Invoked on | Removes |
+|---|---|---|
+| `physicalObjectOps.disconnect(aUid, bUid)` | `aUid` | `a > =1487 > b` or `b > =1487 > a` |
+| `physicalObjectOps.removePart(wholeUid, partUid)` | the part | `part > =1190 > whole` |
+| `physicalObjectOps.takeOut(containerUid, itemUid)` | the item | `item > =4692 > container` |
+| `physicalObjectOps.removeAspect(objectUid, aspectUid)` | the owner | the aspect, with its value |
+| `states.removeAspect(stateUid, aspectUid)` | the state | the aspect, with its value |
+| `states.unrelateCause(effectUid, causeUid)` | the effect | `cause > =1922 > effect` |
+| `occurrences.removeCauseBeginOf(occUid, stateUid)` | the occurrence | `occ > =4671 > state` |
+| `occurrences.removeCauseEndOf(occUid, stateUid)` | the occurrence | `occ > =4672 > state` |
 
-**How It Works:**
-
-**Backend:**
-- `'outbound'` uses the `connections` field from PHYSICAL_OBJECT_SPEC
-- `'inbound'` uses the `connected` field (with `_reverse: true` in spec)
-- `'both'` fetches both fields, merges arrays, and deduplicates by UID
-
-**Frontend:**
-- Accesses local entity data fields populated by backend SDK
-- No additional API calls required for direction changes
-- Same deduplication logic for `'both'` direction
-
-**Backward Compatibility:**
-- Direction parameter is optional and defaults to `'outbound'`
-- Existing code continues to work without modification
-- New consumers can opt into bidirectional traversal as needed
-
-**Applying to Other Relation Types:**
-
-This pattern can be extended to other relations by:
-1. Adding inbound field to spec with `_reverse: true`
-2. Adding direction parameter to relation methods
-3. Implementing the same field-access logic
-
-Example for composition (part-whole):
-```typescript
-// getParts() could support:
-// - 'outbound': parts of this whole
-// - 'inbound': wholes containing this part
-// - 'both': all composition relationships
-```
+Domain removes invalidate both ends' caches. The commands carry the other
+thing too:
+- `DISCONNECT` takes `{ targetUid }`.
+- `REMOVE_PART` takes `{ partUid }` and is sent to the whole.
+- `TAKE_OUT` takes `{ itemUid, containerUid }`.
+- `REMOVE_ASPECT` and `STATE_REMOVE_ASPECT` take `{ aspectUid }` and are sent to the owner.
 
 ### Retrieving Units of Measure
 

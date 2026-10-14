@@ -10,6 +10,7 @@ import {
   QuintessentialTypes,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_SPECIALIZATION_OF,
+  RemoveResult,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
@@ -102,11 +103,10 @@ export class OccurrenceOperations extends DomainOperations {
     const entity = response.data?.entities?.[0];
     if (!entity) throw new Error('Occurrence not found');
 
-    const result = mapResolvedToEntityData(entity);
-    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.OCCURRENCE)) {
+    if (entity.quintType !== 'occurrence') {
       throw new Error('Entity is not an Occurrence instance');
     }
-    return result;
+    return mapResolvedToEntityData(entity);
   }
 
   // ============================================================
@@ -129,6 +129,8 @@ export class OccurrenceOperations extends DomainOperations {
    * @param kindUid - Occurrence kind UID (defaults to QT.OCCURRENCE for a
    *                  generic occurrence; pass a subtype for specific kinds)
    * @returns Created occurrence UID
+   * @throws MethodInvokeError when kindUid's category isn't exactly occurrence:
+   *   the platform refuses it with a 422 (systema-relica#1268)
    *
    * @example
    * const occUid = await sdk.occurrences.createOccurrence("meeting-42", MEETING_KIND_UID);
@@ -173,18 +175,15 @@ export class OccurrenceOperations extends DomainOperations {
    * @param occurrenceUid - UID of the occurrence to anchor
    * @param beginMs - Epoch milliseconds marking the period start
    * @param endMs - Epoch milliseconds marking the period end
-   * @param timeUnit - Optional time unit (archivist default applied when omitted)
    * @returns Object containing the created fact UIDs
    */
   async setOccurrencePeriod(
     occurrenceUid: number,
     beginMs: number,
-    endMs: number,
-    timeUnit?: number
+    endMs: number
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { beginMs, endMs };
-    if (timeUnit != null) params.timeUnit = timeUnit;
 
     const response = await this.portal.invokeMethod(
       token,
@@ -209,17 +208,14 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @param occurrenceUid - UID of the occurrence to anchor
    * @param atMs - Epoch milliseconds marking the point in time
-   * @param timeUnit - Optional time unit (archivist default applied when omitted)
    * @returns Object containing the created fact UIDs
    */
   async setOccurrencePoint(
     occurrenceUid: number,
-    atMs: number,
-    timeUnit?: number
+    atMs: number
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
-    if (timeUnit != null) params.timeUnit = timeUnit;
 
     const response = await this.portal.invokeMethod(
       token,
@@ -288,12 +284,12 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   // ============================================================
-  // Dual-perspective involvement writes (archivist #702)
+  // Involvement writes (archivist #702)
   //
   // `addInvolvement` / `removeInvolvement` are the generic primitives —
-  // they accept any involvement subtype via `involvementRelUid`. Both
-  // are also mounted on `sdk.physicalObjectOps` (PO-perspective); the
-  // two views produce the same underlying fact.
+  // they accept any involvement subtype via `involvementRelUid`. They are
+  // occurrence methods only (systema-relica#1302): there is no
+  // physical-object-side mount.
   //
   // `addParticipant` / `removeParticipant` remain as thin wrappers over
   // these primitives using `INVOLVEMENT_AS_PARTICIPANT` (5644).
@@ -433,11 +429,10 @@ export class OccurrenceOperations extends DomainOperations {
     const entity = response.data?.entities?.[0];
     if (!entity) throw new Error('Occurrence kind not found');
 
-    const result = mapResolvedToEntityData(entity);
-    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.OCCURRENCE)) {
+    if (entity.quintType !== 'occurrence') {
       throw new Error('Entity is not an Occurrence kind');
     }
-    return result;
+    return mapResolvedToEntityData(entity);
   }
 
   /**
@@ -521,8 +516,8 @@ export class OccurrenceOperations extends DomainOperations {
 
   // ============================================================
   // Time-Point Helpers (archivist #704)
-  // setOccurrenceBegin / setOccurrenceEnd are dual-mounted on State and
-  // Occurrence — the archivist dispatches on the target kind automatically.
+  // setOccurrenceBegin / setOccurrenceEnd are State (790123) methods;
+  // Occurrence, a subtype of State, has them too.
   // ============================================================
 
   /**
@@ -530,12 +525,11 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * Creates or updates the HAS_AS_START_POINT (1384) anchor of the entity's
    * OCCURRENCE_DURING_PERIOD (4872) relationship. Delegates to the archivist
-   * `setOccurrenceBegin` method — dual-registered on State and Occurrence, so
-   * `uid` may reference either kind.
+   * `setOccurrenceBegin` method — a State method that Occurrence (a subtype
+   * of State) has too, so `uid` may be either.
    *
    * @param uid - UID of the Occurrence or State to anchor
    * @param atMs - Epoch milliseconds marking the begin point
-   * @param timeUnit - Optional time unit (archivist default applied when omitted)
    * @returns Object containing the created fact UIDs
    *
    * @example
@@ -543,12 +537,10 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async setOccurrenceBegin(
     uid: number,
-    atMs: number,
-    timeUnit?: number
+    atMs: number
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
-    if (timeUnit != null) params.timeUnit = timeUnit;
 
     const response = await this.portal.invokeMethod(token, uid, 'setOccurrenceBegin', params, undefined, { collectionUid });
 
@@ -562,11 +554,10 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * Creates or updates the HAS_AS_END_POINT (1281) anchor of the entity's
    * OCCURRENCE_DURING_PERIOD (4872) relationship. Delegates to the archivist
-   * `setOccurrenceEnd` method — dual-registered on State and Occurrence.
+   * `setOccurrenceEnd` method — on State, and so on Occurrence too.
    *
    * @param uid - UID of the Occurrence or State to anchor
    * @param atMs - Epoch milliseconds marking the end point
-   * @param timeUnit - Optional time unit (archivist default applied when omitted)
    * @returns Object containing the created fact UIDs
    *
    * @example
@@ -574,12 +565,10 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async setOccurrenceEnd(
     uid: number,
-    atMs: number,
-    timeUnit?: number
+    atMs: number
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
-    if (timeUnit != null) params.timeUnit = timeUnit;
 
     const response = await this.portal.invokeMethod(token, uid, 'setOccurrenceEnd', params, undefined, { collectionUid });
 
@@ -608,7 +597,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * Returns an empty array for unanchored or point-only occurrences.
    *
-   * @param uid - UID of the occurrence (or state — dual-mounted at archivist)
+   * @param uid - UID of the occurrence (`getPeriod` is on Occurrence only)
    * @returns Flat array of hydrated entities (period + endpoints + values)
    */
   async getPeriod(uid: number): Promise<EntityData[]> {
@@ -632,6 +621,53 @@ export class OccurrenceOperations extends DomainOperations {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, uid, 'getPoint', {});
     return extractResolvedEntities(response.data);
+  }
+
+  // ============================================================
+  // Effects and causes of begin and end (1922, 4671 / 4672)
+  // ============================================================
+
+  /**
+   * Get what this occurrence caused (`self > 1922 > *`)
+   *
+   * `getEffects` is on Occurrence only. For the reverse direction on a state
+   * or occurrence, see `states.getCauses`.
+   *
+   * @param occurrenceUid - UID of the occurrence
+   * @returns The states and occurrences it caused
+   */
+  async getEffects(occurrenceUid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, occurrenceUid, 'getEffects', {});
+    return extractResolvedEntities(response.data);
+  }
+
+  /**
+   * Remove that this occurrence caused the beginning of a state
+   *
+   * Removes the occurrence's `self > =4671 > state` fact. Inverse of the
+   * platform's `causeBeginOf`.
+   *
+   * @param occurrenceUid - UID of the occurrence
+   * @param stateUid - UID of the state whose beginning it no longer causes
+   * @returns The facts removed; empty when there was no such cause
+   */
+  async removeCauseBeginOf(occurrenceUid: number, stateUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(occurrenceUid, 'removeCauseBeginOf', { stateUid }, stateUid);
+  }
+
+  /**
+   * Remove that this occurrence caused the end of a state
+   *
+   * Removes the occurrence's `self > =4672 > state` fact. Inverse of the
+   * platform's `causeEndOf`.
+   *
+   * @param occurrenceUid - UID of the occurrence
+   * @param stateUid - UID of the state whose end it no longer causes
+   * @returns The facts removed; empty when there was no such cause
+   */
+  async removeCauseEndOf(occurrenceUid: number, stateUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(occurrenceUid, 'removeCauseEndOf', { stateUid }, stateUid);
   }
 
   // ============================================================

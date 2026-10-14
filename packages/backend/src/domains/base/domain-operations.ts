@@ -5,7 +5,18 @@
  * All domain classes extend this to ensure consistent architecture.
  */
 
+import type { MethodInvokeResult, RemoveResult, ResolvedFact } from '@corpus-relica/sdk-protocol';
 import type { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
+
+/**
+ * The facts a remove method answered under its `removed` return key.
+ * Absent or non-fact values count as nothing removed.
+ */
+export function removedFactsOf(result: MethodInvokeResult | undefined): ResolvedFact[] {
+  const removed = result?.returnMap?.removed;
+  const values = removed == null ? [] : Array.isArray(removed) ? removed : [removed];
+  return values.filter((v): v is ResolvedFact => (v as ResolvedFact)._factUid != null);
+}
 
 /**
  * Abstract base class for domain-specific operations
@@ -59,5 +70,27 @@ export abstract class DomainOperations {
       token: authContext.token,
       collectionUid: authContext.collectionContext?.defaultCollectionId,
     };
+  }
+
+  /**
+   * Invoke a remove method on `selfUid` and answer what it removed.
+   *
+   * Remove methods take the thing at the other end, never a fact UID, and
+   * find the fact by the two things and its exact relation
+   * (systema-relica#1305). Nothing to remove is a quiet no-op, answered as
+   * `removed: []`. Both ends' caches are invalidated.
+   */
+  protected async invokeRemove(
+    selfUid: number,
+    methodName: string,
+    params: Record<string, unknown>,
+    otherUid: number
+  ): Promise<RemoveResult> {
+    const response = await this.portal.invokeMethod(this.userToken, selfUid, methodName, params);
+
+    await this.sdk.invalidateCache(selfUid);
+    await this.sdk.invalidateCache(otherUid);
+
+    return { removed: removedFactsOf(response.data) };
   }
 }
