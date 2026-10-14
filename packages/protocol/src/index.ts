@@ -33,3 +33,6 @@ export * from './errors';
 
 // Method runtime
 export * from './methods';
+
+// Search
+export * from './search';

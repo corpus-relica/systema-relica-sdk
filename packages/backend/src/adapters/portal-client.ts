@@ -20,6 +20,8 @@ import {
   DryRunScriptResult,
   CommitScriptResult,
   MethodList,
+  SearchOptions,
+  SearchResult,
 } from '@corpus-relica/sdk-protocol';
 import type {
   BackendAuthLoginInput,
@@ -70,6 +72,20 @@ export const SCRIPT_TIMEOUT_MS = 150_000;
 /** The body's `collectionUid`, only when one is given (0 included). */
 function collectionOf(options?: MethodInvokeOptions): { collectionUid?: number } {
   return options?.collectionUid != null ? { collectionUid: options.collectionUid } : {};
+}
+
+/**
+ * GET /generalSearch/hybrid's query string. The filter goes as JSON, which
+ * Portal reads as readily as `filter[type]=…` brackets.
+ */
+export function searchParamsOf(query: string, options: SearchOptions = {}): string {
+  const params = new URLSearchParams({ query });
+  if (options.filter) params.set('filter', JSON.stringify(options.filter));
+  if (options.valuesOf != null) params.set('valuesOf', String(options.valuesOf));
+  if (options.collectionUid != null) params.set('collectionUID', String(options.collectionUid));
+  if (options.limit != null) params.set('limit', String(options.limit));
+  if (options.vectors != null) params.set('vectors', String(options.vectors));
+  return params.toString();
 }
 
 /**
@@ -719,6 +735,37 @@ export class PortalClient {
         returnMap: responseData?.returnMap,
       },
     };
+  }
+
+  /**
+   * Search things by any of their names (typos included) and by meaning.
+   * Maps to GET /generalSearch/hybrid (systema-relica#959, #965)
+   *
+   * One hit per thing, best first. Portal refuses a bad search with a 200
+   * `{ success: false, error }`; that throws here.
+   *
+   * @throws PortalRequestError on a refused search (e.g. a collection that
+   *   isn't one of the caller's)
+   */
+  async search(
+    userToken: string,
+    query: string,
+    options?: SearchOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<SearchResult> {
+    const response = await this.makeRequest<SearchResult>(
+      'GET',
+      `/generalSearch/hybrid?${searchParamsOf(query, options)}`,
+      undefined,
+      userToken,
+      true,
+      requestContext
+    );
+
+    if (!response.success) {
+      throw new PortalRequestError(`Search failed: ${response.error}`, response.statusCode, response.data);
+    }
+    return response.data as SearchResult;
   }
 
   /**

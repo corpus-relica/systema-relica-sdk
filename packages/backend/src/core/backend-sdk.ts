@@ -35,6 +35,8 @@ import {
   DryRunScriptResult,
   CommitScriptResult,
   MethodList,
+  SearchOptions,
+  SearchResult,
 } from '@corpus-relica/sdk-protocol';
 import { createHash } from 'crypto';
 import { mapResolvedToEntityData } from '../utils/resolved-mapper';
@@ -260,6 +262,14 @@ export interface PortalAPIClient {
     options?: MethodInvokeOptions
   ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }>;
 
+  /** GET /generalSearch/hybrid: things by name and meaning. */
+  search(
+    userToken: string,
+    query: string,
+    options?: SearchOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<SearchResult>;
+
   /** GET /method/list/:uid: the methods an entity offers. */
   listMethods(
     userToken: string,
@@ -371,6 +381,7 @@ export interface IBackendSDK {
   getRelation(uid: number): Promise<EntityData>;
   getState(uid: number): Promise<EntityData>;
   getUOMs(options?: { refresh?: boolean }): Promise<UnitOfMeasure[]>;
+  search(query: string, options?: SearchOptions): Promise<SearchResult>;
   getSessionContext(): SessionContext;
   getVisibleCollections(): number[];
   getDefaultCollectionId(): number;
@@ -603,6 +614,32 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   }
 
   /**
+   * Search things by any of their names, typos included, and by meaning
+   * (systema-relica#959, #965). One hit per thing, best first: name matches,
+   * then meaning matches. Not cached.
+   *
+   * @param query - The text to look for
+   * @param options.filter - Only a kind and its subtypes (`constraint`), or
+   *   the individuals under it (`individuals-of`)
+   * @param options.valuesOf - Search a kind's values, otherwise left out
+   * @param options.collectionUid - Only names stored in one of the caller's
+   *   collections
+   * @param options.limit - 1–100, 20 by default
+   * @param options.vectors - `false` for names only
+   * @throws PortalRequestError on a refused search
+   *
+   * @example
+   * ```typescript
+   * const { hits } = await sdk.search('centrifugal pmup', {
+   *   filter: { type: 'constraint', uid: PHYSICAL_OBJECT },
+   * });
+   * ```
+   */
+  async search(query: string, options?: SearchOptions): Promise<SearchResult> {
+    return this.portal.search(this.ensureToken(), query, options);
+  }
+
+  /**
    * Returns the current SDK session context.
    */
   getSessionContext(): SessionContext {
@@ -777,6 +814,15 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ) => this.executePortalWithRefresh(
         userToken,
         token => baseClient.invokeMethod(token, entityUid, methodName, params, resolveRequestContext(requestContextOverride), options)
+      ),
+      search: (
+        userToken: string,
+        query: string,
+        options?: SearchOptions,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.search(token, query, options, resolveRequestContext(requestContextOverride))
       ),
       listMethods: (
         userToken: string,
