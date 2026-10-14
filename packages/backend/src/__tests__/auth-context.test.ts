@@ -16,6 +16,7 @@ import {
   PubSubAdapter,
   EntityEvent,
   AuthenticationError,
+  MethodInvokeError,
 } from '@corpus-relica/sdk-protocol';
 
 // Simple in-memory cache adapter for testing
@@ -491,6 +492,47 @@ describe('Auth Context', () => {
       }, undefined);
       expect(scoped._resolveAuthContext().token).toBe(refreshedToken);
       expect(scoped.getDefaultCollectionId()).toBe(300);
+    });
+
+    it('refreshes on a thrown 401 even when the reason names no auth word (#185)', async () => {
+      const refreshedToken = createScopedToken({ userId: 'user-401' });
+      const tokenProvider = jest.fn(async () => refreshedToken);
+      const entityData = { _uid: 704, name: { value: 'After 401' }, _taxonomy: [] };
+
+      mockPortal.invokeMethod
+        .mockRejectedValueOnce(new MethodInvokeError('Session expired', 'getEntity', 704, 401))
+        .mockResolvedValueOnce(makeGetEntityResponse(entityData));
+
+      const scoped = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { tokenProvider })
+        .withToken(createScopedToken({ userId: 'user-401' }));
+
+      await expect(scoped.get(704)).resolves.toEqual(entityData);
+      expect(tokenProvider).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['a thrown 403 Forbidden', () => new MethodInvokeError('You do not own collection 9', 'getEntity', 705, 403)],
+      ['a thrown 422 whose reason says token', () => new MethodInvokeError('token name already exists (fact 1)', 'getEntity', 705, 422)],
+    ])('does not refresh on %s (#185)', async (_label, makeError) => {
+      const tokenProvider = jest.fn(async () => createScopedToken({ userId: 'user-no-refresh' }));
+      mockPortal.invokeMethod.mockRejectedValueOnce(makeError());
+
+      const scoped = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { tokenProvider })
+        .withToken(createScopedToken({ userId: 'user-no-refresh' }));
+
+      await expect(scoped.get(705)).rejects.toBeInstanceOf(MethodInvokeError);
+      expect(tokenProvider).not.toHaveBeenCalled();
+    });
+
+    it('does not refresh on a 403 failure response (#185)', async () => {
+      const tokenProvider = jest.fn(async () => createScopedToken({ userId: 'user-403' }));
+      mockPortal.invokeMethod.mockResolvedValueOnce({ success: false, error: 'Forbidden', statusCode: 403 } as any);
+
+      const scoped = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { tokenProvider })
+        .withToken(createScopedToken({ userId: 'user-403' }));
+
+      await scoped.get(706).catch(() => undefined);
+      expect(tokenProvider).not.toHaveBeenCalled();
     });
 
     it('should surface error when tokenProvider fails', async () => {

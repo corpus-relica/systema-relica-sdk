@@ -155,7 +155,7 @@ export class PhysicalObjectOperations extends DomainOperations {
 
     // Portal response structure: { success, data: { success, data: { facts } } }
     // or { success, data: { success, facts } } depending on endpoint
-    const facts = response.data?.data?.facts || response.data?.facts || [];
+    const facts = response.data?.facts || [];
 
     if (!response.success || !Array.isArray(facts)) {
       return [];
@@ -1129,6 +1129,15 @@ export class PhysicalObjectOperations extends DomainOperations {
         0,
       factUids: response.data?.createdFacts ?? [],
     };
+  }
+
+  /**
+   * The states this physical object is in now: its 5448 states that no
+   * occurrence has ended (no 4672 cause of end).
+   */
+  async getCurrentStates(poUid: number): Promise<EntityData[]> {
+    const response = await this.portal.invokeMethod(this.userToken, poUid, 'getCurrentStates', {});
+    return extractResolvedEntities(response.data);
   }
 
   /**

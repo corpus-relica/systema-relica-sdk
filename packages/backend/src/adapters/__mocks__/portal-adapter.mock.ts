@@ -12,6 +12,22 @@ import {
   MethodInvokeOptions,
   MethodInvokeResult,
   QuintessentialTypeName,
+  DryRunResult,
+  ScriptStep,
+  DryRunScriptResult,
+  CommitScriptResult,
+  MethodList,
+  SearchOptions,
+  SearchResult,
+  CollectionInfo,
+  CreatedCollection,
+  CollectionReferences,
+  CollectionEmptied,
+  CollectionDropped,
+  CollectionRemoveOptions,
+  ModellingPayload,
+  ModelPreview,
+  SubmitModelResult,
 } from '@corpus-relica/sdk-protocol';
 
 /**
@@ -226,6 +242,15 @@ export class MockPortalAPIClient implements PortalAPIClient {
     return { success: true, deleted: uids.length };
   }
 
+  async deleteFact(
+    userToken: string,
+    factUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<any> {
+    this.recordCall('deleteFact', [userToken, factUid, requestContext]);
+    return { success: true, data: { success: true, fact_uid: factUid } };
+  }
+
   async relate(
     userToken: string,
     lhUid: number,
@@ -352,13 +377,139 @@ export class MockPortalAPIClient implements PortalAPIClient {
       };
     },
     requestContext?: PortalRequestContext
-  ): Promise<{ success: boolean; facts?: Fact[] }> {
+  ): Promise<{ success: boolean; data?: { facts?: Fact[] } }> {
     this.recordCall('queryExecute', [userToken, query, options, requestContext]);
 
-    // Default: return empty facts array
+    // Default: no facts, in the shape PortalClient answers once it has
+    // unwrapped Portal's envelope
     return {
       success: true,
-      facts: [],
+      data: { facts: [] },
+    };
+  }
+
+  async listCollections(
+    userToken: string,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionInfo[]> {
+    this.recordCall('listCollections', [userToken, requestContext]);
+    return [];
+  }
+
+  async createCollection(
+    userToken: string,
+    name: string,
+    description?: string,
+    requestContext?: PortalRequestContext
+  ): Promise<CreatedCollection> {
+    this.recordCall('createCollection', [userToken, name, description, requestContext]);
+    return { uid: 9000001, name, description };
+  }
+
+  async collectionReferences(
+    userToken: string,
+    collectionUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionReferences> {
+    this.recordCall('collectionReferences', [userToken, collectionUid, requestContext]);
+    return { uid: collectionUid, count: 0, examples: [] };
+  }
+
+  async emptyCollection(
+    userToken: string,
+    collectionUid: number,
+    options?: CollectionRemoveOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionEmptied> {
+    this.recordCall('emptyCollection', [userToken, collectionUid, options, requestContext]);
+    return { uid: collectionUid, name: 'mock', deletedFactCount: 0 };
+  }
+
+  async dropCollection(
+    userToken: string,
+    collectionUid: number,
+    options?: CollectionRemoveOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionDropped> {
+    this.recordCall('dropCollection', [userToken, collectionUid, options, requestContext]);
+    return { deletedCollection: { uid: collectionUid, name: 'mock' }, affectedFacts: { count: 0, action: 'deleted' } };
+  }
+
+  async previewModel(
+    userToken: string,
+    model: ModellingPayload,
+    requestContext?: PortalRequestContext
+  ): Promise<ModelPreview> {
+    this.recordCall('previewModel', [userToken, model, requestContext]);
+    return { modelType: model.modelType, facts: [], key: 'mock-preview-key' };
+  }
+
+  async submitModel(
+    userToken: string,
+    model: ModellingPayload,
+    previewKey?: string,
+    requestContext?: PortalRequestContext
+  ): Promise<SubmitModelResult> {
+    this.recordCall('submitModel', [userToken, model, previewKey, requestContext]);
+    return { outcome: 'written', preview: { modelType: model.modelType, facts: [] }, facts: [], factIds: [] };
+  }
+
+  async search(
+    userToken: string,
+    query: string,
+    options?: SearchOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<SearchResult> {
+    this.recordCall('search', [userToken, query, options, requestContext]);
+    return { hits: [], retrieval: { vectors: 'skipped' } };
+  }
+
+  async listMethods(
+    userToken: string,
+    entityUid: number,
+    options?: { forIndividuals?: boolean },
+    requestContext?: PortalRequestContext
+  ): Promise<MethodList> {
+    this.recordCall('listMethods', [userToken, entityUid, options, requestContext]);
+    return { entityUid, methods: [] };
+  }
+
+  async dryRun(
+    userToken: string,
+    entityUid: number,
+    methodName: string,
+    params?: Record<string, unknown>,
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<DryRunResult> {
+    this.recordCall('dryRun', [userToken, entityUid, methodName, params, requestContext, options]);
+    return { wouldCreate: [], wouldDelete: [] };
+  }
+
+  async dryRunScript(
+    userToken: string,
+    steps: ScriptStep[],
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<DryRunScriptResult> {
+    this.recordCall('dryRunScript', [userToken, steps, requestContext, options]);
+    return { ok: true, steps: [], wouldCreate: [], wouldDelete: [], key: 'mock-key' };
+  }
+
+  async commitScript(
+    userToken: string,
+    steps: ScriptStep[],
+    key: string,
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<CommitScriptResult> {
+    this.recordCall('commitScript', [userToken, steps, key, requestContext, options]);
+    return {
+      outcome: 'committed',
+      steps: [],
+      created: [],
+      deleted: [],
+      validation: { valid: true, validationErrors: [], checked: 0 },
     };
   }
 

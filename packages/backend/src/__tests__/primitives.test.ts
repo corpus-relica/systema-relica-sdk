@@ -1,7 +1,7 @@
 import { IBackendSDK, RelicaBackendSDK } from '../core/backend-sdk';
 import { createMockPortalClient } from './mocks/portal-client.mock';
 import { CacheAdapter, PubSubAdapter, EntityEvent } from '@corpus-relica/sdk-protocol';
-import { Fact, FactBatchResult } from '@corpus-relica/sdk-protocol';
+import { Fact, FactBatchResult, PortalRequestError } from '@corpus-relica/sdk-protocol';
 import { STATE_KIND } from './fixtures/kinds';
 import { TEST_USER_TOKEN } from './fixtures/entities';
 
@@ -325,6 +325,57 @@ describe('Core Primitive Operations', () => {
       expect(result.facts).toEqual([]);
       expect(result.summary.totalFacts).toBe(0);
       expect(result.summary.byRelationType).toEqual({});
+    });
+  });
+
+  describe('unrelateEntities and deleteFact (#185, systema-relica#810)', () => {
+    it('does nothing when no fact has the triple', async () => {
+      mockPortal.unrelate.mockResolvedValue({
+        success: false,
+        error: 'No fact found with triple (1, 1146, 2)',
+        statusCode: 200,
+        data: { success: false, message: 'No fact found with triple (1, 1146, 2)' },
+      });
+
+      await expect(sdk.unrelateEntities(1, 1146, 2)).resolves.toBeUndefined();
+    });
+
+    it('throws with the matches when several facts share the triple', async () => {
+      const matches = [
+        { fact_uid: 11, lh_object_name: 'pump', rel_type_name: 'is a specialization of', rh_object_name: 'machine' },
+        { fact_uid: 12, lh_object_name: 'pump', rel_type_name: 'is a specialization of', rh_object_name: 'machine' },
+      ];
+      mockPortal.unrelate.mockResolvedValue({
+        success: false,
+        error: '2 facts match (1, 1146, 2); delete the one you mean by its fact UID: 11, 12',
+        statusCode: 200,
+        data: { success: false, message: '2 facts match', matches },
+      });
+
+      const failure = await sdk.unrelateEntities(1, 1146, 2).catch((e) => e);
+
+      expect(failure).toBeInstanceOf(PortalRequestError);
+      expect(failure.body.matches).toEqual(matches);
+      expect(failure.statusCode).toBe(200);
+    });
+
+    it('deleteFact deletes by fact UID and clears the cache', async () => {
+      mockPortal.deleteFact.mockResolvedValue({ success: true, data: { success: true, fact_uid: 12 } });
+      await mockCache.set('entity:1', { _uid: 1 });
+
+      await sdk.deleteFact(12);
+
+      expect(mockPortal.deleteFact).toHaveBeenCalledWith(TEST_USER_TOKEN, 12, testScopeContext);
+      expect(await mockCache.get('entity:1')).toBeNull();
+    });
+
+    it('deleteFact throws with the status on a refusal', async () => {
+      mockPortal.deleteFact.mockResolvedValue({ success: false, error: 'Fact 12 not found', statusCode: 404 });
+
+      const failure = await sdk.deleteFact(12).catch((e) => e);
+
+      expect(failure).toBeInstanceOf(PortalRequestError);
+      expect(failure.statusCode).toBe(404);
     });
   });
 });

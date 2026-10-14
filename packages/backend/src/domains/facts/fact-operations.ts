@@ -9,7 +9,7 @@ import {
   Fact,
   FactBatchResult,
 } from '@corpus-relica/sdk-protocol';
-import { DomainOperations } from '../base/domain-operations';
+import { DomainOperations, WriteResult } from '../base/domain-operations';
 
 /**
  * Default spec for fact queries
@@ -24,10 +24,19 @@ export const FACT_DEFAULT_SPEC = {
  * Handles direct fact manipulation for advanced use cases.
  */
 export class FactOperations extends DomainOperations {
-  // TODO: Implement fact-specific methods
-  // - getFacts(entityUid)
-  // - submitFactBatch(facts)
-  // - deleteFacts(factUids)
-  // - queryFacts(criteria)
-  // - etc.
+  /**
+   * Relate a thing to another by any relation: `uid > relationUid > targetUid`.
+   *
+   * The platform's `relateTo`, on either side of anything (730000). It
+   * refuses the definition family (1146, 1225, 1726) and the name family,
+   * which have their own methods (`sdk.definitions`), and a fact that
+   * already exists (systema-relica#810).
+   *
+   * @throws MethodInvokeError (422) when refused; the reason is in its
+   *   message and `refusals`
+   */
+  async relateTo(uid: number, relationUid: number, targetUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(uid, 'relateTo', { relationUid, targetUid }, [targetUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
 }

@@ -359,6 +359,67 @@ thing too:
 - `TAKE_OUT` takes `{ itemUid, containerUid }`.
 - `REMOVE_ASPECT` and `STATE_REMOVE_ASPECT` take `{ aspectUid }` and are sent to the owner.
 
+### Portal Answers and Errors
+
+`PortalClient.makeRequest` reads Portal's envelope (`unwrapPortalBody`, #185):
+
+| Portal answers | `PortalResponse` |
+|---|---|
+| `{ success: true, data }` | `{ success: true, data: <inner data> }` |
+| a 2xx `{ success: false, … }` (most REST refusals) | `{ success: false, error, statusCode, data: <whole body> }` |
+| anything else (invoke result, pull, bare arrays, search) | `{ success: true, data: <body> }` |
+| a 4xx/5xx | `{ success: false, error, statusCode, data: <whole body> }` |
+
+`error` is the body's `message` (a ValidationPipe list is joined), then
+`error`. Nest puts only "Forbidden" or "Bad Request" in `error`.
+
+Two errors are thrown:
+- **`MethodInvokeError`** (invoke, dry run) carries `statusCode`: 403 is
+  "not allowed", 422 is "refused". A 422 also carries:
+  - `refusals`: Submit's per-fact `lh / rel / rh: reason` lines;
+  - `duplicates`: `{ description, factUid }` from "Not written: … already
+    exists (fact N)".
+- **`PortalRequestError`** (`statusCode`, `body`) comes from every other
+  data-answering call.
+
+The token refresh-and-retry keys on status 401 only.
+
+### Scripts: Several Method Calls, All or Nothing
+
+When one user action needs several invokes, dry-run them as a script, then
+commit it with the dry run's `key`:
+
+```typescript
+const steps = [
+  { let: 'task', target: TASK_KIND, method: 'create', args: { name: 'Fix pump', kindUid: TASK_KIND } },
+  { target: '$task', method: 'relateTo', args: { relationUid: 4767, targetUid: pumpUid } },
+];
+const run = await sdk.methods.dryRunScript(steps);       // nothing written
+if (run.ok && run.key) {
+  const commit = await sdk.methods.commitScript(steps, run.key);
+  // commit.outcome: 'committed' | 'refused' (with reason) | 'uncertain'
+}
+```
+
+`$name` is an earlier step's first return value, and `$name.key` a named
+one. A failing step is data (`ok: false`, `failedStep`), not an error.
+**Never retry an `uncertain` commit blindly**: it may have been written, and
+a retry makes every new thing twice. The same goes for
+`sdk.modelling.submit`.
+
+### Search and Collections
+
+- `sdk.search(query, opts)` → `GET /generalSearch/hybrid`.
+  - The text parameter is `query`.
+  - Restrict with `filter: { type: 'constraint' | 'individuals-of', uid }`.
+    There's no `kindUID` parameter, and Portal ignores unknown ones silently.
+- `sdk.collections.list()` marks each collection `isOwned`, `isDefault`,
+  `isPublic` and `writable`.
+  - A method's `collectionUid` must be the default or an owned collection.
+  - `create`, `empty` and `drop` manage the caller's own collections.
+  - `empty` and `drop` answer 409 while other collections use what's
+    defined there, unless `confirmReferences`.
+
 ### Retrieving Units of Measure
 
 The SDK provides a method to retrieve all units of measure (UOMs) from the database. UOMs are qualifications of Scale in Gellish methodology - they characterize measurement scales (distinct from specialization/subtyping).

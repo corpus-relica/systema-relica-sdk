@@ -5,7 +5,14 @@
  * All domain classes extend this to ensure consistent architecture.
  */
 
-import type { MethodInvokeResult, RemoveResult, ResolvedFact } from '@corpus-relica/sdk-protocol';
+import type {
+  EntityData,
+  MethodInvokeResult,
+  RemoveResult,
+  ResolvedEntity,
+  ResolvedFact,
+} from '@corpus-relica/sdk-protocol';
+import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
 import type { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /**
@@ -16,6 +23,44 @@ export function removedFactsOf(result: MethodInvokeResult | undefined): Resolved
   const removed = result?.returnMap?.removed;
   const values = removed == null ? [] : Array.isArray(removed) ? removed : [removed];
   return values.filter((v): v is ResolvedFact => (v as ResolvedFact)._factUid != null);
+}
+
+/**
+ * The UID a method answered under `key`: its `returnMap` entry, which the
+ * resolution layer hydrates (`{ uid, quintType, nature, model }`) or leaves
+ * a bare UID.
+ */
+export function returnedUidOf(result: MethodInvokeResult | undefined, key: string): number | undefined {
+  const value = result?.returnMap?.[key] as unknown;
+  const first = Array.isArray(value) ? value[0] : value;
+  if (typeof first === 'number') return first;
+  if (typeof first === 'string' && first.trim() !== '' && !Number.isNaN(Number(first))) return Number(first);
+  if (first && typeof first === 'object') {
+    const entity = first as { uid?: unknown; _uid?: unknown; model?: { _uid?: unknown } };
+    const uid = entity.uid ?? entity._uid ?? entity.model?._uid;
+    return uid != null ? Number(uid) : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * The entities a method answered under `key`, mapped like every other read:
+ * hydrated entries (`{ uid, quintType, nature, model }`) become EntityData,
+ * bare UIDs `{ _uid }`.
+ */
+export function returnedEntitiesOf(result: MethodInvokeResult | undefined, key: string): EntityData[] {
+  const value = result?.returnMap?.[key] as unknown;
+  const values = value == null ? [] : Array.isArray(value) ? value : [value];
+  return values.flatMap((v): EntityData[] => {
+    if (typeof v === 'number') return [{ _uid: v } as EntityData];
+    if (v && typeof v === 'object' && 'model' in v) return [mapResolvedToEntityData(v as ResolvedEntity)];
+    return [];
+  });
+}
+
+/** What a write method made: the UIDs of the facts it created. */
+export interface WriteResult {
+  factUids: number[];
 }
 
 /**
@@ -80,6 +125,28 @@ export abstract class DomainOperations {
    * (systema-relica#1305). Nothing to remove is a quiet no-op, answered as
    * `removed: []`. Both ends' caches are invalidated.
    */
+  /**
+   * Invoke a write method on `selfUid` in the caller's default collection,
+   * and invalidate the caches of `selfUid` and every UID in `touched`.
+   *
+   * @throws MethodInvokeError when the method or Submit's check refuses it
+   *   (422, with `refusals`) or the caller may not write there (403)
+   */
+  protected async invokeWrite(
+    selfUid: number,
+    methodName: string,
+    params: Record<string, unknown>,
+    touched: number[] = []
+  ): Promise<MethodInvokeResult | undefined> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, selfUid, methodName, params, undefined, { collectionUid });
+
+    for (const uid of [selfUid, ...touched]) {
+      await this.sdk.invalidateCache(uid);
+    }
+    return response.data;
+  }
+
   protected async invokeRemove(
     selfUid: number,
     methodName: string,

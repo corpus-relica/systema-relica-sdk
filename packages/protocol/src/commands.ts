@@ -7,24 +7,23 @@
 
 /**
  * Entity command types
+ *
+ * Every type here has a translator in the backend's `execute()`. Reads are
+ * backend methods, not commands; to relate, reclassify or qualify, use the
+ * backend's `sdk.facts`, `sdk.definitions` and `sdk.aspects` (4.0.0, #185).
  */
 export enum EntityCommandType {
   // Universal (ANYTHING)
   SET_NAME = 'entity.setName',
-  CLASSIFY = 'entity.classify',
-  GET_CLASSIFICATIONS = 'entity.getClassifications',
 
   // Physical Object
   SET_LOCATION = 'physicalObject.setLocation',
-  GET_LOCATION = 'physicalObject.getLocation',
   ADD_PART = 'physicalObject.addPart',
   /** Sent to the whole, args `{ partUid }` (as ADD_PART). Answers `{ removed }`. */
   REMOVE_PART = 'physicalObject.removePart',
-  GET_PARTS = 'physicalObject.getParts',
   ADD_ASPECT = 'physicalObject.addAspect',
   /** Sent to the owner, args `{ aspectUid }`. Answers `{ removed }`. */
   REMOVE_ASPECT = 'physicalObject.removeAspect',
-  SET_MATERIAL = 'physicalObject.setMaterial',
   /** Sent to a connection assembly (340022), args `{ targetUid }`: only assemblies connect. */
   CONNECT = 'physicalObject.connect',
   /** args `{ targetUid }`: the other end, either direction. Answers `{ removed }`. */
@@ -38,12 +37,10 @@ export enum EntityCommandType {
   // Occurrence
   ADD_PARTICIPANT = 'occurrence.addParticipant',
   REMOVE_PARTICIPANT = 'occurrence.removeParticipant',
-  GET_PARTICIPANTS = 'occurrence.getParticipants',
   /** @deprecated Alias for SET_OCCURRENCE_PERIOD (backend routes it there). Prefer SET_OCCURRENCE_PERIOD. */
   SET_PERIOD = 'occurrence.setPeriod',
   /** @deprecated Alias for SET_OCCURRENCE_POINT (backend routes it there). Prefer SET_OCCURRENCE_POINT. */
   SET_POINT_IN_TIME = 'occurrence.setPointInTime',
-  GET_TEMPORAL = 'occurrence.getTemporal',
   UPDATE_INFORMATION = 'occurrence.updateInformation',
 
   // Atomic occurrence writes (archivist #701)
@@ -54,10 +51,6 @@ export enum EntityCommandType {
   // Dual-perspective involvement (archivist #702)
   ADD_INVOLVEMENT = 'occurrence.addInvolvement',
   REMOVE_INVOLVEMENT = 'occurrence.removeInvolvement',
-
-  // Aspect
-  QUALIFY = 'aspect.qualify',
-  GET_QUALIFICATIONS = 'aspect.getQualifications',
 
   // State management
   CREATE_STATE = 'entity.createState',
@@ -74,10 +67,6 @@ export enum EntityCommandType {
   SET_OCCURRENCE_BEGIN = 'occurrence.setBegin',
   SET_OCCURRENCE_END = 'occurrence.setEnd',
 
-  // Generic relation
-  RELATE = 'entity.relate',
-  UNRELATE = 'entity.unrelate',
-  QUERY_RELATED = 'entity.queryRelated',
 }
 
 /**

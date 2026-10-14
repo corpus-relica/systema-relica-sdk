@@ -44,16 +44,6 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
 
       await this._sdk.executeCommand(command);
     },
-
-    async classify(this: SemanticEntity, kindUid: number) {
-      const command: EntityCommand = {
-        type: EntityCommandType.CLASSIFY,
-        entityUid: this.getUid(),
-        args: { kindUid }
-      };
-
-      await this._sdk.executeCommand(command);
-    }
   },
 
   /**

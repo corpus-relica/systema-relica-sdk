@@ -147,7 +147,6 @@ export interface EntityCommand {
 export enum EntityCommandType {
   // Universal
   SET_NAME = 'entity.setName',
-  CLASSIFY = 'entity.classify',
 
   // Physical Object
   SET_LOCATION = 'physicalObject.setLocation',
@@ -160,10 +159,6 @@ export enum EntityCommandType {
   REMOVE_PARTICIPANT = 'occurrence.removeParticipant',
   SET_PERIOD = 'occurrence.setPeriod',
   SET_POINT_IN_TIME = 'occurrence.setPointInTime',
-
-  // Generic relation
-  RELATE = 'entity.relate',
-  UNRELATE = 'entity.unrelate',
 }
 
 /**
@@ -1012,16 +1007,6 @@ export const BehaviorRegistry: Record<number, Record<string, Function>> = {
 
       await this._sdk.executeCommand(command);
     },
-
-    async classify(this: SemanticEntity, kindUid: number) {
-      const command: EntityCommand = {
-        type: EntityCommandType.CLASSIFY,
-        entityUid: this.getUid(),
-        args: { kindUid }
-      };
-
-      await this._sdk.executeCommand(command);
-    }
   },
 
   /**

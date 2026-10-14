@@ -12,7 +12,13 @@ import {
   IS_SPECIALIZATION_OF,
   RemoveResult,
 } from '@corpus-relica/sdk-protocol';
-import { DomainOperations } from '../base/domain-operations';
+import { DomainOperations, WriteResult, returnedUidOf } from '../base/domain-operations';
+
+/** Date (550571): a calendar day; its individuals' UIDs are the day, 20261013. */
+const DATE_KIND = 550571;
+
+/** Period in time (2064). */
+const PERIOD_IN_TIME_KIND = 2064;
 import { SearchKindsOptions } from '../shared/search-kinds-options';
 import { extractResolvedEntities, mapResolvedToEntityData } from '../../utils/resolved-mapper';
 
@@ -67,7 +73,7 @@ export class OccurrenceOperations extends DomainOperations {
         },
       }
     );
-    const facts = response.data?.data?.facts || response.data?.facts || [];
+    const facts = response.data?.facts || [];
     if (!response.success || !Array.isArray(facts)) return [];
     return facts;
   }
@@ -229,6 +235,60 @@ export class OccurrenceOperations extends DomainOperations {
     await this.sdk.invalidateCache(occurrenceUid);
 
     return { factUids: response.data?.createdFacts ?? [] };
+  }
+
+  /**
+   * Date an occurrence to a calendar day: `occurrence > 5198 > date`, the
+   * date found or created first (`findOrCreateDate`). Dating it to the same
+   * day again writes nothing.
+   *
+   * @param month - 1–12
+   * @returns The created fact UID(s); none when it was already dated so
+   */
+  async setDate(occurrenceUid: number, year: number, month: number, day: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'setDate', { year, month, day });
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
+   * The UID of a calendar date, classifying it as a date (550571) the first
+   * time. A date's UID is its day: 2026-10-13 is 20261013.
+   *
+   * @param month - 1–12
+   */
+  async findOrCreateDate(year: number, month: number, day: number): Promise<number> {
+    const result = await this.invokeWrite(DATE_KIND, 'findOrCreateDate', { year, month, day });
+    const dateUid = returnedUidOf(result, 'date');
+    if (dateUid == null) {
+      throw new Error(`findOrCreateDate(${year}, ${month}, ${day}) answered no date`);
+    }
+    return dateUid;
+  }
+
+  /**
+   * Create a period in time (2064) that begins at `beginMs` and has no end
+   * yet. Close it with `closePeriod`.
+   *
+   * @returns The new period's UID
+   */
+  async openPeriod(beginMs: number): Promise<number> {
+    const result = await this.invokeWrite(PERIOD_IN_TIME_KIND, 'openPeriod', { beginMs });
+    const periodUid = returnedUidOf(result, 'period');
+    if (periodUid == null) {
+      throw new Error(`openPeriod(${beginMs}) answered no period`);
+    }
+    return periodUid;
+  }
+
+  /**
+   * End an open period at `endMs`. A period that already has an end is
+   * left as it is: nothing is written.
+   *
+   * @returns The created fact UID(s); none when it was already closed
+   */
+  async closePeriod(periodUid: number, endMs: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(periodUid, 'closePeriod', { endMs });
+    return { factUids: result?.createdFacts ?? [] };
   }
 
   /**
@@ -643,6 +703,28 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   /**
+   * Record that this occurrence caused the beginning of a state:
+   * `occurrence > 4671 > state`.
+   *
+   * @returns The created fact UID(s)
+   */
+  async causeBeginOf(occurrenceUid: number, stateUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'causeBeginOf', { stateUid }, [stateUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
+   * Record that this occurrence caused the end of a state:
+   * `occurrence > 4672 > state`.
+   *
+   * @returns The created fact UID(s)
+   */
+  async causeEndOf(occurrenceUid: number, stateUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'causeEndOf', { stateUid }, [stateUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
    * Remove that this occurrence caused the beginning of a state
    *
    * Removes the occurrence's `self > =4671 > state` fact. Inverse of the
@@ -671,11 +753,37 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   // ============================================================
-  // Sequence reads (archivist #706)
+  // Sequence (archivist #706)
+  //
+  // 1388 "occurs before" ("is a predecessor in time of") is written
+  // predecessor first: `earlier > 1388 > later`. Since systema-relica#1333
+  // the readers read it that way too.
   // ============================================================
 
   /**
-   * Get occurrences that occur after this one (reverse 1388 `occurs after`).
+   * Record that this occurrence comes before another:
+   * `occurrence > 1388 > successor`.
+   *
+   * @returns The created fact UID(s)
+   */
+  async occursBefore(occurrenceUid: number, successorUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'occursBefore', { successorUid }, [successorUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
+   * Record that this occurrence comes after another:
+   * `predecessor > 1388 > occurrence`.
+   *
+   * @returns The created fact UID(s)
+   */
+  async occursAfter(occurrenceUid: number, predecessorUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'occursAfter', { predecessorUid }, [predecessorUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
+   * Get the occurrences that come after this one: `self > =1388 > *`.
    *
    * @param uid - UID of the occurrence
    * @returns Array of successor occurrence entities
@@ -692,7 +800,7 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   /**
-   * Get occurrences this one occurs after (forward 1388).
+   * Get the occurrences that come before this one: `* > =1388 > self`.
    *
    * @param uid - UID of the occurrence
    * @returns Array of predecessor occurrence entities
@@ -784,5 +892,38 @@ export class OccurrenceOperations extends DomainOperations {
       { involvementRelUid }
     );
     return extractResolvedEntities(response.data);
+  }
+
+  // ============================================================
+  // Triggering (systema-relica#1331)
+  //
+  // Mounted on creation or termination (1341), not on occurrence: both
+  // methods are invoked on an individual of a 1341 kind.
+  // ============================================================
+
+  /**
+   * Record that a creation or termination triggers another occurrence:
+   * `trigger > 2026 > target`.
+   *
+   * @param triggerUid - An individual creation or termination (1341)
+   * @param targetUid - The occurrence it triggers
+   * @returns The created fact UID(s)
+   */
+  async isTriggeringOf(triggerUid: number, targetUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(triggerUid, 'isTriggeringOf', { targetUid }, [targetUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
+   * Record that a creation or termination is triggered by another:
+   * `trigger > 2026 > occurrence`.
+   *
+   * @param occurrenceUid - An individual creation or termination (1341)
+   * @param triggerUid - What triggers it
+   * @returns The created fact UID(s)
+   */
+  async isTriggeredBy(occurrenceUid: number, triggerUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'isTriggeredBy', { triggerUid }, [triggerUid]);
+    return { factUids: result?.createdFacts ?? [] };
   }
 }

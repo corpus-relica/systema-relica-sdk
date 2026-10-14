@@ -26,9 +26,26 @@ import {
   IS_IN_STATE,
   IS_CHANGED_INTO,
   AuthenticationError,
+  PortalRequestError,
   ScalarKinds,
   MethodInvokeOptions,
   MethodInvokeResult,
+  DryRunResult,
+  ScriptStep,
+  DryRunScriptResult,
+  CommitScriptResult,
+  MethodList,
+  SearchOptions,
+  SearchResult,
+  CollectionInfo,
+  CreatedCollection,
+  CollectionReferences,
+  CollectionEmptied,
+  CollectionDropped,
+  CollectionRemoveOptions,
+  ModellingPayload,
+  ModelPreview,
+  SubmitModelResult,
 } from '@corpus-relica/sdk-protocol';
 import { createHash } from 'crypto';
 import { mapResolvedToEntityData } from '../utils/resolved-mapper';
@@ -41,6 +58,10 @@ import {
   RelationOperations,
   InformationOperations,
   FactOperations,
+  MethodOperations,
+  CollectionOperations,
+  DefinitionOperations,
+  ModellingOperations,
   ScaleOperations,
 } from '../domains';
 
@@ -150,12 +171,28 @@ export interface BackendAuthFacade {
   switchEnvironment(input: BackendAuthSwitchEnvironmentInput): Promise<BackendAuthResult>;
 }
 
+/**
+ * Whether a failed `unrelate` only found no fact with the triple. Archivist
+ * answers that as a 2xx `{ success: false, message: "No fact found …" }`; an
+ * unrelate of something absent is a no-op, not an error.
+ */
+function isNoFactFound(response: { statusCode?: number; data?: any }): boolean {
+  const status = response.statusCode ?? 0;
+  return (
+    status >= 200 &&
+    status < 300 &&
+    !response.data?.matches &&
+    /^No fact found/.test(String(response.data?.message ?? ''))
+  );
+}
+
 export interface PortalAPIClient {
   modelPull(userToken: string, rootUid: number, spec?: any, requestContext?: PortalRequestContext): Promise<any>;
   classified(userToken: string, kindUid: number, requestContext?: PortalRequestContext): Promise<any>;
   modelScaffold(userToken: string, spec: any, data: any, requestContext?: PortalRequestContext): Promise<any>;
   modelPersist(userToken: string, facts: any[], requestContext?: PortalRequestContext): Promise<any>;
   deleteEntities(userToken: string, uids: number[], requestContext?: PortalRequestContext): Promise<any>;
+  deleteFact(userToken: string, factUid: number, requestContext?: PortalRequestContext): Promise<any>;
 
   /**
    * Create relationship fact between two entities
@@ -237,6 +274,101 @@ export interface PortalAPIClient {
     options?: MethodInvokeOptions
   ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }>;
 
+  /** GET /retrieveEntity/collections: the caller's collections, marked. */
+  listCollections(
+    userToken: string,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionInfo[]>;
+
+  /** POST /api/collections: a collection the caller owns. */
+  createCollection(
+    userToken: string,
+    name: string,
+    description?: string,
+    requestContext?: PortalRequestContext
+  ): Promise<CreatedCollection>;
+
+  /** GET /api/collections/:uid/references. */
+  collectionReferences(
+    userToken: string,
+    collectionUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionReferences>;
+
+  /** POST /api/collections/:uid/empty. */
+  emptyCollection(
+    userToken: string,
+    collectionUid: number,
+    options?: CollectionRemoveOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionEmptied>;
+
+  /** DELETE /api/collections/:uid. */
+  dropCollection(
+    userToken: string,
+    collectionUid: number,
+    options?: CollectionRemoveOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionDropped>;
+
+  /** POST /model/preview: the facts a modelling payload would write. */
+  previewModel(
+    userToken: string,
+    model: ModellingPayload,
+    requestContext?: PortalRequestContext
+  ): Promise<ModelPreview>;
+
+  /** POST /model/submit: preview, check and write a modelling payload. */
+  submitModel(
+    userToken: string,
+    model: ModellingPayload,
+    previewKey?: string,
+    requestContext?: PortalRequestContext
+  ): Promise<SubmitModelResult>;
+
+  /** GET /generalSearch/hybrid: things by name and meaning. */
+  search(
+    userToken: string,
+    query: string,
+    options?: SearchOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<SearchResult>;
+
+  /** GET /method/list/:uid: the methods an entity offers. */
+  listMethods(
+    userToken: string,
+    entityUid: number,
+    options?: { forIndividuals?: boolean },
+    requestContext?: PortalRequestContext
+  ): Promise<MethodList>;
+
+  /** POST /method/dry-run: what a method would write, nothing written. */
+  dryRun(
+    userToken: string,
+    entityUid: number,
+    methodName: string,
+    params?: Record<string, unknown>,
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<DryRunResult>;
+
+  /** POST /method/dry-run-script: several method calls as one run, nothing written. */
+  dryRunScript(
+    userToken: string,
+    steps: ScriptStep[],
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<DryRunScriptResult>;
+
+  /** POST /method/commit-script: write a dry-run script, all or nothing. */
+  commitScript(
+    userToken: string,
+    steps: ScriptStep[],
+    key: string,
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<CommitScriptResult>;
+
   login(input: BackendAuthLoginInput): Promise<any>;
   refresh(input: BackendAuthRefreshInput): Promise<any>;
   logout(input: BackendAuthLogoutInput): Promise<any>;
@@ -299,6 +431,14 @@ export interface IBackendSDK {
   readonly information: InformationOperations;
   readonly facts: FactOperations;
   readonly scales: ScaleOperations;
+  /** Dry runs and scripts on the method runtime */
+  readonly methods: MethodOperations;
+  /** The caller's collections: list, create, empty, drop */
+  readonly collections: CollectionOperations;
+  /** Names, classification, supertypes: rename, addAlias, reclassify, changeSupertype */
+  readonly definitions: DefinitionOperations;
+  /** Modelling payloads: preview, then submit */
+  readonly modelling: ModellingOperations;
 
   // Core entity operations
   get(uid: number): Promise<EntityData>;
@@ -311,6 +451,7 @@ export interface IBackendSDK {
   getRelation(uid: number): Promise<EntityData>;
   getState(uid: number): Promise<EntityData>;
   getUOMs(options?: { refresh?: boolean }): Promise<UnitOfMeasure[]>;
+  search(query: string, options?: SearchOptions): Promise<SearchResult>;
   getSessionContext(): SessionContext;
   getVisibleCollections(): number[];
   getDefaultCollectionId(): number;
@@ -341,6 +482,7 @@ export interface IBackendSDK {
   specializeKind(parentKindUid: number, name: string, description?: string): Promise<number>;
   relateEntities(lhUid: number, relTypeUid: number, rhUid: number, metadata?: Partial<Fact>): Promise<number>;
   unrelateEntities(lhUid: number, relTypeUid: number, rhUid: number): Promise<void>;
+  deleteFact(factUid: number): Promise<void>;
   submitFactBatch(facts: Fact[]): Promise<FactBatchResult>;
   invalidateCache(entityUid: number): Promise<void>;
   clearCache(): Promise<void>;
@@ -376,6 +518,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private _information?: InformationOperations;
   private _facts?: FactOperations;
   private _scales?: ScaleOperations;
+  private _methods?: MethodOperations;
+  private _collections?: CollectionOperations;
+  private _definitions?: DefinitionOperations;
+  private _modelling?: ModellingOperations;
 
   // SDK-level caches for collection queries (separate from entity cache)
   private _uomsCache: UnitOfMeasure[] | null = null;
@@ -479,6 +625,46 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   }
 
   /**
+   * Method runtime operations: dry runs and scripts
+   */
+  get methods(): MethodOperations {
+    if (!this._methods) {
+      this._methods = new MethodOperations(this);
+    }
+    return this._methods;
+  }
+
+  /**
+   * The caller's collections: list, create, empty, drop
+   */
+  get collections(): CollectionOperations {
+    if (!this._collections) {
+      this._collections = new CollectionOperations(this);
+    }
+    return this._collections;
+  }
+
+  /**
+   * Names, classification and supertypes
+   */
+  get definitions(): DefinitionOperations {
+    if (!this._definitions) {
+      this._definitions = new DefinitionOperations(this);
+    }
+    return this._definitions;
+  }
+
+  /**
+   * Modelling payloads: preview, then submit
+   */
+  get modelling(): ModellingOperations {
+    if (!this._modelling) {
+      this._modelling = new ModellingOperations(this);
+    }
+    return this._modelling;
+  }
+
+  /**
    * Scales domain operations
    * Lazily initialized with SDK instance and current user token
    */
@@ -528,6 +714,32 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Cached', uoms.length, 'UOMs');
 
     return uoms;
+  }
+
+  /**
+   * Search things by any of their names, typos included, and by meaning
+   * (systema-relica#959, #965). One hit per thing, best first: name matches,
+   * then meaning matches. Not cached.
+   *
+   * @param query - The text to look for
+   * @param options.filter - Only a kind and its subtypes (`constraint`), or
+   *   the individuals under it (`individuals-of`)
+   * @param options.valuesOf - Search a kind's values, otherwise left out
+   * @param options.collectionUid - Only names stored in one of the caller's
+   *   collections
+   * @param options.limit - 1–100, 20 by default
+   * @param options.vectors - `false` for names only
+   * @throws PortalRequestError on a refused search
+   *
+   * @example
+   * ```typescript
+   * const { hits } = await sdk.search('centrifugal pmup', {
+   *   filter: { type: 'constraint', uid: PHYSICAL_OBJECT },
+   * });
+   * ```
+   */
+  async search(query: string, options?: SearchOptions): Promise<SearchResult> {
+    return this.portal.search(this.ensureToken(), query, options);
   }
 
   /**
@@ -623,6 +835,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         userToken,
         token => baseClient.deleteEntities(token, uids, resolveRequestContext(requestContextOverride))
       ),
+      deleteFact: (
+        userToken: string,
+        factUid: number,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.deleteFact(token, factUid, resolveRequestContext(requestContextOverride))
+      ),
       relate: (
         userToken: string,
         lhUid: number,
@@ -697,6 +917,113 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ) => this.executePortalWithRefresh(
         userToken,
         token => baseClient.invokeMethod(token, entityUid, methodName, params, resolveRequestContext(requestContextOverride), options)
+      ),
+      listCollections: (
+        userToken: string,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.listCollections(token, resolveRequestContext(requestContextOverride))
+      ),
+      createCollection: (
+        userToken: string,
+        name: string,
+        description?: string,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.createCollection(token, name, description, resolveRequestContext(requestContextOverride))
+      ),
+      collectionReferences: (
+        userToken: string,
+        collectionUid: number,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.collectionReferences(token, collectionUid, resolveRequestContext(requestContextOverride))
+      ),
+      emptyCollection: (
+        userToken: string,
+        collectionUid: number,
+        options?: CollectionRemoveOptions,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.emptyCollection(token, collectionUid, options, resolveRequestContext(requestContextOverride))
+      ),
+      dropCollection: (
+        userToken: string,
+        collectionUid: number,
+        options?: CollectionRemoveOptions,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.dropCollection(token, collectionUid, options, resolveRequestContext(requestContextOverride))
+      ),
+      previewModel: (
+        userToken: string,
+        model: ModellingPayload,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.previewModel(token, model, resolveRequestContext(requestContextOverride))
+      ),
+      submitModel: (
+        userToken: string,
+        model: ModellingPayload,
+        previewKey?: string,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.submitModel(token, model, previewKey, resolveRequestContext(requestContextOverride))
+      ),
+      search: (
+        userToken: string,
+        query: string,
+        options?: SearchOptions,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.search(token, query, options, resolveRequestContext(requestContextOverride))
+      ),
+      listMethods: (
+        userToken: string,
+        entityUid: number,
+        options?: { forIndividuals?: boolean },
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.listMethods(token, entityUid, options, resolveRequestContext(requestContextOverride))
+      ),
+      dryRun: (
+        userToken: string,
+        entityUid: number,
+        methodName: string,
+        params?: Record<string, unknown>,
+        requestContextOverride?: PortalRequestContext,
+        options?: MethodInvokeOptions
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.dryRun(token, entityUid, methodName, params, resolveRequestContext(requestContextOverride), options)
+      ),
+      dryRunScript: (
+        userToken: string,
+        steps: ScriptStep[],
+        requestContextOverride?: PortalRequestContext,
+        options?: MethodInvokeOptions
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.dryRunScript(token, steps, resolveRequestContext(requestContextOverride), options)
+      ),
+      commitScript: (
+        userToken: string,
+        steps: ScriptStep[],
+        key: string,
+        requestContextOverride?: PortalRequestContext,
+        options?: MethodInvokeOptions
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.commitScript(token, steps, key, resolveRequestContext(requestContextOverride), options)
       ),
       login: (input: BackendAuthLoginInput) => baseClient.login(input),
       refresh: (input: BackendAuthRefreshInput) => baseClient.refresh(input),
@@ -947,9 +1274,19 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     return payload as BackendAuthLogoutResult;
   }
 
+  /**
+   * Whether a failure means the token was refused, so a refresh may help.
+   * A Portal status decides it: only a 401 is. A 403 (a collection the caller
+   * doesn't own) or a 422 (a refusal whose reason happens to say "token") is
+   * not. The message is matched only when there's no status, e.g. a transport
+   * error or a hand-built failure.
+   */
   private isAuthenticationFailureResponse(response: any): boolean {
     if (!response || typeof response !== 'object' || response.success !== false) {
       return false;
+    }
+    if (typeof response.statusCode === 'number') {
+      return response.statusCode === 401;
     }
 
     const errorMessage = String(response.error || '').toLowerCase();
@@ -959,6 +1296,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private isAuthenticationFailureError(error: unknown): boolean {
     if (error instanceof AuthenticationError) {
       return true;
+    }
+    const statusCode = (error as { statusCode?: unknown } | null)?.statusCode;
+    if (typeof statusCode === 'number') {
+      return statusCode === 401;
     }
 
     const message = error instanceof Error ? error.message : String(error ?? '');
@@ -1855,11 +2196,18 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * Remove a relationship between two entities
    *
    * Removes an existing relation and invalidates cache for both entities.
+   * When no fact has the triple, nothing happens.
+   *
+   * When several facts share the triple (duplicates, or a thing's names),
+   * Portal deletes none of them (systema-relica#810): this throws a
+   * `PortalRequestError` whose `body.matches` lists each one's `fact_uid` and
+   * names. Delete the one you mean with `deleteFact(factUid)`.
    *
    * @param lhUid - Left-hand object UID (subject)
    * @param relTypeUid - Relation type UID (predicate)
    * @param rhUid - Right-hand object UID (object)
    * @returns Promise that resolves when relation is removed
+   * @throws PortalRequestError when Portal refuses, with its answer in `body`
    */
   async unrelateEntities(
     lhUid: number,
@@ -1881,8 +2229,12 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       collectionUid != null ? { collection_uid: collectionUid } : undefined
     );
 
-    if (!response.success) {
-      throw new Error(`Failed to remove relation: ${response.error}`);
+    if (!response.success && !isNoFactFound(response)) {
+      throw new PortalRequestError(
+        `Failed to remove relation: ${response.error}`,
+        response.statusCode,
+        response.data
+      );
     }
 
     // Invalidate cache for both entities
@@ -1890,6 +2242,35 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     await this.cache.invalidate(rh);
 
     this.debug('Relation removed and cache invalidated');
+  }
+
+  /**
+   * Delete one fact by its fact UID
+   *
+   * For the fact `unrelateEntities` can't pick, when several share a triple
+   * (its error's `body.matches`). Archivist refuses a delete that would leave
+   * a thing without a supertype or classification while other facts mention
+   * it, or a value still in use.
+   *
+   * The fact's ends aren't known here, so the whole entity cache is cleared.
+   *
+   * @throws PortalRequestError on a refusal (404 when the fact is missing or
+   *   not visible, 403 when the caller may not delete there)
+   */
+  async deleteFact(factUid: number): Promise<void> {
+    const token = this.ensureToken();
+    const uid = Number(factUid);
+
+    const response = await this.portal.deleteFact(token, uid);
+    if (!response.success) {
+      throw new PortalRequestError(
+        `Failed to delete fact ${uid}: ${response.error}`,
+        response.statusCode,
+        response.data
+      );
+    }
+
+    await this.cache.clear();
   }
 
   /**
@@ -2175,8 +2556,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         }
       );
 
-      // Portal response may be double-nested: data.data.facts or data.facts
-      const facts = response.data?.data?.facts || response.data?.facts || [];
+      const facts = response.data?.facts || [];
 
       if (!response.success || !Array.isArray(facts) || facts.length === 0) {
         return undefined;
@@ -2528,16 +2908,8 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    */
   private async executePortalOperation(op: PortalOperation): Promise<any> {
     switch (op.type) {
-      case 'relate':
-        await this.portal.relate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
-        break;
-
-      case 'unrelate':
-        await this.portal.unrelate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
-        break;
-
       case 'setName':
-        await this.updateEntityField(op.token, op.entityUid, 'lh_object_name', op.name);
+        await this.definitions.rename(op.entityUid, op.name);
         break;
 
       case 'updateInformation':
@@ -2707,7 +3079,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * 
    * @deprecated Will be replaced by dedicated method runtime methods.
    * See systema-relica#670 (setPeriod), #671 (setPointInTime),
-   * #672 (updateInformation), #673 (setName).
+   * #672 (updateInformation). setName uses `rename` (#185).
    *
    * @param token - User token
    * @param entityUid - Entity to update
@@ -2752,21 +3124,6 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     }
 
     this.debug('Persist response:', JSON.stringify(persistResponse.data, null, 2));
-  }
-
-  private async updateEntityField(token: string, entityUid: number, fieldName: string, value: any): Promise<void> {
-    const spec = { name: { _field: fieldName } };
-
-    await this.pullUpdatePersist(
-      token,
-      entityUid,
-      spec,
-      spec,
-      (currentData) => ({
-        _uid: entityUid,
-        name: value,
-      })
-    );
   }
 
   /**

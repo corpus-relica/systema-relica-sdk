@@ -178,7 +178,7 @@ export class AspectOperations extends DomainOperations {
 
     // Portal response structure: { success, data: { success, data: { facts } } }
     // or { success, data: { success, facts } } depending on endpoint
-    const facts = response.data?.data?.facts || response.data?.facts || [];
+    const facts = response.data?.facts || [];
 
     if (!response.success || !Array.isArray(facts)) {
       return [];
@@ -222,7 +222,7 @@ export class AspectOperations extends DomainOperations {
     );
 
     // Portal response structure: { success, data: { success, data: { facts } } }
-    const facts = response.data?.data?.facts || response.data?.facts || [];
+    const facts = response.data?.facts || [];
 
     if (!response.success || !Array.isArray(facts)) {
       return [];
@@ -310,7 +310,7 @@ export class AspectOperations extends DomainOperations {
       }
     );
 
-    const facts = response.data?.data?.facts || response.data?.facts || [];
+    const facts = response.data?.facts || [];
 
     if (!response.success || !Array.isArray(facts)) {
       return [];

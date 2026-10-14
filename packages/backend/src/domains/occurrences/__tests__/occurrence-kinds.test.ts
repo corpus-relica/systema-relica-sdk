@@ -66,7 +66,7 @@ describe('OccurrenceOperations — kind discovery', () => {
       const mockPortal = createTestPortalClient({});
       jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
         success: true,
-        data: { success: true, facts },
+        data: { facts },
       } as any);
 
       const sdk = new RelicaBackendSDK(
@@ -91,7 +91,7 @@ describe('OccurrenceOperations — kind discovery', () => {
       const mockPortal = createTestPortalClient({});
       jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
         success: true,
-        data: { success: true, facts: [] },
+        data: { facts: [] },
       } as any);
 
       const sdk = new RelicaBackendSDK(
@@ -110,7 +110,7 @@ describe('OccurrenceOperations — kind discovery', () => {
       const mockPortal = createTestPortalClient({});
       jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
         success: false,
-        data: { success: false, facts: [] },
+        data: { facts: [] },
       } as any);
 
       const sdk = new RelicaBackendSDK(

@@ -66,7 +66,7 @@ export class RoleOperations extends DomainOperations {
         },
       }
     );
-    const facts = response.data?.data?.facts || response.data?.facts || [];
+    const facts = response.data?.facts || [];
     if (!response.success || !Array.isArray(facts)) return [];
     return facts;
   }

@@ -73,7 +73,7 @@ describe('StateOperations — kind discovery', () => {
       // override via spyOn to return our fixture.
       jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
         success: true,
-        data: { success: true, facts },
+        data: { facts },
       } as any);
 
       const sdk = new RelicaBackendSDK(
@@ -100,7 +100,7 @@ describe('StateOperations — kind discovery', () => {
       const mockPortal = createTestPortalClient({});
       jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
         success: true,
-        data: { success: true, facts: [] },
+        data: { facts: [] },
       } as any);
 
       const sdk = new RelicaBackendSDK(
@@ -115,29 +115,11 @@ describe('StateOperations — kind discovery', () => {
       expect(calls[0][2].filterOptions.search.mode).toBe('prefix');
     });
 
-    it('unwraps nested data.data.facts envelope shape', async () => {
-      const facts = [{ lh_object_uid: 200001, lh_object_name: 'idle' }];
-      const mockPortal = createTestPortalClient({});
-      jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
-        success: true,
-        data: { success: true, data: { facts } },
-      } as any);
-
-      const sdk = new RelicaBackendSDK(
-        mockPortal,
-        createTestCacheAdapter(),
-        createTestPubSubAdapter()
-      ).withToken(TEST_USER_TOKEN);
-
-      const result = await sdk.states.searchKinds('idle');
-      expect(result).toEqual(facts);
-    });
-
     it('returns empty array when success is false', async () => {
       const mockPortal = createTestPortalClient({});
       jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
         success: false,
-        data: { success: false, facts: [] },
+        data: { facts: [] },
       } as any);
 
       const sdk = new RelicaBackendSDK(
