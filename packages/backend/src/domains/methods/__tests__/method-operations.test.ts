@@ -73,3 +73,14 @@ describe('MethodOperations', () => {
     expect(clearCache).toHaveBeenCalledTimes(cleared ? 1 : 0);
   });
 });
+
+describe('MethodOperations.listMethods', () => {
+  it('answers the methods, passing forIndividuals through', async () => {
+    const { sdk, mockPortal } = createSdk();
+    const methods = [{ name: 'rename', definedOn: 730000, params: [], inherited: true }];
+    jest.spyOn(mockPortal, 'listMethods').mockResolvedValue({ entityUid: 730044, methods });
+
+    await expect(sdk.methods.listMethods(730044, { forIndividuals: true })).resolves.toEqual(methods);
+    expect(mockPortal.listMethods).toHaveBeenCalledWith(TEST_USER_TOKEN, 730044, { forIndividuals: true }, expect.anything());
+  });
+});

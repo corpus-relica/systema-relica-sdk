@@ -171,3 +171,25 @@ describe('request timeout (#185 §2)', () => {
     expect(sent().config).not.toHaveProperty('timeout');
   });
 });
+
+describe('PortalClient.listMethods (#185 §3)', () => {
+  it('answers the list at data, asking for individuals when told to', async () => {
+    const methods = [
+      { name: 'rename', definedOn: 730000, params: [], inherited: true, returns: [{ key: 'name' }] },
+    ];
+    mockGet.mockResolvedValueOnce({ status: 200, data: { success: true, data: { entityUid: 730044, methods } } });
+
+    const list = await makeClient().listMethods(TOKEN, 730044, { forIndividuals: true });
+
+    expect(list).toEqual({ entityUid: 730044, methods });
+    expect(mockGet.mock.calls[0][0]).toBe('/method/list/730044?forIndividuals=true');
+  });
+
+  it('asks for the kind side by default', async () => {
+    mockGet.mockResolvedValueOnce({ status: 200, data: { success: true, data: { entityUid: 730044, methods: [] } } });
+
+    await makeClient().listMethods(TOKEN, 730044);
+
+    expect(mockGet.mock.calls[0][0]).toBe('/method/list/730044');
+  });
+});

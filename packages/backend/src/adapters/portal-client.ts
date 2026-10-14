@@ -19,6 +19,7 @@ import {
   ScriptStep,
   DryRunScriptResult,
   CommitScriptResult,
+  MethodList,
 } from '@corpus-relica/sdk-protocol';
 import type {
   BackendAuthLoginInput,
@@ -718,6 +719,41 @@ export class PortalClient {
         returnMap: responseData?.returnMap,
       },
     };
+  }
+
+  /**
+   * The methods an entity offers, inherited ones included.
+   * Maps to GET /method/list/:uid
+   *
+   * Since systema-relica#1304 a kind lists only its own (kind-side)
+   * methods; `forIndividuals` lists those its individuals are offered.
+   *
+   * @throws PortalRequestError when Portal can't list them (422)
+   */
+  async listMethods(
+    userToken: string,
+    entityUid: number,
+    options?: { forIndividuals?: boolean },
+    requestContext?: PortalRequestContext
+  ): Promise<MethodList> {
+    const query = options?.forIndividuals ? '?forIndividuals=true' : '';
+    const response = await this.makeRequest<MethodList>(
+      'GET',
+      `/method/list/${entityUid}${query}`,
+      undefined,
+      userToken,
+      true,
+      requestContext
+    );
+
+    if (!response.success) {
+      throw new PortalRequestError(
+        `Listing the methods of ${entityUid} failed: ${response.error}`,
+        response.statusCode,
+        response.data
+      );
+    }
+    return response.data as MethodList;
   }
 
   /**

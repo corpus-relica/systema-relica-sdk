@@ -2,7 +2,7 @@
  * Method Runtime Operations
  *
  * Calls on the method runtime itself rather than on one quintessential
- * category: dry runs, and scripts that chain several method calls into one
+ * category: the method list, dry runs, and scripts that chain several method calls into one
  * all-or-nothing write (systema-relica#1264, #1276).
  *
  * Why scripts: an app often makes several invokes for one user action. If a
@@ -27,12 +27,26 @@ import type {
   CommitScriptResult,
   DryRunResult,
   DryRunScriptResult,
+  MethodInfo,
   MethodInvokeOptions,
   ScriptStep,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 
 export class MethodOperations extends DomainOperations {
+  /**
+   * The methods an entity offers, inherited ones included, with their
+   * params and declared returns.
+   *
+   * Methods are side-specific (systema-relica#1304): a kind lists only its
+   * own kind-side methods. Pass `forIndividuals: true` on a kind for the
+   * methods its individuals are offered.
+   */
+  async listMethods(entityUid: number, options?: { forIndividuals?: boolean }): Promise<MethodInfo[]> {
+    const list = await this.portal.listMethods(this.userToken, entityUid, options);
+    return list.methods ?? [];
+  }
+
   /**
    * What a method would create and delete, its return values, and Submit's
    * verdict (`validation`, report only), without writing anything.

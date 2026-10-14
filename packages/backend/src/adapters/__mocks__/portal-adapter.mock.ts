@@ -16,6 +16,7 @@ import {
   ScriptStep,
   DryRunScriptResult,
   CommitScriptResult,
+  MethodList,
 } from '@corpus-relica/sdk-protocol';
 
 /**
@@ -374,6 +375,16 @@ export class MockPortalAPIClient implements PortalAPIClient {
       success: true,
       data: { facts: [] },
     };
+  }
+
+  async listMethods(
+    userToken: string,
+    entityUid: number,
+    options?: { forIndividuals?: boolean },
+    requestContext?: PortalRequestContext
+  ): Promise<MethodList> {
+    this.recordCall('listMethods', [userToken, entityUid, options, requestContext]);
+    return { entityUid, methods: [] };
   }
 
   async dryRun(

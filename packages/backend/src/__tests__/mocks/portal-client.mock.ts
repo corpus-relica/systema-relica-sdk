@@ -42,6 +42,7 @@ export function createMockPortalClient(): jest.Mocked<PortalAPIClient> {
     subtypes: jest.fn(),
     queryExecute: jest.fn(),
     invokeMethod: jest.fn(),
+    listMethods: jest.fn(),
     dryRun: jest.fn(),
     dryRunScript: jest.fn(),
     commitScript: jest.fn(),

@@ -34,6 +34,7 @@ import {
   ScriptStep,
   DryRunScriptResult,
   CommitScriptResult,
+  MethodList,
 } from '@corpus-relica/sdk-protocol';
 import { createHash } from 'crypto';
 import { mapResolvedToEntityData } from '../utils/resolved-mapper';
@@ -258,6 +259,14 @@ export interface PortalAPIClient {
     requestContext?: PortalRequestContext,
     options?: MethodInvokeOptions
   ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }>;
+
+  /** GET /method/list/:uid: the methods an entity offers. */
+  listMethods(
+    userToken: string,
+    entityUid: number,
+    options?: { forIndividuals?: boolean },
+    requestContext?: PortalRequestContext
+  ): Promise<MethodList>;
 
   /** POST /method/dry-run: what a method would write, nothing written. */
   dryRun(
@@ -768,6 +777,15 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ) => this.executePortalWithRefresh(
         userToken,
         token => baseClient.invokeMethod(token, entityUid, methodName, params, resolveRequestContext(requestContextOverride), options)
+      ),
+      listMethods: (
+        userToken: string,
+        entityUid: number,
+        options?: { forIndividuals?: boolean },
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.listMethods(token, entityUid, options, resolveRequestContext(requestContextOverride))
       ),
       dryRun: (
         userToken: string,
