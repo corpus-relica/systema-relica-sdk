@@ -226,6 +226,15 @@ export class MockPortalAPIClient implements PortalAPIClient {
     return { success: true, deleted: uids.length };
   }
 
+  async deleteFact(
+    userToken: string,
+    factUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<any> {
+    this.recordCall('deleteFact', [userToken, factUid, requestContext]);
+    return { success: true, data: { success: true, fact_uid: factUid } };
+  }
+
   async relate(
     userToken: string,
     lhUid: number,

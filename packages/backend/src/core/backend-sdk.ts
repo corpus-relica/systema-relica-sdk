@@ -26,6 +26,7 @@ import {
   IS_IN_STATE,
   IS_CHANGED_INTO,
   AuthenticationError,
+  PortalRequestError,
   ScalarKinds,
   MethodInvokeOptions,
   MethodInvokeResult,
@@ -150,12 +151,28 @@ export interface BackendAuthFacade {
   switchEnvironment(input: BackendAuthSwitchEnvironmentInput): Promise<BackendAuthResult>;
 }
 
+/**
+ * Whether a failed `unrelate` only found no fact with the triple. Archivist
+ * answers that as a 2xx `{ success: false, message: "No fact found …" }`; an
+ * unrelate of something absent is a no-op, not an error.
+ */
+function isNoFactFound(response: { statusCode?: number; data?: any }): boolean {
+  const status = response.statusCode ?? 0;
+  return (
+    status >= 200 &&
+    status < 300 &&
+    !response.data?.matches &&
+    /^No fact found/.test(String(response.data?.message ?? ''))
+  );
+}
+
 export interface PortalAPIClient {
   modelPull(userToken: string, rootUid: number, spec?: any, requestContext?: PortalRequestContext): Promise<any>;
   classified(userToken: string, kindUid: number, requestContext?: PortalRequestContext): Promise<any>;
   modelScaffold(userToken: string, spec: any, data: any, requestContext?: PortalRequestContext): Promise<any>;
   modelPersist(userToken: string, facts: any[], requestContext?: PortalRequestContext): Promise<any>;
   deleteEntities(userToken: string, uids: number[], requestContext?: PortalRequestContext): Promise<any>;
+  deleteFact(userToken: string, factUid: number, requestContext?: PortalRequestContext): Promise<any>;
 
   /**
    * Create relationship fact between two entities
@@ -341,6 +358,7 @@ export interface IBackendSDK {
   specializeKind(parentKindUid: number, name: string, description?: string): Promise<number>;
   relateEntities(lhUid: number, relTypeUid: number, rhUid: number, metadata?: Partial<Fact>): Promise<number>;
   unrelateEntities(lhUid: number, relTypeUid: number, rhUid: number): Promise<void>;
+  deleteFact(factUid: number): Promise<void>;
   submitFactBatch(facts: Fact[]): Promise<FactBatchResult>;
   invalidateCache(entityUid: number): Promise<void>;
   clearCache(): Promise<void>;
@@ -622,6 +640,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ) => this.executePortalWithRefresh(
         userToken,
         token => baseClient.deleteEntities(token, uids, resolveRequestContext(requestContextOverride))
+      ),
+      deleteFact: (
+        userToken: string,
+        factUid: number,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.deleteFact(token, factUid, resolveRequestContext(requestContextOverride))
       ),
       relate: (
         userToken: string,
@@ -1869,11 +1895,18 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * Remove a relationship between two entities
    *
    * Removes an existing relation and invalidates cache for both entities.
+   * When no fact has the triple, nothing happens.
+   *
+   * When several facts share the triple (duplicates, or a thing's names),
+   * Portal deletes none of them (systema-relica#810): this throws a
+   * `PortalRequestError` whose `body.matches` lists each one's `fact_uid` and
+   * names. Delete the one you mean with `deleteFact(factUid)`.
    *
    * @param lhUid - Left-hand object UID (subject)
    * @param relTypeUid - Relation type UID (predicate)
    * @param rhUid - Right-hand object UID (object)
    * @returns Promise that resolves when relation is removed
+   * @throws PortalRequestError when Portal refuses, with its answer in `body`
    */
   async unrelateEntities(
     lhUid: number,
@@ -1895,8 +1928,12 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       collectionUid != null ? { collection_uid: collectionUid } : undefined
     );
 
-    if (!response.success) {
-      throw new Error(`Failed to remove relation: ${response.error}`);
+    if (!response.success && !isNoFactFound(response)) {
+      throw new PortalRequestError(
+        `Failed to remove relation: ${response.error}`,
+        response.statusCode,
+        response.data
+      );
     }
 
     // Invalidate cache for both entities
@@ -1904,6 +1941,35 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     await this.cache.invalidate(rh);
 
     this.debug('Relation removed and cache invalidated');
+  }
+
+  /**
+   * Delete one fact by its fact UID
+   *
+   * For the fact `unrelateEntities` can't pick, when several share a triple
+   * (its error's `body.matches`). Archivist refuses a delete that would leave
+   * a thing without a supertype or classification while other facts mention
+   * it, or a value still in use.
+   *
+   * The fact's ends aren't known here, so the whole entity cache is cleared.
+   *
+   * @throws PortalRequestError on a refusal (404 when the fact is missing or
+   *   not visible, 403 when the caller may not delete there)
+   */
+  async deleteFact(factUid: number): Promise<void> {
+    const token = this.ensureToken();
+    const uid = Number(factUid);
+
+    const response = await this.portal.deleteFact(token, uid);
+    if (!response.success) {
+      throw new PortalRequestError(
+        `Failed to delete fact ${uid}: ${response.error}`,
+        response.statusCode,
+        response.data
+      );
+    }
+
+    await this.cache.clear();
   }
 
   /**

@@ -272,6 +272,23 @@ export class PortalClient {
   }
 
   /**
+   * Delete one fact by its fact UID
+   * Maps to DELETE /fact/:uid
+   *
+   * For the fact `unrelate` can't pick: several facts sharing a triple
+   * (systema-relica#810). A missing fact (or one the caller can't see) is a
+   * 404, a denial a 403, and a delete that would leave a thing without a
+   * supertype or classification answers `success: false` with the reason.
+   */
+  async deleteFact(
+    userToken: string,
+    factUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<PortalResponse<{ fact_uid: number }>> {
+    return this.makeRequest('DELETE', `/fact/${factUid}`, undefined, userToken, true, requestContext);
+  }
+
+  /**
    * Persist fact drafts to database
    * Maps to POST /model/persist
    */
