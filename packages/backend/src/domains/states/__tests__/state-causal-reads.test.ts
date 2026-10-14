@@ -64,9 +64,18 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
   });
 
   describe('unrelateCause()', () => {
-    it('dispatches on STATE quintessential type with factUid', async () => {
+    it('invokes unrelateCause on the effect with causeUid and answers removed', async () => {
+      const removedFact = {
+        _factUid: FACT_UID,
+        lh: { _uid: CAUSE_UID, name: 'cause' },
+        rel: { _uid: 1922, name: 'has as cause' },
+        rh: { _uid: STATE_UID, name: 'effect' },
+      };
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { deletedFacts: [FACT_UID] } },
+        invokeMethodResult: {
+          success: true,
+          data: { deletedFacts: [FACT_UID], returnMap: { removed: [removedFact] } },
+        },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -74,12 +83,13 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
         createTestPubSubAdapter()
       ).withToken(TEST_USER_TOKEN);
 
-      await sdk.states.unrelateCause(FACT_UID);
+      const result = await sdk.states.unrelateCause(STATE_UID, CAUSE_UID);
 
       const [, entityUid, methodName, params] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
-      expect(entityUid).toBe(QuintessentialTypes.STATE);
+      expect(entityUid).toBe(STATE_UID);
       expect(methodName).toBe('unrelateCause');
-      expect(params.factUid).toBe(FACT_UID);
+      expect(params).toEqual({ causeUid: CAUSE_UID });
+      expect(result).toEqual({ removed: [removedFact] });
     });
   });
 

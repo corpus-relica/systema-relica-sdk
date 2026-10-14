@@ -420,20 +420,20 @@ export class StateOperations extends DomainOperations {
   }
 
   /**
-   * Remove a causal relation by deprecating the 1922 `has as cause` fact.
+   * Remove that a state or occurrence was caused by `causeUid`
    *
-   * @param factUid - UID of the fact to deprecate (obtain via pull / query)
+   * Removes the `cause > =1922 > effect` fact (exactly 1922; cause of begin
+   * 4671 and cause of end 4672 stay, see `occurrences.removeCauseBeginOf` /
+   * `removeCauseEndOf`). Inverse of `relateCause`.
+   *
+   * @param effectUid - UID of the state or occurrence that was caused
+   * @param causeUid - UID of the cause to unlink
+   * @returns The causal facts removed; empty when causeUid wasn't its cause
    */
-  async unrelateCause(factUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.STATE, 'unrelateCause', {
-      factUid,
-    });
-
-    // Fact-scoped removal — clear all cache (we don't know which entities were affected).
-    await this.sdk.clearCache();
+  async unrelateCause(effectUid: number, causeUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(effectUid, 'unrelateCause', { causeUid }, causeUid);
   }
+
 
   /**
    * Get causes of this state or occurrence (forward 1922).

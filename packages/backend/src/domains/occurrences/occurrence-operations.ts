@@ -10,6 +10,7 @@ import {
   QuintessentialTypes,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_SPECIALIZATION_OF,
+  RemoveResult,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
@@ -620,6 +621,38 @@ export class OccurrenceOperations extends DomainOperations {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, uid, 'getPoint', {});
     return extractResolvedEntities(response.data);
+  }
+
+  // ============================================================
+  // Causes of begin and end (4671 / 4672)
+  // ============================================================
+
+  /**
+   * Remove that this occurrence caused the beginning of a state
+   *
+   * Removes the occurrence's `self > =4671 > state` fact. Inverse of the
+   * platform's `causeBeginOf`.
+   *
+   * @param occurrenceUid - UID of the occurrence
+   * @param stateUid - UID of the state whose beginning it no longer causes
+   * @returns The facts removed; empty when there was no such cause
+   */
+  async removeCauseBeginOf(occurrenceUid: number, stateUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(occurrenceUid, 'removeCauseBeginOf', { stateUid }, stateUid);
+  }
+
+  /**
+   * Remove that this occurrence caused the end of a state
+   *
+   * Removes the occurrence's `self > =4672 > state` fact. Inverse of the
+   * platform's `causeEndOf`.
+   *
+   * @param occurrenceUid - UID of the occurrence
+   * @param stateUid - UID of the state whose end it no longer causes
+   * @returns The facts removed; empty when there was no such cause
+   */
+  async removeCauseEndOf(occurrenceUid: number, stateUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(occurrenceUid, 'removeCauseEndOf', { stateUid }, stateUid);
   }
 
   // ============================================================
