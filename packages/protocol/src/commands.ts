@@ -23,6 +23,7 @@ export enum EntityCommandType {
   ADD_ASPECT = 'physicalObject.addAspect',
   REMOVE_ASPECT = 'physicalObject.removeAspect',
   SET_MATERIAL = 'physicalObject.setMaterial',
+  /** Sent to a connection assembly (340022), args `{ targetUid }`: only assemblies connect. */
   CONNECT = 'physicalObject.connect',
   /** args `{ targetUid }`: the other end, either direction. Answers `{ removed }`. */
   DISCONNECT = 'physicalObject.disconnect',

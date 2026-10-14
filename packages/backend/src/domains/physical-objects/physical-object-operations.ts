@@ -8,7 +8,6 @@
 import {
   EntityData,
   QuintessentialTypes,
-  RelationDirection,
   RemoveResult,
   IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
@@ -27,6 +26,12 @@ import {
   LocationOperationsContext,
 } from './location';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
+
+/** Keep only entities classified under `kindUid` (all when not given). */
+function filterByKind(entities: EntityData[], kindUid?: number): EntityData[] {
+  if (!kindUid) return entities;
+  return entities.filter(e => (e._taxonomy as number[])?.includes(kindUid));
+}
 
 /**
  * Physical Object domain operation class
@@ -340,27 +345,32 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Connect two physical objects
+   * Connect a connection assembly to a physical object
    *
-   * Creates a connection between two physical entities using relation UID 1487.
+   * Writes `assembly > 1487 > target`. Role 1 of 1487 ("connecting
+   * assembly") is played only by connection assemblies (340022), so physical
+   * objects are never connected directly: two things are connected through an
+   * assembly that connects to each (systema-relica#1302). The platform
+   * refuses `connect` on anything that isn't a connection assembly.
    *
-   * @param aUid - UID of the first entity
-   * @param bUid - UID of the second entity
-   * @returns Promise that resolves when connection is created
+   * @param assemblyUid - UID of the connection assembly (a 340022 individual)
+   * @param targetUid - UID of the physical object it connects to
+   * @returns Promise that resolves when the connection is created
    *
    * @example
-   * await sdk.physicalObjects.connect(10001, 10002);
+   * // A flange joining a pump and a pipe
+   * await sdk.physicalObjectOps.connect(flangeUid, pumpUid);
+   * await sdk.physicalObjectOps.connect(flangeUid, pipeUid);
    */
-  async connect(aUid: number, bUid: number): Promise<void> {
+  async connect(assemblyUid: number, targetUid: number): Promise<void> {
     const { token, collectionUid } = this.getMethodInvocationContext();
-    const params: Record<string, unknown> = { targetUid: bUid };
+    const params: Record<string, unknown> = { targetUid };
 
-
-    await this.portal.invokeMethod(token, aUid, 'connect', params, undefined, { collectionUid });
+    await this.portal.invokeMethod(token, assemblyUid, 'connect', params, undefined, { collectionUid });
 
     // Invalidate cache for both entities since their relations changed
-    await this.sdk.invalidateCache(aUid);
-    await this.sdk.invalidateCache(bUid);
+    await this.sdk.invalidateCache(assemblyUid);
+    await this.sdk.invalidateCache(targetUid);
   }
 
   /**
@@ -381,131 +391,48 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Check if two physical objects are connected
+   * Get what a connection assembly connects (`assembly > 1487 > *`)
    *
-   * Verifies whether a direct connection exists between two entities
-   * using relation UID 1487.
+   * Only connection assemblies (340022) have `getConnected`; the platform
+   * refuses it on anything else.
    *
-   * @param aUid - UID of the first entity
-   * @param bUid - UID of the second entity
-   * @returns True if entities are connected, false otherwise
+   * @param assemblyUid - UID of the connection assembly
+   * @param options.kindUid - Only connected things classified under this kind
+   * @returns The physical objects the assembly connects
    *
    * @example
-   * const connected = await sdk.physicalObjects.areConnected(10001, 10002);
-   * if (connected) {
-   *   console.log('Entities are connected');
-   * }
+   * const joined = await sdk.physicalObjectOps.getConnected(flangeUid);
    */
-  async areConnected(aUid: number, bUid: number): Promise<boolean> {
-    const connections = await this.getConnections(aUid, { direction: 'both' });
-    return connections.some(c => (c._uid as number) === bUid);
+  async getConnected(
+    assemblyUid: number,
+    options?: { kindUid?: number }
+  ): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, assemblyUid, 'getConnected', {});
+    return filterByKind(extractResolvedEntities(response.data), options?.kindUid);
   }
 
   /**
-   * Get all connections for a physical object
+   * Get the connection assemblies connected to a physical object
+   * (`* > 1487 > self`)
    *
-   * Retrieves connected entities with support for directional traversal,
-   * depth traversal, and kind filtering. Default depth is 1 (direct connections only).
-   * Automatically detects and prevents circular connection loops when depth > 1.
+   * Works on any physical object. To reach the things on the other side of an
+   * assembly, follow up with `getConnected(assemblyUid)`.
    *
-   * @param uid - UID of the entity
-   * @param options - Optional configuration
-   * @param options.direction - Direction of relation traversal (default: 'outbound')
-   *   - 'outbound': Follow relations from entity (uses 'connections' field)
-   *   - 'inbound': Follow relations to entity (uses 'connected' field with reverse)
-   *   - 'both': Combine outbound and inbound relations (merged and deduplicated)
-   * @param options.depth - Traversal depth (default: 1, direct connections only)
-   * @param options.kindUid - Filter results by kind UID
-   * @returns Array of connected entities
+   * @param uid - UID of the physical object
+   * @param options.kindUid - Only assemblies classified under this kind
+   * @returns The connection assemblies connected to it
    *
    * @example
-   * // Get direct outbound connections (default)
-   * const connections = await sdk.physicalObjects.getConnections(10001);
-   *
-   * // Get inbound connections (entities connecting TO this entity)
-   * const inbound = await sdk.physicalObjects.getConnections(10001, { direction: 'inbound' });
-   *
-   * // Get all connections (both directions)
-   * const allConnections = await sdk.physicalObjects.getConnections(10001, { direction: 'both' });
-   *
-   * // Get connections 2 levels deep
-   * const deepConnections = await sdk.physicalObjects.getConnections(10001, { depth: 2 });
-   *
-   * // Filter by kind
-   * const pumps = await sdk.physicalObjects.getConnections(10001, { kindUid: 100001 });
+   * const assemblies = await sdk.physicalObjectOps.getConnections(pumpUid);
    */
   async getConnections(
     uid: number,
-    options?: {
-      direction?: RelationDirection;
-      depth?: number;
-      kindUid?: number;
-    }
+    options?: { kindUid?: number }
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
-    const direction = options?.direction ?? 'outbound';
-    const kindUid = options?.kindUid;
-
-    // Depth > 1 not supported by method runtime — limit to 1
-
-    let connections: EntityData[] = [];
-
-    if (direction === 'outbound' || direction === 'both') {
-      const fwd = await this.portal.invokeMethod(token, uid, 'getConnected', {});
-      connections.push(...extractResolvedEntities(fwd.data));
-    }
-
-    if (direction === 'inbound' || direction === 'both') {
-      const rev = await this.portal.invokeMethod(token, uid, 'getConnections', {});
-      const inbound = extractResolvedEntities(rev.data);
-      if (direction === 'both') {
-        // Deduplicate
-        const seenUids = new Set(connections.map(c => c._uid as number));
-        for (const conn of inbound) {
-          if (!seenUids.has(conn._uid as number)) {
-            connections.push(conn);
-          }
-        }
-      } else {
-        connections = inbound;
-      }
-    }
-
-    // Filter by kind if specified
-    if (kindUid) {
-      connections = connections.filter(c =>
-        (c._taxonomy as number[])?.includes(kindUid)
-      );
-    }
-
-    return connections;
-  }
-
-  /**
-   * Get mutual connections between two entities
-   *
-   * Finds all entities that are connected to both input entities.
-   * Only searches direct connections (depth 1).
-   *
-   * @param aUid - UID of the first entity
-   * @param bUid - UID of the second entity
-   * @returns Array of entities connected to both A and B
-   *
-   * @example
-   * // Find entities connected to both A and B
-   * const mutual = await sdk.physicalObjects.getMutualConnections(10001, 10002);
-   * console.log(`${mutual.length} mutual connections found`);
-   */
-  async getMutualConnections(
-    aUid: number,
-    bUid: number
-  ): Promise<EntityData[]> {
-    const [connectionsA, connectionsB] = await Promise.all([
-      this.getConnections(aUid, { direction: 'both' }),
-      this.getConnections(bUid, { direction: 'both' }),
-    ]);
-    const bUids = new Set(connectionsB.map(c => c._uid as number));
-    return connectionsA.filter(c => bUids.has(c._uid as number));
+    const response = await this.portal.invokeMethod(token, uid, 'getConnections', {});
+    return filterByKind(extractResolvedEntities(response.data), options?.kindUid);
   }
 
   // ============================================================

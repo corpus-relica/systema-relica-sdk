@@ -395,6 +395,15 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
+    /**
+     * Connect this connection assembly to a physical object (1487)
+     *
+     * Only connection assemblies (340022) can connect: the platform refuses
+     * `connect` on any other physical object (systema-relica#1302). Two
+     * objects are connected through an assembly that connects to each.
+     *
+     * @param targetUid - UID of the physical object this assembly connects to
+     */
     async connect(this: SemanticEntity, targetUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.CONNECT,
@@ -419,9 +428,14 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * Retrieves connected entities with support for directional traversal.
      * Accesses local entity data fields populated by backend SDK.
      *
+     * Only a connection assembly has outbound connections: what it connects.
+     * Any other physical object's connections are inbound: the assemblies
+     * connected to it (backend: `physicalObjectOps.getConnected` /
+     * `getConnections`).
+     *
      * @param direction - Direction of relation traversal (default: 'outbound')
-     *   - 'outbound': Entities this object connects to (uses 'connections' field)
-     *   - 'inbound': Entities connecting to this object (uses 'connected' field)
+     *   - 'outbound': What this assembly connects (uses 'connections' field)
+     *   - 'inbound': Assemblies connected to this object (uses 'connected' field)
      *   - 'both': All connections in both directions (merged and deduplicated)
      * @returns Array of connected SemanticEntity instances
      *

@@ -2,7 +2,8 @@
  * Physical Object Connection Operations Tests
  *
  * Tests for connection operations using relation UID 1487 ("is connected with").
- * Read operations now delegate to invokeMethod() via the resolution layer.
+ * Only connection assemblies (340022) connect: connect and getConnected run on
+ * the assembly, getConnections on any physical object (its assemblies).
  */
 
 import { QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
@@ -129,185 +130,97 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
     });
   });
 
-  describe('areConnected()', () => {
-    it('should return true when entities are directly connected (outbound)', async () => {
-      const mockPortalClient = createTestPortalClient({
-        invokeMethodResults: {
-          getConnected: resolvedResponse([mockResolved(ENTITY_B_UID, 'Entity B')]),
-          getConnections: resolvedResponse([]),
-        },
-      });
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
-
-      const result = await sdk.physicalObjectOps.areConnected(ENTITY_A_UID, ENTITY_B_UID);
-      expect(result).toBe(true);
-    });
-
-    it('should return true when entities are connected (inbound)', async () => {
-      const mockPortalClient = createTestPortalClient({
-        invokeMethodResults: {
-          getConnected: resolvedResponse([]),
-          getConnections: resolvedResponse([mockResolved(ENTITY_B_UID, 'Entity B')]),
-        },
-      });
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
-
-      const result = await sdk.physicalObjectOps.areConnected(ENTITY_A_UID, ENTITY_B_UID);
-      expect(result).toBe(true);
-    });
-
-    it('should return false when entities are not connected', async () => {
-      const mockPortalClient = createTestPortalClient({
-        invokeMethodResults: {
-          getConnected: resolvedResponse([]),
-          getConnections: resolvedResponse([]),
-        },
-      });
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
-
-      const result = await sdk.physicalObjectOps.areConnected(ENTITY_A_UID, ENTITY_B_UID);
-      expect(result).toBe(false);
-    });
-  });
-
-  describe('getConnections()', () => {
-    it('should return outbound connections by default', async () => {
+  describe('getConnected()', () => {
+    it('invokes getConnected on the assembly and returns what it joins', async () => {
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getConnected: resolvedResponse([
-            mockResolved(ENTITY_B_UID, 'Entity B'),
-            mockResolved(ENTITY_C_UID, 'Entity C'),
+            mockResolved(ENTITY_B_UID, 'Pump'),
+            mockResolved(ENTITY_C_UID, 'Pipe'),
           ]),
         },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      const result = await sdk.physicalObjectOps.getConnections(ENTITY_A_UID);
+      const result = await sdk.physicalObjectOps.getConnected(ENTITY_A_UID);
 
-      expect(result).toHaveLength(2);
-      expect(result[0]._uid).toBe(ENTITY_B_UID);
-      expect(result[1]._uid).toBe(ENTITY_C_UID);
-
-      // Should call getConnected (forward)
+      expect(result.map(r => r._uid)).toEqual([ENTITY_B_UID, ENTITY_C_UID]);
       const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].args[1]).toBe(ENTITY_A_UID);
       expect(calls[0].args[2]).toBe('getConnected');
     });
 
-    it('should return inbound connections when direction is inbound', async () => {
-      const mockPortalClient = createTestPortalClient({
-        invokeMethodResults: {
-          getConnections: resolvedResponse([
-            mockResolved(ENTITY_B_UID, 'Entity B'),
-          ]),
-        },
-      });
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
-
-      const result = await sdk.physicalObjectOps.getConnections(ENTITY_A_UID, { direction: 'inbound' });
-
-      expect(result).toHaveLength(1);
-      expect(result[0]._uid).toBe(ENTITY_B_UID);
-
-      const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls[0].args[2]).toBe('getConnections');
-    });
-
-    it('should merge and deduplicate when direction is both', async () => {
-      const mockPortalClient = createTestPortalClient({
-        invokeMethodResults: {
-          getConnected: resolvedResponse([
-            mockResolved(ENTITY_B_UID, 'Entity B'),
-            mockResolved(ENTITY_C_UID, 'Entity C'),
-          ]),
-          getConnections: resolvedResponse([
-            mockResolved(ENTITY_B_UID, 'Entity B'), // duplicate
-            mockResolved(ENTITY_D_UID, 'Entity D'),
-          ]),
-        },
-      });
-
-      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
-
-      const result = await sdk.physicalObjectOps.getConnections(ENTITY_A_UID, { direction: 'both' });
-
-      expect(result).toHaveLength(3); // B, C, D (B deduplicated)
-      const uids = result.map(r => r._uid);
-      expect(uids).toContain(ENTITY_B_UID);
-      expect(uids).toContain(ENTITY_C_UID);
-      expect(uids).toContain(ENTITY_D_UID);
-    });
-
-    it('should filter by kind when kindUid specified', async () => {
+    it('filters by kind when kindUid is given', async () => {
       const PUMP_KIND_UID = 100001;
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getConnected: resolvedResponse([
             mockResolved(ENTITY_B_UID, 'Pump', [PUMP_KIND_UID]),
-            mockResolved(ENTITY_C_UID, 'Valve', [100003]),
+            mockResolved(ENTITY_C_UID, 'Pipe', [100003]),
           ]),
         },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      const result = await sdk.physicalObjectOps.getConnections(ENTITY_A_UID, { kindUid: PUMP_KIND_UID });
+      const result = await sdk.physicalObjectOps.getConnected(ENTITY_A_UID, { kindUid: PUMP_KIND_UID });
 
-      expect(result).toHaveLength(1);
-      expect(result[0]._uid).toBe(ENTITY_B_UID);
+      expect(result.map(r => r._uid)).toEqual([ENTITY_B_UID]);
     });
+  });
 
-    it('should return empty array when no connections exist', async () => {
+  describe('getConnections()', () => {
+    it('invokes getConnections on the object and returns its assemblies', async () => {
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
-          getConnected: resolvedResponse([]),
+          getConnections: resolvedResponse([
+            mockResolved(ENTITY_B_UID, 'Flange'),
+            mockResolved(ENTITY_D_UID, 'Coupling'),
+          ]),
         },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
       const result = await sdk.physicalObjectOps.getConnections(ENTITY_A_UID);
-      expect(result).toEqual([]);
-    });
-  });
 
-  describe('getMutualConnections()', () => {
-    it('should return entities connected to both inputs', async () => {
+      expect(result.map(r => r._uid)).toEqual([ENTITY_B_UID, ENTITY_D_UID]);
+      const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].args[1]).toBe(ENTITY_A_UID);
+      expect(calls[0].args[2]).toBe('getConnections');
+    });
+
+    it('filters by kind when kindUid is given', async () => {
+      const FLANGE_KIND_UID = 100005;
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
-          getConnected: resolvedResponse([
-            mockResolved(ENTITY_C_UID, 'Entity C'),
-            mockResolved(ENTITY_D_UID, 'Entity D'),
+          getConnections: resolvedResponse([
+            mockResolved(ENTITY_B_UID, 'Flange', [FLANGE_KIND_UID]),
+            mockResolved(ENTITY_D_UID, 'Coupling', [100006]),
           ]),
-          getConnections: resolvedResponse([]),
         },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      // getMutualConnections calls getConnections(a, {both}) and getConnections(b, {both})
-      // Both calls get the same mock response, so mutual = intersection
-      // A's connections: C, D; B's connections: C, D → mutual = C, D
-      const result = await sdk.physicalObjectOps.getMutualConnections(ENTITY_A_UID, ENTITY_B_UID);
-      expect(result.length).toBeGreaterThanOrEqual(0);
+      const result = await sdk.physicalObjectOps.getConnections(ENTITY_A_UID, { kindUid: FLANGE_KIND_UID });
+
+      expect(result.map(r => r._uid)).toEqual([ENTITY_B_UID]);
     });
 
-    it('should return empty array when no mutual connections', async () => {
+    it('returns an empty array when nothing connects to it', async () => {
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
-          getConnected: resolvedResponse([]),
           getConnections: resolvedResponse([]),
         },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      const result = await sdk.physicalObjectOps.getMutualConnections(ENTITY_A_UID, ENTITY_B_UID);
-      expect(result).toEqual([]);
+      expect(await sdk.physicalObjectOps.getConnections(ENTITY_A_UID)).toEqual([]);
     });
   });
 });

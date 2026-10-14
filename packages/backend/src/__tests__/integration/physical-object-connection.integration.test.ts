@@ -1,10 +1,17 @@
 /**
  * Integration Tests: Physical Object Connection Operations
  *
- * Tests connect/disconnect operations with REAL Portal database.
- * Uses the actual SDK's physicalObjectOps methods to verify end-to-end flow.
+ * Tests connect/disconnect against the REAL Portal database.
+ *
+ * Role 1 of 1487 ("connecting assembly") is played only by connection
+ * assemblies (340022), so physical objects are never connected directly:
+ * a flange connects to the pump and to the pipe (systema-relica#1302).
+ * connect and getConnected run on the assembly; getConnections runs on any
+ * physical object and answers its assemblies; disconnect works from either
+ * end and answers what it removed (systema-relica#1305, #1319).
  */
 
+import { EntityCommandType, EntityEvent, EntityEventType } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK } from '../../core/backend-sdk';
 import {
   PortalAPITestClient,
@@ -15,228 +22,126 @@ import {
   TestEntitySpec,
 } from './test-setup';
 
+const CONNECTION_ASSEMBLY = 340022;
+const PHYSICAL_OBJECT = 730044;
+const CONNECTION = 1487;
+
 describe('Physical Object Connection Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
+  let pubsub: ReturnType<typeof createIntegrationTestSdk>['pubsub'];
   let testEntityUids: number[] = [];
-  let tableUid: number;
+  let flangeUid: number;
   let pumpUid: number;
-  let valveUid: number;
+  let pipeUid: number;
   let tankUid: number;
 
+  const uidsOf = (entities: Array<{ _uid: unknown }>) => entities.map((e) => e._uid as number);
+
   beforeAll(async () => {
-    // 1. Login to Portal
     portalClient = createPortalTestClient();
     const loginResponse = await portalClient.login({
       username: 'HugoEbris',
       password: '***REMOVED***',
     });
-
     expect(loginResponse.success).toBe(true);
-    expect(loginResponse.access_token).toBeDefined();
 
-    // 2. Create SDK instance with the token
     const testSdk = createIntegrationTestSdk(loginResponse.access_token);
     sdk = testSdk.sdk;
+    pubsub = testSdk.pubsub;
 
-    // 3. Create test entities (table, pump, valve, tank for chained connections)
     const entitySpecs: TestEntitySpec[] = [
-      { kind: 730044, name: 'test-table-001' },
-      { kind: 730044, name: 'test-pump-001' },
-      { kind: 730044, name: 'test-valve-001' },
-      { kind: 730044, name: 'test-tank-001' },
+      { kind: CONNECTION_ASSEMBLY, name: 'test-flange-001' },
+      { kind: PHYSICAL_OBJECT, name: 'test-pump-001' },
+      { kind: PHYSICAL_OBJECT, name: 'test-pipe-001' },
+      { kind: PHYSICAL_OBJECT, name: 'test-tank-001' },
     ];
-
     const entities = await createTestEntities(portalClient, entitySpecs);
     testEntityUids = entities.map((e) => e.uid);
-    [tableUid, pumpUid, valveUid, tankUid] = testEntityUids;
-
-    console.log('Created test entities:', {
-      table: tableUid,
-      pump: pumpUid,
-      valve: valveUid,
-      tank: tankUid,
-    });
+    [flangeUid, pumpUid, pipeUid, tankUid] = testEntityUids;
   }, 30000);
 
   afterAll(async () => {
-    // Cleanup - delete test entities (relations auto-cleanup)
     await cleanupTestEntities(portalClient, testEntityUids);
   }, 30000);
 
-  describe('Basic Connection Operations', () => {
-    test('should create connection between two entities', async () => {
-      // Use SDK to create connection
-      await sdk.physicalObjectOps.connect(tableUid, pumpUid);
+  describe('Connecting through an assembly', () => {
+    test('an assembly connects to two objects', async () => {
+      await sdk.physicalObjectOps.connect(flangeUid, pumpUid);
+      await sdk.physicalObjectOps.connect(flangeUid, pipeUid);
 
-      // Verify connection exists
-      const isConnected = await sdk.physicalObjectOps.areConnected(tableUid, pumpUid);
-      expect(isConnected).toBe(true);
+      const joined = await sdk.physicalObjectOps.getConnected(flangeUid);
+      expect(uidsOf(joined)).toEqual(expect.arrayContaining([pumpUid, pipeUid]));
     });
 
-    test('should retrieve connections for an entity', async () => {
-      // Get connections for table (should include pump from previous test)
-      const connections = await sdk.physicalObjectOps.getConnections(tableUid);
-
-      expect(connections).toBeDefined();
-      expect(Array.isArray(connections)).toBe(true);
-      expect(connections.length).toBeGreaterThanOrEqual(1);
-
-      // Should include pump
-      const pumpConnection = connections.find(c => c._uid === pumpUid);
-      expect(pumpConnection).toBeDefined();
+    test("an object's connections are its assemblies", async () => {
+      expect(uidsOf(await sdk.physicalObjectOps.getConnections(pumpUid))).toEqual([flangeUid]);
+      expect(uidsOf(await sdk.physicalObjectOps.getConnections(pipeUid))).toEqual([flangeUid]);
+      expect(await sdk.physicalObjectOps.getConnections(tankUid)).toEqual([]);
     });
 
-    test('should remove connection between entities by factUid', async () => {
-      // Get the factUid from connections pull data
-      const connections = await sdk.physicalObjectOps.getConnections(tableUid);
-      const conn = connections.find((c: any) => c._uid === pumpUid);
-      expect(conn).toBeDefined();
-      expect(conn!._factUid).toBeGreaterThan(0);
-
-      // Disconnect by the two ends
-      await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
-
-      // Verify connection no longer exists
-      const isConnected = await sdk.physicalObjectOps.areConnected(tableUid, pumpUid);
-      expect(isConnected).toBe(false);
+    test('a plain physical object cannot connect', async () => {
+      await expect(sdk.physicalObjectOps.connect(pumpUid, tankUid)).rejects.toThrow();
     });
   });
 
-  describe('Bidirectional Connection Traversal', () => {
-    beforeAll(async () => {
-      // Create connection: table → pump
-      await sdk.physicalObjectOps.connect(tableUid, pumpUid);
+  describe('Disconnecting', () => {
+    test('disconnect from the other end removes the connection and answers it', async () => {
+      const { removed } = await sdk.physicalObjectOps.disconnect(pumpUid, flangeUid);
+
+      expect(removed).toHaveLength(1);
+      expect(removed[0].lh._uid).toBe(flangeUid);
+      expect(removed[0].rel._uid).toBe(CONNECTION);
+      expect(removed[0].rh._uid).toBe(pumpUid);
+
+      expect(uidsOf(await sdk.physicalObjectOps.getConnected(flangeUid))).toEqual([pipeUid]);
+      expect(await sdk.physicalObjectOps.getConnections(pumpUid)).toEqual([]);
     });
 
-    afterAll(async () => {
-      try {
-        const connections = await sdk.physicalObjectOps.getConnections(tableUid);
-        const conn = connections.find((c: any) => c._uid === pumpUid);
-        if (conn?._factUid) await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
-      } catch (e) {
-        // Ignore if already disconnected
-      }
-    });
-
-    test('should get outbound connections (default direction)', async () => {
-      const connections = await sdk.physicalObjectOps.getConnections(tableUid, {
-        direction: 'outbound',
-      });
-
-      expect(connections).toBeDefined();
-      const pumpConnection = connections.find(c => c._uid === pumpUid);
-      expect(pumpConnection).toBeDefined();
-    });
-
-    test('should get inbound connections', async () => {
-      // From pump's perspective, table is an inbound connection
-      const connections = await sdk.physicalObjectOps.getConnections(pumpUid, {
-        direction: 'inbound',
-      });
-
-      expect(connections).toBeDefined();
-      // Note: inbound may or may not find table depending on Portal's reverse traversal support
-      // This test validates the API works without error
-    });
-
-    test('should get all connections (both directions)', async () => {
-      const connections = await sdk.physicalObjectOps.getConnections(tableUid, {
-        direction: 'both',
-      });
-
-      expect(connections).toBeDefined();
-      expect(Array.isArray(connections)).toBe(true);
+    test('disconnecting things that are not connected answers removed: []', async () => {
+      expect(await sdk.physicalObjectOps.disconnect(pumpUid, flangeUid)).toEqual({ removed: [] });
     });
   });
 
-  describe('Depth Traversal', () => {
-    beforeAll(async () => {
-      // Create chained connections: table → pump → valve
-      await sdk.physicalObjectOps.connect(tableUid, pumpUid);
-      await sdk.physicalObjectOps.connect(pumpUid, valveUid);
+  describe('Through commands (execute)', () => {
+    // execute() publishes each event on the entity's channel and on entity:all
+    let flangeEvents: EntityEvent[];
+    let unsubscribe: () => void;
+
+    beforeEach(() => {
+      flangeEvents = [];
+      unsubscribe = pubsub.subscribe(`entity:${flangeUid}`, (event) => flangeEvents.push(event));
     });
 
-    afterAll(async () => {
-      try {
-        const tableConns = await sdk.physicalObjectOps.getConnections(tableUid);
-        const pumpConn = tableConns.find((c: any) => c._uid === pumpUid);
-        if (pumpConn?._factUid) await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
+    afterEach(() => unsubscribe());
 
-        const pumpConns = await sdk.physicalObjectOps.getConnections(pumpUid);
-        const valveConn = pumpConns.find((c: any) => c._uid === valveUid);
-        if (valveConn?._factUid) await sdk.physicalObjectOps.disconnect(pumpUid, valveUid);
-      } catch (e) {
-        // Ignore if already disconnected
-      }
-    });
-
-    test('should get connections at depth 1 (direct)', async () => {
-      const connections = await sdk.physicalObjectOps.getConnections(tableUid, {
-        depth: 1,
+    test('CONNECT connects the assembly and publishes UPDATED for it', async () => {
+      const result = await sdk.execute({
+        type: EntityCommandType.CONNECT,
+        entityUid: flangeUid,
+        args: { targetUid: tankUid },
       });
 
-      expect(connections).toBeDefined();
-      // Should find pump (direct connection)
-      const pumpConnection = connections.find(c => c._uid === pumpUid);
-      expect(pumpConnection).toBeDefined();
-
-      // Should NOT find valve at depth 1
-      const valveConnection = connections.find(c => c._uid === valveUid);
-      expect(valveConnection).toBeUndefined();
+      expect(result.success).toBe(true);
+      expect(uidsOf(await sdk.physicalObjectOps.getConnected(flangeUid))).toContain(tankUid);
+      expect(flangeEvents).toHaveLength(1);
+      expect(flangeEvents[0].type).toBe(EntityEventType.UPDATED);
+      expect(flangeEvents[0].entityUid).toBe(flangeUid);
     });
 
-    test.skip('should get connections at depth 2 (depth > 1 not yet supported)', async () => {
-      // TODO: Re-enable when method runtime supports recursive queries
-    });
-
-    test.skip('should handle circular connections without infinite loop (depth > 1 not yet supported)', async () => {
-      // TODO: Re-enable when method runtime supports recursive queries
-    });
-  });
-
-  describe('Kind Filtering', () => {
-    // Note: Kind filtering requires entities of different kinds
-    // Our test entities are all PHYSICAL_OBJECT (730044)
-    // This test validates the API works without error
-    test.skip('should filter connections by kind UID', async () => {
-      // LIMITATION: Portal Pull API doesn't return _taxonomy for nested relation objects
-      // (only _uid and _factUid). Using _field notation in nested specs causes 500 error.
-      // Kind filtering requires _taxonomy to be present on connection objects.
-      // TODO: Implement when Portal supports _taxonomy in nested pull specs
-
-      // Create a connection first
-      await sdk.physicalObjectOps.connect(tableUid, pumpUid);
-
-      const connections = await sdk.physicalObjectOps.getConnections(tableUid, {
-        kindUid: 730044, // PHYSICAL_OBJECT
+    test('DISCONNECT answers the removed fact and publishes UPDATED', async () => {
+      const result = await sdk.execute({
+        type: EntityCommandType.DISCONNECT,
+        entityUid: flangeUid,
+        args: { targetUid: tankUid },
       });
 
-      expect(connections).toBeDefined();
-      expect(Array.isArray(connections)).toBe(true);
-
-      // All our entities are PHYSICAL_OBJECT, so pump should be included
-      const pumpConnection = connections.find(c => c._uid === pumpUid);
-      expect(pumpConnection).toBeDefined();
-
-      // Clean up
-      const conns = await sdk.physicalObjectOps.getConnections(tableUid);
-      const pumpConn = conns.find((c: any) => c._uid === pumpUid);
-      if (pumpConn?._factUid) await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
-    });
-  });
-
-  describe('Entity Creation Validation', () => {
-    test('entities should exist in Portal', () => {
-      expect(tableUid).toBeGreaterThan(0);
-      expect(pumpUid).toBeGreaterThan(0);
-      expect(valveUid).toBeGreaterThan(0);
-      expect(tankUid).toBeGreaterThan(0);
-    });
-
-    test('test entities should have unique UIDs', () => {
-      const uniqueUids = new Set(testEntityUids);
-      expect(uniqueUids.size).toBe(testEntityUids.length);
+      expect(result.success).toBe(true);
+      expect(result.data.removed).toHaveLength(1);
+      expect(result.data.removed[0].rh._uid).toBe(tankUid);
+      expect(flangeEvents).toHaveLength(1);
+      expect(flangeEvents[0].type).toBe(EntityEventType.UPDATED);
+      expect(flangeEvents[0].entityUid).toBe(flangeUid);
     });
   });
 });
