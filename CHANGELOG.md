@@ -75,7 +75,9 @@ current systema-relica.
 - `physical-object-location`: Submit refuses `locate`. Relation 5138's
   role 1 is "reference location" while its forward name is
   "is located in".
-- `state-lifecycle`: `exitState` with `atMs` only answers no created facts.
+- `state-lifecycle`: `exitState` with `atMs` only writes nothing on a state
+  that has no begin time. `setOccurrenceEnd` skips when there is no period to
+  close (systema-relica#1323).
 
 
 ## 3.10.0 — 2026-07-08
