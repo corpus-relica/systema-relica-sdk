@@ -12,7 +12,13 @@ import {
   IS_SPECIALIZATION_OF,
   RemoveResult,
 } from '@corpus-relica/sdk-protocol';
-import { DomainOperations, WriteResult } from '../base/domain-operations';
+import { DomainOperations, WriteResult, returnedUidOf } from '../base/domain-operations';
+
+/** Date (550571): a calendar day; its individuals' UIDs are the day, 20261013. */
+const DATE_KIND = 550571;
+
+/** Period in time (2064). */
+const PERIOD_IN_TIME_KIND = 2064;
 import { SearchKindsOptions } from '../shared/search-kinds-options';
 import { extractResolvedEntities, mapResolvedToEntityData } from '../../utils/resolved-mapper';
 
@@ -229,6 +235,60 @@ export class OccurrenceOperations extends DomainOperations {
     await this.sdk.invalidateCache(occurrenceUid);
 
     return { factUids: response.data?.createdFacts ?? [] };
+  }
+
+  /**
+   * Date an occurrence to a calendar day: `occurrence > 5198 > date`, the
+   * date found or created first (`findOrCreateDate`). Dating it to the same
+   * day again writes nothing.
+   *
+   * @param month - 1–12
+   * @returns The created fact UID(s); none when it was already dated so
+   */
+  async setDate(occurrenceUid: number, year: number, month: number, day: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'setDate', { year, month, day });
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
+   * The UID of a calendar date, classifying it as a date (550571) the first
+   * time. A date's UID is its day: 2026-10-13 is 20261013.
+   *
+   * @param month - 1–12
+   */
+  async findOrCreateDate(year: number, month: number, day: number): Promise<number> {
+    const result = await this.invokeWrite(DATE_KIND, 'findOrCreateDate', { year, month, day });
+    const dateUid = returnedUidOf(result, 'date');
+    if (dateUid == null) {
+      throw new Error(`findOrCreateDate(${year}, ${month}, ${day}) answered no date`);
+    }
+    return dateUid;
+  }
+
+  /**
+   * Create a period in time (2064) that begins at `beginMs` and has no end
+   * yet. Close it with `closePeriod`.
+   *
+   * @returns The new period's UID
+   */
+  async openPeriod(beginMs: number): Promise<number> {
+    const result = await this.invokeWrite(PERIOD_IN_TIME_KIND, 'openPeriod', { beginMs });
+    const periodUid = returnedUidOf(result, 'period');
+    if (periodUid == null) {
+      throw new Error(`openPeriod(${beginMs}) answered no period`);
+    }
+    return periodUid;
+  }
+
+  /**
+   * End an open period at `endMs`. A period that already has an end is
+   * left as it is: nothing is written.
+   *
+   * @returns The created fact UID(s); none when it was already closed
+   */
+  async closePeriod(periodUid: number, endMs: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(periodUid, 'closePeriod', { endMs });
+    return { factUids: result?.createdFacts ?? [] };
   }
 
   /**

@@ -17,7 +17,12 @@ import {
   IS_SPECIALIZATION_OF,
   RemoveResult,
 } from '@corpus-relica/sdk-protocol';
-import { DomainOperations } from '../base/domain-operations';
+import { DomainOperations, WriteResult, returnedUidOf } from '../base/domain-operations';
+
+/** What a reanchor wrote, and the point it anchored to (none when skipped). */
+export interface ReanchorResult extends WriteResult {
+  pointUid?: number;
+}
 import { addAspect as addAspectFn, AspectOperationsContext } from '../shared/aspects';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
 import {
@@ -393,6 +398,43 @@ export class StateOperations extends DomainOperations {
   // work on occurrences too. `getEffects` is on Occurrence only:
   // `occurrences.getEffects`.
   // ============================================================
+
+  /**
+   * Move a state's (or occurrence's) begin to `atMs`: its period's
+   * beginning point is replaced. A state with no period begin is left as it
+   * is (the method's guard): then `pointUid` is undefined.
+   *
+   * @returns The created fact UID(s), and the new begin point's UID
+   */
+  async reanchorBegin(stateUid: number, atMs: number): Promise<ReanchorResult> {
+    return this.reanchor(stateUid, 'reanchorBegin', atMs);
+  }
+
+  /**
+   * Move a state's (or occurrence's) end to `atMs`: its period's end point
+   * is replaced. A state with no period end is left as it is: then
+   * `pointUid` is undefined.
+   *
+   * @returns The created fact UID(s), and the new end point's UID
+   */
+  async reanchorEnd(stateUid: number, atMs: number): Promise<ReanchorResult> {
+    return this.reanchor(stateUid, 'reanchorEnd', atMs);
+  }
+
+  /**
+   * Move a point-anchored state or occurrence (4800) to `atMs`. One without
+   * a point in time is left as it is: then `pointUid` is undefined.
+   *
+   * @returns The created fact UID(s), and the new point's UID
+   */
+  async reanchorPoint(stateUid: number, atMs: number): Promise<ReanchorResult> {
+    return this.reanchor(stateUid, 'reanchorPoint', atMs);
+  }
+
+  private async reanchor(stateUid: number, methodName: string, atMs: number): Promise<ReanchorResult> {
+    const result = await this.invokeWrite(stateUid, methodName, { atMs });
+    return { factUids: result?.createdFacts ?? [], pointUid: returnedUidOf(result, 'point') };
+  }
 
   /**
    * Link a state or occurrence to its cause via the generic `has as cause`
