@@ -93,13 +93,6 @@ export interface ResolvedEntity {
   nature: EntityNature;
   /** Hydrated model from Pull with canonical spec. */
   model: Record<string, any>;
-  /**
-   * Relation fact UID from the query that found this entity.
-   * Present on read-operation results — the fact that relates this entity
-   * to the queried entity. Needed for removal operations (disconnect, takeOut, etc.).
-   * Stitched by PortalClient from raw.queryResults.
-   */
-  _queryFactUid?: number;
 }
 
 /**

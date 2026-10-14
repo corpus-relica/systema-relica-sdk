@@ -868,7 +868,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @param objectUid - UID of the object entity
    * @param locatorUid - UID of the locator entity
-   * @returns Object with located boolean and optional factUids
+   * @returns Whether the object is located in the locator
    *
    * @example
    * const result = await sdk.physicalObjects.isLocatedIn(deskUid, officeUid);
@@ -879,21 +879,13 @@ export class PhysicalObjectOperations extends DomainOperations {
   async isLocatedIn(
     objectUid: number,
     locatorUid: number
-  ): Promise<{ located: boolean; factUids?: number[] }> {
+  ): Promise<{ located: boolean }> {
     // Query all locations of the object via method runtime
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
     const locations = extractResolvedEntities(response.data);
 
-    const factUids: number[] = [];
-    const located = locations.some(loc => {
-      if ((loc._uid as number) === locatorUid) {
-        if (loc._factUid) factUids.push(loc._factUid as number);
-        return true;
-      }
-      return false;
-    });
-    return { located, ...(factUids.length > 0 ? { factUids } : {}) };
+    return { located: locations.some(loc => (loc._uid as number) === locatorUid) };
   }
 
   /**

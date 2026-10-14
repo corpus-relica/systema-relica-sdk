@@ -1221,24 +1221,6 @@ export class SemanticEntity {
     };
   }
 
-  _optimisticallyRemoveFromArrayByFactUid(key: string, factUid: number): () => void {
-    const items = this._ensureArray(key);
-    this._optimisticSnapshots.set(key, items.slice());
-    (this._data as any)[key] = items.filter(
-      (item: any) => item?._factUid !== factUid
-    );
-    this._markOptimistic();
-
-    return () => {
-      const snapshot = this._optimisticSnapshots.get(key);
-      if (snapshot) {
-        (this._data as any)[key] = snapshot;
-        this._optimisticSnapshots.delete(key);
-      }
-      this._optimistic = false;
-    };
-  }
-
   _confirmOptimisticRemove(key: string): void {
     this._optimisticSnapshots.delete(key);
     this._optimistic = false;
