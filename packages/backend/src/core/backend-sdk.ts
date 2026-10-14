@@ -947,9 +947,19 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     return payload as BackendAuthLogoutResult;
   }
 
+  /**
+   * Whether a failure means the token was refused, so a refresh may help.
+   * A Portal status decides it: only a 401 is. A 403 (a collection the caller
+   * doesn't own) or a 422 (a refusal whose reason happens to say "token") is
+   * not. The message is matched only when there's no status, e.g. a transport
+   * error or a hand-built failure.
+   */
   private isAuthenticationFailureResponse(response: any): boolean {
     if (!response || typeof response !== 'object' || response.success !== false) {
       return false;
+    }
+    if (typeof response.statusCode === 'number') {
+      return response.statusCode === 401;
     }
 
     const errorMessage = String(response.error || '').toLowerCase();
@@ -959,6 +969,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private isAuthenticationFailureError(error: unknown): boolean {
     if (error instanceof AuthenticationError) {
       return true;
+    }
+    const statusCode = (error as { statusCode?: unknown } | null)?.statusCode;
+    if (typeof statusCode === 'number') {
+      return statusCode === 401;
     }
 
     const message = error instanceof Error ? error.message : String(error ?? '');

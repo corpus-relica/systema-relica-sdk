@@ -14,6 +14,7 @@ import {
   MethodInvokeResult,
   MethodRuntimeUnavailableError,
   MethodInvokeError,
+  PortalRequestError,
 } from '@corpus-relica/sdk-protocol';
 import type {
   BackendAuthLoginInput,
@@ -23,11 +24,35 @@ import type {
   PortalRequestContext,
 } from '../core/backend-sdk';
 
+/**
+ * A Portal answer. On failure `error` is the reason, `statusCode` the HTTP
+ * status when Portal answered, and `data` Portal's whole failure body (a
+ * refusal may carry more than its reason).
+ */
 export interface PortalResponse<T = any> {
   success: boolean;
   data?: T;
   error?: string;
   statusCode?: number;
+}
+
+/**
+ * The reason in a Portal failure body: `message` (joined when it's a
+ * ValidationPipe list), else `error`, else the body itself when it's text.
+ */
+export function reasonOf(body: unknown): string | undefined {
+  if (typeof body === 'string') {
+    return body || undefined;
+  }
+  if (!body || typeof body !== 'object') {
+    return undefined;
+  }
+  const { message, error } = body as { message?: unknown; error?: unknown };
+  const text = Array.isArray(message) ? message.join('; ') : message;
+  if (typeof text === 'string' && text) {
+    return text;
+  }
+  return typeof error === 'string' && error ? error : undefined;
 }
 
 export interface PortalClientConfig {
@@ -133,16 +158,16 @@ export class PortalClient {
       this.debugLog('Request failed:', error.message);
 
       if (error.response) {
-        // Portal error body shapes: legacy `{ error }`, current `{ message }`
-        // (NestJS HttpException default), or method-runtime
-        // `{ statusCode, message, entityUid, methodName }` (post archivist#710).
+        // Portal error body shapes: NestJS `{ statusCode, message, error }`
+        // (where `error` is only the status text, e.g. "Forbidden"),
+        // ValidationPipe's `message: string[]`, method-runtime
+        // `{ statusCode, message, entityUid, methodName }`, or legacy
+        // `{ error }`. The reason is in `message` when there is one.
         return {
           success: false,
-          error:
-            error.response.data?.error ||
-            error.response.data?.message ||
-            error.response.statusText,
+          error: reasonOf(error.response.data) || error.response.statusText,
           statusCode: error.response.status,
+          data: error.response.data,
         };
       }
 
@@ -329,9 +354,12 @@ export class PortalClient {
       requestContext
     );
 
-    // If request failed, throw error
     if (!response.success) {
-      throw new Error(`Failed to submit fact batch: ${response.error}`);
+      throw new PortalRequestError(
+        `Failed to submit fact batch: ${response.error}`,
+        response.statusCode,
+        response.data
+      );
     }
 
     // Return Portal's response data
@@ -605,7 +633,8 @@ export class PortalClient {
       throw new MethodInvokeError(
         response.error || `Method '${methodName}' invocation failed`,
         methodName,
-        entityUid
+        entityUid,
+        response.statusCode
       );
     }
 

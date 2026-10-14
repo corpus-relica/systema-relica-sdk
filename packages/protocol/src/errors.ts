@@ -32,6 +32,27 @@ export class MethodRuntimeUnavailableError extends Error {
 }
 
 /**
+ * Thrown when a Portal call that answers data (not a `PortalResponse`)
+ * fails. `statusCode` is the HTTP status when there was one (a refusal
+ * answered with a 2xx `{success:false}` keeps its 2xx); `body` is Portal's
+ * whole answer, so a refusal's extra fields (`reasons`, `matches`, …)
+ * aren't lost.
+ */
+export class PortalRequestError extends Error {
+  readonly code = 'PORTAL_REQUEST_FAILED';
+
+  constructor(
+    message: string,
+    public readonly statusCode?: number,
+    public readonly body?: unknown,
+  ) {
+    super(message);
+    this.name = 'PortalRequestError';
+    Object.setPrototypeOf(this, PortalRequestError.prototype);
+  }
+}
+
+/**
  * One fact Submit's check refused, as a refused invoke's message names it:
  * by its triple's names (or UIDs), never a fact UID — the invoke was rolled
  * back, so the fact never existed (systema-relica#1266).

@@ -10,7 +10,12 @@
  */
 
 import axios from 'axios';
-import { PortalClient } from '../adapters/portal-client';
+import { PortalClient, reasonOf } from '../adapters/portal-client';
+import {
+  MethodInvokeError,
+  MethodRuntimeUnavailableError,
+  PortalRequestError,
+} from '@corpus-relica/sdk-protocol';
 
 jest.mock('axios');
 
@@ -205,5 +210,96 @@ describe('PortalClient.invokeMethod collectionUid (#183)', () => {
     });
 
     expect(sentBody()).toHaveProperty('collectionUid', 0);
+  });
+});
+
+describe('PortalClient failure reasons (#185 §1)', () => {
+  beforeEach(() => {
+    mockPost.mockReset();
+  });
+
+  function rejectWith(status: number, data: unknown, statusText = 'Error') {
+    mockPost.mockRejectedValueOnce({ message: 'Request failed', response: { status, statusText, data } });
+  }
+
+  it('keeps a 403 reason from message, not the Forbidden status text in error', async () => {
+    rejectWith(403, {
+      statusCode: 403,
+      message: 'You may only write to your default collection or one you own',
+      error: 'Forbidden',
+    });
+
+    const failure = await makeClient()
+      .invokeMethod(TOKEN, ENTITY_UID, 'relateTo', {})
+      .catch((e) => e);
+
+    expect(failure).toBeInstanceOf(MethodInvokeError);
+    expect(failure.message).toBe('You may only write to your default collection or one you own');
+    expect(failure.statusCode).toBe(403);
+    expect(failure.refusals).toEqual([]);
+  });
+
+  it('parses a 422 refusal into per-fact reasons', async () => {
+    rejectWith(422, {
+      statusCode: 422,
+      message: [
+        "Submit's check refuses what this method would write. Nothing was written.",
+        'pump / is classified as / pump kind: pump is classified as pump kind already exists (fact 77)',
+      ].join('\n'),
+    });
+
+    const failure = await makeClient()
+      .invokeMethod(TOKEN, ENTITY_UID, 'relateTo', {})
+      .catch((e) => e);
+
+    expect(failure.statusCode).toBe(422);
+    expect(failure.refusals).toEqual([
+      {
+        lh: 'pump',
+        rel: 'is classified as',
+        rh: 'pump kind',
+        reason: 'pump is classified as pump kind already exists (fact 77)',
+      },
+    ]);
+  });
+
+  it('joins a ValidationPipe message list', async () => {
+    rejectWith(400, { statusCode: 400, message: ['methodName must be a string', 'entityUid must be a number'], error: 'Bad Request' });
+
+    const failure = await makeClient()
+      .invokeMethod(TOKEN, ENTITY_UID, 'relateTo', {})
+      .catch((e) => e);
+
+    expect(failure.message).toBe('methodName must be a string; entityUid must be a number');
+    expect(failure.statusCode).toBe(400);
+  });
+
+  it('still answers a 404 as the method runtime being unavailable', async () => {
+    rejectWith(404, { statusCode: 404, message: 'Cannot POST /method/invoke', error: 'Not Found' }, 'Not Found');
+
+    await expect(makeClient().invokeMethod(TOKEN, ENTITY_UID, 'relateTo', {})).rejects.toBeInstanceOf(
+      MethodRuntimeUnavailableError
+    );
+  });
+
+  it('falls back to error, then to the status text', () => {
+    expect(reasonOf({ error: 'legacy reason' })).toBe('legacy reason');
+    expect(reasonOf({ message: '', error: 'Forbidden' })).toBe('Forbidden');
+    expect(reasonOf('plain text')).toBe('plain text');
+    expect(reasonOf(undefined)).toBeUndefined();
+  });
+
+  it('submitBatch throws a PortalRequestError carrying the status and the body', async () => {
+    const body = { statusCode: 400, message: 'facts must be an array', error: 'Bad Request' };
+    rejectWith(400, body);
+
+    const failure = await makeClient()
+      .submitBatch(TOKEN, [])
+      .catch((e) => e);
+
+    expect(failure).toBeInstanceOf(PortalRequestError);
+    expect(failure.message).toBe('Failed to submit fact batch: facts must be an array');
+    expect(failure.statusCode).toBe(400);
+    expect(failure.body).toEqual(body);
   });
 });
