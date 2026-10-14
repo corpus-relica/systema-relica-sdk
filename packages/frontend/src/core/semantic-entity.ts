@@ -267,13 +267,12 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * `setOccurrenceBegin` method (dual-mounted on Occurrence and State).
      *
      * @param atMs - Epoch milliseconds marking the begin point
-     * @param timeUnit - Optional time unit
      */
-    async setBegin(this: SemanticEntity, atMs: number, timeUnit?: number): Promise<void> {
+    async setBegin(this: SemanticEntity, atMs: number): Promise<void> {
       const command: EntityCommand = {
         type: EntityCommandType.SET_OCCURRENCE_BEGIN,
         entityUid: this.getUid(),
-        args: { atMs, timeUnit },
+        args: { atMs },
       };
 
       await this._sdk.executeCommand(command);
@@ -286,13 +285,12 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * `setOccurrenceEnd` method (dual-mounted on Occurrence and State).
      *
      * @param atMs - Epoch milliseconds marking the end point
-     * @param timeUnit - Optional time unit
      */
-    async setEnd(this: SemanticEntity, atMs: number, timeUnit?: number): Promise<void> {
+    async setEnd(this: SemanticEntity, atMs: number): Promise<void> {
       const command: EntityCommand = {
         type: EntityCommandType.SET_OCCURRENCE_END,
         entityUid: this.getUid(),
-        args: { atMs, timeUnit },
+        args: { atMs },
       };
 
       await this._sdk.executeCommand(command);
@@ -729,13 +727,12 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param stateKindUid - UID of the state kind (e.g., "running" state kind)
      * @param options - Optional begin-time configuration
      * @param options.beginAtMs - Epoch milliseconds marking the begin
-     * @param options.timeUnit - Optional time unit
      * @returns UID of the newly created state
      */
     async enterState(
       this: SemanticEntity,
       stateKindUid: number,
-      options?: { beginAtMs?: number; timeUnit?: number }
+      options?: { beginAtMs?: number }
     ): Promise<number> {
       const command: EntityCommand = {
         type: EntityCommandType.ENTER_STATE,
@@ -743,7 +740,6 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         args: {
           stateKindUid,
           beginAtMs: options?.beginAtMs,
-          timeUnit: options?.timeUnit,
         },
       };
 

@@ -67,16 +67,6 @@ describe('OccurrenceOperations - Time-Point Helpers', () => {
       expect(entityUid).toBe(STATE_UID);
       expect(methodName).toBe('setOccurrenceBegin');
     });
-
-    it('should forward explicit timeUnit', async () => {
-      const { sdk, mockPortalClient } = createSdk();
-      const CUSTOM_TIME_UNIT = 999;
-
-      await sdk.occurrences.setOccurrenceBegin(OCCURRENCE_UID, AT, CUSTOM_TIME_UNIT);
-
-      const [, , , params] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
-      expect(params.timeUnit).toBe(CUSTOM_TIME_UNIT);
-    });
   });
 
   describe('setOccurrenceEnd()', () => {

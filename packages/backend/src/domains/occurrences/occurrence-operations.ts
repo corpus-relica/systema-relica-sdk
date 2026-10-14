@@ -173,18 +173,15 @@ export class OccurrenceOperations extends DomainOperations {
    * @param occurrenceUid - UID of the occurrence to anchor
    * @param beginMs - Epoch milliseconds marking the period start
    * @param endMs - Epoch milliseconds marking the period end
-   * @param timeUnit - Optional time unit (archivist default applied when omitted)
    * @returns Object containing the created fact UIDs
    */
   async setOccurrencePeriod(
     occurrenceUid: number,
     beginMs: number,
-    endMs: number,
-    timeUnit?: number
+    endMs: number
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { beginMs, endMs };
-    if (timeUnit != null) params.timeUnit = timeUnit;
 
     const response = await this.portal.invokeMethod(
       token,
@@ -209,17 +206,14 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @param occurrenceUid - UID of the occurrence to anchor
    * @param atMs - Epoch milliseconds marking the point in time
-   * @param timeUnit - Optional time unit (archivist default applied when omitted)
    * @returns Object containing the created fact UIDs
    */
   async setOccurrencePoint(
     occurrenceUid: number,
-    atMs: number,
-    timeUnit?: number
+    atMs: number
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
-    if (timeUnit != null) params.timeUnit = timeUnit;
 
     const response = await this.portal.invokeMethod(
       token,
@@ -535,7 +529,6 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @param uid - UID of the Occurrence or State to anchor
    * @param atMs - Epoch milliseconds marking the begin point
-   * @param timeUnit - Optional time unit (archivist default applied when omitted)
    * @returns Object containing the created fact UIDs
    *
    * @example
@@ -543,12 +536,10 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async setOccurrenceBegin(
     uid: number,
-    atMs: number,
-    timeUnit?: number
+    atMs: number
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
-    if (timeUnit != null) params.timeUnit = timeUnit;
 
     const response = await this.portal.invokeMethod(token, uid, 'setOccurrenceBegin', params, undefined, { collectionUid });
 
@@ -566,7 +557,6 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @param uid - UID of the Occurrence or State to anchor
    * @param atMs - Epoch milliseconds marking the end point
-   * @param timeUnit - Optional time unit (archivist default applied when omitted)
    * @returns Object containing the created fact UIDs
    *
    * @example
@@ -574,12 +564,10 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async setOccurrenceEnd(
     uid: number,
-    atMs: number,
-    timeUnit?: number
+    atMs: number
   ): Promise<{ factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
-    if (timeUnit != null) params.timeUnit = timeUnit;
 
     const response = await this.portal.invokeMethod(token, uid, 'setOccurrenceEnd', params, undefined, { collectionUid });
 

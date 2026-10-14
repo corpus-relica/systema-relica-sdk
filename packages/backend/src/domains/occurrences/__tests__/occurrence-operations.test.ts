@@ -151,24 +151,6 @@ describe('OccurrenceOperations', () => {
       expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
       expect(result.factUids).toEqual([88001, 88002, 88003]);
     });
-
-    it('should forward timeUnit when provided', async () => {
-      const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { createdFacts: [] } },
-      });
-
-      const sdk = new RelicaBackendSDK(
-        mockPortalClient,
-        createTestCacheAdapter(),
-        createTestPubSubAdapter()
-      ).withToken(TEST_USER_TOKEN);
-
-      const CUSTOM_UOM = 920245;
-      await sdk.occurrences.setOccurrencePeriod(OCCURRENCE_UID, 1, 2, CUSTOM_UOM);
-
-      const calls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(calls[0].args[3].timeUnit).toBe(CUSTOM_UOM);
-    });
   });
 
   describe('setOccurrencePoint()', () => {

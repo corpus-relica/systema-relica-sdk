@@ -1240,7 +1240,6 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @param poUid - UID of the physical object entering the state
    * @param stateKindUid - UID of the state kind to classify the new state by
    * @param beginAtMs - Epoch milliseconds marking the begin of the state
-   * @param timeUnit - Optional time unit (archivist default applied when omitted)
    * @returns Object containing the new state UID and created fact UIDs
    *
    * @example
@@ -1253,12 +1252,10 @@ export class PhysicalObjectOperations extends DomainOperations {
   async enterStateAt(
     poUid: number,
     stateKindUid: number,
-    beginAtMs: number,
-    timeUnit?: number
+    beginAtMs: number
   ): Promise<{ stateUid: number; factUids: number[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { stateKindUid, beginAtMs };
-    if (timeUnit != null) params.timeUnit = timeUnit;
 
     const response = await this.portal.invokeMethod(token, poUid, 'enterStateAt', params, undefined, { collectionUid });
 

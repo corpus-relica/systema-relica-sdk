@@ -459,22 +459,21 @@ describe('Frontend Physical Object Behaviors', () => {
       expect(mockBackend.sentCommands).toContainEqual({
         type: EntityCommandType.ENTER_STATE,
         entityUid: 73,
-        args: { stateKindUid: 790124, beginAtMs: undefined, timeUnit: undefined },
+        args: { stateKindUid: 790124, beginAtMs: undefined },
       });
       expect(result).toBe(87001);
     });
 
-    it('should forward beginAtMs and timeUnit when provided', async () => {
+    it('should forward beginAtMs when provided', async () => {
       const block = createPhysicalObject({ states: [] });
 
       mockBackend.mockResponse({ stateUid: 87002 }, EntityCommandType.ENTER_STATE);
 
-      await (block as any).enterState(790124, { beginAtMs: 1700000000000, timeUnit: 999 });
+      await (block as any).enterState(790124, { beginAtMs: 1700000000000 });
 
       expect(mockBackend.sentCommands[0].args).toEqual({
         stateKindUid: 790124,
         beginAtMs: 1700000000000,
-        timeUnit: 999,
       });
     });
 
