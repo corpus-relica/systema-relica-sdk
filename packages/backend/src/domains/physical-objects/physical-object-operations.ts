@@ -675,25 +675,20 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Take an item out of a container by deprecating the containment fact
+   * Take an item out of a container
    *
-   * Removes the IS_CONTAINED_BY relationship by fact UID.
-   * The factUid is available from Pull results (e.g., `entity.getContained()[0]._factUid`).
+   * Removes the item's `item > 4692 > container` fact (exactly 4692, not its
+   * subtypes). Inverse of `putIn` / `putInto`.
    *
-   * @param factUid - UID of the containment fact to deprecate
-   * @returns Promise that resolves when relationship is removed
+   * @param containerUid - UID of the container
+   * @param itemUid - UID of the item taken out of it
+   * @returns The containment facts removed; empty when it wasn't in there
    *
    * @example
-   * const contained = entity.getContained();
-   * await sdk.physicalObjects.takeOut(contained[0]._factUid);
+   * const { removed } = await sdk.physicalObjectOps.takeOut(boxUid, bookUid);
    */
-  async takeOut(factUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'takeOut', { factUid });
-
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+  async takeOut(containerUid: number, itemUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(itemUid, 'takeOut', { containerUid }, containerUid);
   }
 
   /**

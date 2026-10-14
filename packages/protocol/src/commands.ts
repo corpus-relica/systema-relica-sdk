@@ -29,6 +29,7 @@ export enum EntityCommandType {
   /** args `{ targetUid }`: the other end, either direction. Answers `{ removed }`. */
   DISCONNECT = 'physicalObject.disconnect',
   PUT_IN = 'physicalObject.putIn',
+  /** args `{ itemUid, containerUid }` (as PUT_IN), from either end. Answers `{ removed }`. */
   TAKE_OUT = 'physicalObject.takeOut',
   UNLOCATE = 'physicalObject.unlocate',
   REMOVE_FROM_LOCATION = 'physicalObject.removeFromLocation',

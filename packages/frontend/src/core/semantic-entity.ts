@@ -586,14 +586,20 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    async takeOut(this: SemanticEntity, factUid: number) {
+    /**
+     * Take an item out of this container (4692, exactly)
+     *
+     * @param itemUid - UID of the item taken out
+     */
+    async takeOut(this: SemanticEntity, itemUid: number) {
+      const containerUid = this.getUid();
       const command: EntityCommand = {
         type: EntityCommandType.TAKE_OUT,
-        entityUid: this.getUid(),
-        args: { factUid }
+        entityUid: containerUid,
+        args: { itemUid, containerUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('contained', factUid);
+      const rollback = this._optimisticallyRemoveFromArray('contained', itemUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -623,14 +629,20 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    async removeFrom(this: SemanticEntity, factUid: number) {
+    /**
+     * Take this item out of a container (4692, exactly)
+     *
+     * @param containerUid - UID of the container it is taken out of
+     */
+    async removeFrom(this: SemanticEntity, containerUid: number) {
+      const itemUid = this.getUid();
       const command: EntityCommand = {
         type: EntityCommandType.TAKE_OUT,
-        entityUid: this.getUid(),
-        args: { factUid }
+        entityUid: itemUid,
+        args: { itemUid, containerUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('containers', factUid);
+      const rollback = this._optimisticallyRemoveFromArray('containers', containerUid);
 
       try {
         await this._sdk.executeCommand(command);

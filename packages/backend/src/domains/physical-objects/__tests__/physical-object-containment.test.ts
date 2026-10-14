@@ -74,19 +74,30 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
   });
 
   describe('takeOut()', () => {
-    it('should call invokeMethod with correct takeOut params', async () => {
-      const FACT_UID = 99003;
+    it('invokes takeOut on the item with the container and answers removed', async () => {
+      const removedFact = {
+        _factUid: 99003,
+        lh: { _uid: TOOL_UID, name: 'Tool' },
+        rel: { _uid: 4692, name: 'is contained in' },
+        rh: { _uid: DRAWER_UID, name: 'Drawer' },
+      };
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { deletedFacts: [FACT_UID] } },
+        invokeMethodResult: {
+          success: true,
+          data: { deletedFacts: [99003], returnMap: { removed: [removedFact] } },
+        },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      await sdk.physicalObjectOps.takeOut(FACT_UID);
+      const result = await sdk.physicalObjectOps.takeOut(DRAWER_UID, TOOL_UID);
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].args[1]).toBe(TOOL_UID);
       expect(calls[0].args[2]).toBe('takeOut');
-      expect(calls[0].args[3]).toEqual({ factUid: FACT_UID });
+      expect(calls[0].args[3]).toEqual({ containerUid: DRAWER_UID });
+      expect(result).toEqual({ removed: [removedFact] });
     });
   });
 

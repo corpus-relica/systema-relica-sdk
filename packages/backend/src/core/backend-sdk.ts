@@ -2388,7 +2388,8 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.takeOut',
           token,
-          factUid: command.args.factUid
+          itemUid: command.args.itemUid,
+          containerUid: command.args.containerUid
         }];
 
       case 'physicalObject.setLocation':
@@ -2570,8 +2571,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return await this.physicalObjectOps.putIn(op.containerUid, op.itemUid);
 
       case 'physicalObject.takeOut':
-        await this.physicalObjectOps.takeOut(op.factUid);
-        return { success: true };
+        return await this.physicalObjectOps.takeOut(op.containerUid, op.itemUid);
 
       case 'physicalObject.locate':
         return await this.physicalObjectOps.locate(op.objectUid, op.locatorUid);

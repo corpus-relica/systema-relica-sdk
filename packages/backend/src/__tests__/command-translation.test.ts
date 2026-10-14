@@ -82,4 +82,23 @@ describe('execute() command translation', () => {
     });
     expect(result.data).toEqual({ removed: [REMOVED_FACT] });
   });
+
+  it('TAKE_OUT invokes takeOut on the item with containerUid, from either end', async () => {
+    for (const entityUid of [A_UID, B_UID]) {
+      const { sdk, mockPortalClient } = createSdk();
+
+      const result = await sdk.execute({
+        type: EntityCommandType.TAKE_OUT,
+        entityUid,
+        args: { itemUid: B_UID, containerUid: A_UID },
+      });
+
+      expect(onlyInvoke(mockPortalClient)).toEqual({
+        entityUid: B_UID,
+        methodName: 'takeOut',
+        params: { containerUid: A_UID },
+      });
+      expect(result.data).toEqual({ removed: [REMOVED_FACT] });
+    }
+  });
 });
