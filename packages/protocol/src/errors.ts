@@ -32,18 +32,70 @@ export class MethodRuntimeUnavailableError extends Error {
 }
 
 /**
+ * One fact Submit's check refused, as a refused invoke's message names it:
+ * by its triple's names (or UIDs), never a fact UID — the invoke was rolled
+ * back, so the fact never existed (systema-relica#1266).
+ */
+export interface FactRefusal {
+  lh: string;
+  rel: string;
+  rh: string;
+  reason: string;
+}
+
+/**
+ * Parse the per-fact lines of a refused invoke's message.
+ *
+ * Archivist writes the headline ("Submit's check refuses what this method
+ * would write. Nothing was written."), then one `lh / rel / rh: reason` line
+ * per refused fact (the first 10), then "and N more" when there were more.
+ * Lines that aren't fact lines (the headline, a check's own message) are
+ * skipped.
+ */
+export function parseFactRefusals(message: string): { refusals: FactRefusal[]; more: number } {
+  const refusals: FactRefusal[] = [];
+  let more = 0;
+  for (const line of message.split('\n')) {
+    const andMore = /^and (\d+) more$/.exec(line.trim());
+    if (andMore) {
+      more = Number(andMore[1]);
+      continue;
+    }
+    const fact = /^(.+?) \/ (.+?) \/ (.+?): (.+)$/.exec(line);
+    if (fact) {
+      refusals.push({ lh: fact[1], rel: fact[2], rh: fact[3], reason: fact[4] });
+    }
+  }
+  return { refusals, more };
+}
+
+/**
  * Thrown when a method invocation fails (method exists but execution errored).
+ *
+ * `statusCode` tells the kinds of failure apart: 403 is "not allowed" (e.g. a
+ * target collection the caller doesn't own), 422 is "refused" (the method
+ * failed, or Submit's check refused what it would write — a duplicate, or a
+ * thing left without a supertype or classification). A 422's per-fact
+ * reasons are in `refusals`; `refusalsNotShown` counts those the message
+ * left out.
  */
 export class MethodInvokeError extends Error {
   readonly code = 'METHOD_INVOKE_FAILED';
+  readonly refusals: FactRefusal[];
+  readonly refusalsNotShown: number;
 
   constructor(
     message: string,
     public readonly methodName: string,
     public readonly entityUid: number,
+    public readonly statusCode?: number,
   ) {
     super(message);
     this.name = 'MethodInvokeError';
+    const { refusals, more } =
+      statusCode === 422 ? parseFactRefusals(message) : { refusals: [], more: 0 };
+    this.refusals = refusals;
+    this.refusalsNotShown = more;
     Object.setPrototypeOf(this, MethodInvokeError.prototype);
   }
 }
