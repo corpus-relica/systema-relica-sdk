@@ -2,6 +2,84 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 4.0.0 (unreleased)
+
+### Breaking (#184)
+
+The SDK caught up with systema-relica's method sides (#1304), remounts
+(#1271, #1302), remove methods that take the other thing (#1305, #1315)
+and remove answers (#1319). Thirteen operations had broken against
+current systema-relica.
+
+**Removes take the other thing and answer `{ removed: ResolvedFact[] }`.**
+`removed` is `[]` when nothing matched.
+
+| 3.x | 4.0.0 |
+|---|---|
+| `physicalObjectOps.disconnect(factUid)` | `disconnect(aUid, bUid)`, from either end |
+| `physicalObjectOps.removePart(factUid)` | `removePart(wholeUid, partUid)` |
+| `physicalObjectOps.takeOut(factUid)` | `takeOut(containerUid, itemUid)` |
+| `physicalObjectOps.removeAspect(factUid, aspectUid)` | `removeAspect(objectUid, aspectUid)` |
+| `states.removeAspect(factUid, aspectUid)` | `states.removeAspect(stateUid, aspectUid)` |
+| `states.unrelateCause(factUid)` | `states.unrelateCause(effectUid, causeUid)` |
+
+**Connections go through connection assemblies (340022).**
+- `connect(assemblyUid, targetUid)`: the platform refuses `connect` on a
+  non-assembly.
+- `getConnections(uid)` answers the assemblies on a thing. Its
+  `direction` and `depth` options are gone.
+- New `getConnected(assemblyUid)` answers what an assembly joins.
+- `areConnected` and `getMutualConnections` are removed.
+
+**Moved:**
+- `states.getEffects` → `occurrences.getEffects`.
+- `physicalObjectOps.addInvolvement` / `removeInvolvement` are removed;
+  use `occurrences.addInvolvement` / `removeInvolvement`.
+
+**Dropped params the methods never took:**
+- `timeUnit` on `enterStateAt`, `setOccurrencePeriod`/`Point`/`Begin`/`End`,
+  and the frontend `setBegin`/`setEnd`/`enterState`.
+- `scalarKind` and `name` on `addAspect`.
+
+**Fact-UID plumbing retired (#151):**
+- method-runtime reads no longer carry a stitched `_factUid`;
+- `ResolvedEntity._queryFactUid` is gone;
+- `isLocatedIn` answers `{ located }` only.
+
+**Commands and frontend:**
+- `DISCONNECT` takes `{ targetUid }`.
+- `REMOVE_PART` takes `{ partUid }` and is sent to the whole.
+- `TAKE_OUT` takes `{ itemUid, containerUid }`.
+- `REMOVE_ASPECT` / `STATE_REMOVE_ASPECT` take `{ aspectUid }`.
+- Frontend `disconnect(targetUid)`, `removePart(partUid)`,
+  `takeOut(itemUid)`, `removeFrom(containerUid)` and
+  `removeAspect(aspectUid)` take UIDs, not fact UIDs.
+
+### Added
+
+- `occurrences.removeCauseBeginOf` / `removeCauseEndOf(occurrenceUid,
+  stateUid)`.
+- `physicalObjectOps.create` passes `description` through.
+- `RemoveResult` (protocol, re-exported by sdk-backend).
+
+### Changed
+
+- `getKind` / `getPhysicalObject` / `getOccurrence` check the category
+  from the `getEntity` envelope's `quintType`, not the model's
+  `_taxonomy` (#157).
+- Domain removes invalidate both ends' caches instead of clearing the
+  whole cache.
+
+### Known platform issues (not SDK)
+
+- `physical-object-location`: Submit refuses `locate`. Relation 5138's
+  role 1 is "reference location" while its forward name is
+  "is located in".
+- `occurrence-atomic-writes` AC #5: `addInvolvement` with 5479 (input) is
+  refused with `Cannot read properties of null (reading 'rh_object_uid')`.
+- `state-lifecycle`: `exitState` with `atMs` only answers no created facts.
+
+
 ## 3.10.0 — 2026-07-08
 
 ### Added (#179)
