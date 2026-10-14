@@ -276,8 +276,8 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Create a new Physical Object instance
    *
-   * Creates a new physical object instance classified by the specified kind.
-   * Uses the instantiateKind primitive with classification relation 1225.
+   * Creates a new physical object instance classified by the specified kind,
+   * via the kind's `create` method (classification 1225).
    *
    * @param data - Instance creation data
    * @param data.kindUid - UID of the Physical Object kind to instantiate
@@ -308,6 +308,7 @@ export class PhysicalObjectOperations extends DomainOperations {
       name: data.name,
       kindUid: data.kindUid,
     };
+    if (data.description) params.description = data.description;
 
     const response = await this.portal.invokeMethod(
       token,

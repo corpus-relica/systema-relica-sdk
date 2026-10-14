@@ -696,6 +696,7 @@ describe('PhysicalObjectOperations', () => {
       expect(calls[0].args[3]).toEqual({
         name: 'Pump #5',
         kindUid: PUMP_KIND._uid,
+        description: 'New centrifugal pump for coolant system',
       });
       expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
     });
@@ -734,6 +735,8 @@ describe('PhysicalObjectOperations', () => {
       // Assert
       expect(result).toEqual(createdInstance);
       expect(result.description).toBeUndefined();
+      const [createCall] = mockPortalClient.getCallsTo('invokeMethod');
+      expect(createCall.args[3]).toEqual({ name: 'Valve #10', kindUid: VALVE_KIND._uid });
     });
 
     it('should throw error when name is missing', async () => {
