@@ -5,7 +5,14 @@
  * All domain classes extend this to ensure consistent architecture.
  */
 
-import type { MethodInvokeResult, RemoveResult, ResolvedFact } from '@corpus-relica/sdk-protocol';
+import type {
+  EntityData,
+  MethodInvokeResult,
+  RemoveResult,
+  ResolvedEntity,
+  ResolvedFact,
+} from '@corpus-relica/sdk-protocol';
+import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
 import type { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
 
 /**
@@ -34,6 +41,21 @@ export function returnedUidOf(result: MethodInvokeResult | undefined, key: strin
     return uid != null ? Number(uid) : undefined;
   }
   return undefined;
+}
+
+/**
+ * The entities a method answered under `key`, mapped like every other read:
+ * hydrated entries (`{ uid, quintType, nature, model }`) become EntityData,
+ * bare UIDs `{ _uid }`.
+ */
+export function returnedEntitiesOf(result: MethodInvokeResult | undefined, key: string): EntityData[] {
+  const value = result?.returnMap?.[key] as unknown;
+  const values = value == null ? [] : Array.isArray(value) ? value : [value];
+  return values.flatMap((v): EntityData[] => {
+    if (typeof v === 'number') return [{ _uid: v } as EntityData];
+    if (v && typeof v === 'object' && 'model' in v) return [mapResolvedToEntityData(v as ResolvedEntity)];
+    return [];
+  });
 }
 
 /** What a write method made: the UIDs of the facts it created. */

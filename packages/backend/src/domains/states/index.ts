@@ -4,4 +4,4 @@
  * Operations for State entities (quintessential type 790123).
  */
 
-export { StateOperations, ReanchorResult } from './state-operations';
+export { StateOperations, ReanchorResult, Deadline } from './state-operations';

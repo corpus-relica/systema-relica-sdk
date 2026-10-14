@@ -10,7 +10,7 @@ export { DomainOperations, WriteResult, returnedUidOf } from './base/domain-oper
 export { PhysicalObjectOperations, StructuredAspect } from './physical-objects';
 export { OccurrenceOperations } from './occurrences';
 export { AspectOperations } from './aspects';
-export { StateOperations, ReanchorResult } from './states';
+export { StateOperations, ReanchorResult, Deadline } from './states';
 export { RoleOperations } from './roles';
 export { RelationOperations } from './relations';
 export { InformationOperations } from './information';

@@ -1132,6 +1132,15 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
+   * The states this physical object is in now: its 5448 states that no
+   * occurrence has ended (no 4672 cause of end).
+   */
+  async getCurrentStates(poUid: number): Promise<EntityData[]> {
+    const response = await this.portal.invokeMethod(this.userToken, poUid, 'getCurrentStates', {});
+    return extractResolvedEntities(response.data);
+  }
+
+  /**
    * Enter a new state of a given kind, anchored to a begin time
    *
    * Same as `enterState` plus establishes a begin-point fact via

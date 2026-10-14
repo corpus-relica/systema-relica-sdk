@@ -108,4 +108,16 @@ describe('Occurrence links integration (#185)', () => {
     const skipped = await sdk.states.reanchorBegin(untimed.stateUid, 1791946400000);
     expect(skipped).toEqual({ factUids: [], pointUid: undefined });
   }, 60000);
+
+  test('getCurrentStates lists a state not yet ended; getDeadline is empty without one', async () => {
+    const [pump] = await createTestEntities(portalClient, [
+      { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-current-${Date.now()}` },
+    ]);
+    testEntityUids.push(pump.uid);
+    const { stateUid } = await sdk.physicalObjectOps.enterState(pump.uid, QuintessentialTypes.STATE);
+    testEntityUids.push(stateUid);
+
+    expect((await sdk.physicalObjectOps.getCurrentStates(pump.uid)).map((s) => s._uid)).toContain(stateUid);
+    expect(await sdk.states.getDeadline(stateUid)).toEqual({ periods: [], duePoints: [], dueValues: [] });
+  }, 60000);
 });

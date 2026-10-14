@@ -17,7 +17,14 @@ import {
   IS_SPECIALIZATION_OF,
   RemoveResult,
 } from '@corpus-relica/sdk-protocol';
-import { DomainOperations, WriteResult, returnedUidOf } from '../base/domain-operations';
+import { DomainOperations, WriteResult, returnedEntitiesOf, returnedUidOf } from '../base/domain-operations';
+
+/** A deadline: the intended period, its due point, and the point's value. */
+export interface Deadline {
+  periods: EntityData[];
+  duePoints: EntityData[];
+  dueValues: EntityData[];
+}
 
 /** What a reanchor wrote, and the point it anchored to (none when skipped). */
 export interface ReanchorResult extends WriteResult {
@@ -398,6 +405,20 @@ export class StateOperations extends DomainOperations {
   // work on occurrences too. `getEffects` is on Occurrence only:
   // `occurrences.getEffects`.
   // ============================================================
+
+  /**
+   * A state's (or occurrence's) intended deadline: its 4871 period (never
+   * the 4872 actual extent), the period's 1281 due point, and that point's
+   * 5025 value. Each is empty when there is no deadline.
+   */
+  async getDeadline(stateUid: number): Promise<Deadline> {
+    const response = await this.portal.invokeMethod(this.userToken, stateUid, 'getDeadline', {});
+    return {
+      periods: returnedEntitiesOf(response.data, 'periods'),
+      duePoints: returnedEntitiesOf(response.data, 'duePoints'),
+      dueValues: returnedEntitiesOf(response.data, 'dueValues'),
+    };
+  }
 
   /**
    * Move a state's (or occurrence's) begin to `atMs`: its period's
