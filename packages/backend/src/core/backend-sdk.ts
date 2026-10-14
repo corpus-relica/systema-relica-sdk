@@ -2189,8 +2189,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         }
       );
 
-      // Portal response may be double-nested: data.data.facts or data.facts
-      const facts = response.data?.data?.facts || response.data?.facts || [];
+      const facts = response.data?.facts || [];
 
       if (!response.success || !Array.isArray(facts) || facts.length === 0) {
         return undefined;

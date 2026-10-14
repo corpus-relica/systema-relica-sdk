@@ -55,6 +55,36 @@ export function reasonOf(body: unknown): string | undefined {
   return typeof error === 'string' && error ? error : undefined;
 }
 
+/**
+ * Read a 2xx answer through Portal's own envelope.
+ *
+ * - `{ success: false, … }` is a failure, whatever the status (most REST
+ *   handlers refuse with a 200, POSTs with a 201). The whole body stays in
+ *   `data`: a refusal may carry more than its reason (`/model/submit`'s
+ *   `reasons`, `/fact/unrelate`'s `matches`).
+ * - `{ success: true, data }` answers the inner `data`.
+ * - Any other body is the answer itself: `/method/invoke`'s result,
+ *   `/model/pull`'s `{ success, result }`, the collections array, search's
+ *   `{ hits, retrieval }`.
+ */
+export function unwrapPortalBody<T>(body: unknown, status?: number): PortalResponse<T> {
+  if (body && typeof body === 'object' && !Array.isArray(body)) {
+    const envelope = body as { success?: unknown; data?: unknown };
+    if (envelope.success === false) {
+      return {
+        success: false,
+        error: reasonOf(body) || 'Portal refused the request',
+        statusCode: status,
+        data: body as T,
+      };
+    }
+    if (envelope.success === true && 'data' in envelope) {
+      return { success: true, data: envelope.data as T };
+    }
+  }
+  return { success: true, data: body as T };
+}
+
 export interface PortalClientConfig {
   baseUrl: string;
   apiToken?: string;
@@ -146,10 +176,7 @@ export class PortalClient {
 
       this.debugLog('Response:', response.status, response.data);
 
-      return {
-        success: true,
-        data: response.data,
-      };
+      return unwrapPortalBody<T>(response.data, response.status);
     } catch (error: any) {
       if (error instanceof AuthenticationError) {
         throw error;
@@ -579,7 +606,7 @@ export class PortalClient {
       };
     },
     requestContext?: PortalRequestContext
-  ): Promise<PortalResponse<{ success: boolean; facts?: any[] }>> {
+  ): Promise<PortalResponse<{ facts?: any[]; totalCount?: number }>> {
     const body: any = {
       query,
       page: options?.page ?? 1,
@@ -658,7 +685,11 @@ export class PortalClient {
   }
 
   /**
-   * Generic proxy method for future endpoints
+   * Generic proxy method for future endpoints.
+   *
+   * The answer is read through Portal's envelope like every other call
+   * (`unwrapPortalBody`): an enveloped payload is at `res.data`, not
+   * `res.data.data`, and a 2xx `{ success: false }` is a failure.
    */
   async proxyRequest<T>(
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',

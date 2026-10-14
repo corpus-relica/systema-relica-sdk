@@ -63,8 +63,8 @@ export class ScaleOperations extends DomainOperations {
       { page: 1, pageSize: 5000 }  // UOMs are ~1400, this gets them all
     );
 
-    // Portal response is double-wrapped: { success, data: { success, data: { facts } } }
-    const facts = response.data?.data?.facts;
+    // makeRequest unwraps Portal's { success, data: { facts } } envelope
+    const facts = response.data?.facts;
 
     if (!response.success || !facts || !Array.isArray(facts)) {
       return [];
@@ -121,7 +121,7 @@ export class ScaleOperations extends DomainOperations {
 
     // Portal response structure: { success, data: { success, data: { facts } } }
     // or { success, data: { success, facts } } depending on endpoint
-    const facts = response.data?.data?.facts || response.data?.facts || [];
+    const facts = response.data?.facts || [];
 
     if (!response.success || !Array.isArray(facts)) {
       return [];

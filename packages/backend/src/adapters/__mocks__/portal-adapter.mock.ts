@@ -352,13 +352,14 @@ export class MockPortalAPIClient implements PortalAPIClient {
       };
     },
     requestContext?: PortalRequestContext
-  ): Promise<{ success: boolean; facts?: Fact[] }> {
+  ): Promise<{ success: boolean; data?: { facts?: Fact[] } }> {
     this.recordCall('queryExecute', [userToken, query, options, requestContext]);
 
-    // Default: return empty facts array
+    // Default: no facts, in the shape PortalClient answers once it has
+    // unwrapped Portal's envelope
     return {
       success: true,
-      facts: [],
+      data: { facts: [] },
     };
   }
 
