@@ -75,8 +75,6 @@ current systema-relica.
 - `physical-object-location`: Submit refuses `locate`. Relation 5138's
   role 1 is "reference location" while its forward name is
   "is located in".
-- `occurrence-atomic-writes` AC #5: `addInvolvement` with 5479 (input) is
-  refused with `Cannot read properties of null (reading 'rh_object_uid')`.
 - `state-lifecycle`: `exitState` with `atMs` only answers no created facts.
 
 

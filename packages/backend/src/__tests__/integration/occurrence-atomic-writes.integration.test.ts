@@ -12,7 +12,7 @@
  *   current archivist (archivist #702 query-based signature)
  * - AC #4: `addInvolvement` (an occurrence method only since
  *   systema-relica#1302) writes one fact, reachable from both sides
- * - AC #5: 3-way coexistence — performer + subject + input involvements on
+ * - AC #5: 3-way coexistence — participant + concerned + input involvements on
  *   one occurrence, all reachable via getInvolvements with the matching
  *   involvement subtype relation
  */
@@ -32,9 +32,11 @@ import {
   TestEntitySpec,
 } from './test-setup';
 
-// Involvement subtypes (per archivist documentation)
-const INVOLVEMENT_AS_SUBJECT = 5478;
-const INVOLVEMENT_AS_INPUT = 5479;
+// Involvement subtypes: subtypes of 4767 "involvement in an occurrence".
+// (5478 is a physical-object-to-physical-object relation and 5479 the
+// role "counterpart"; neither is an involvement.)
+const INVOLVEMENT_AS_CONCERNED = 4760;
+const INVOLVEMENT_AS_INPUT = 4785;
 
 describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
   let portalClient: IntegrationTestClient;
@@ -172,16 +174,16 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
     }, 30000);
   });
 
-  describe('AC #5: 3-way coexistence — performer + subject + input on one occurrence', () => {
+  describe('AC #5: 3-way coexistence — participant + concerned + input on one occurrence', () => {
     test('three involvement subtypes coexist and are independently queryable', async () => {
       const suffix = Date.now();
       const entities = await createTestEntities(portalClient, [
         { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-performer-${suffix}` },
-        { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-subject-${suffix}` },
+        { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-concerned-${suffix}` },
         { kind: QuintessentialTypes.PHYSICAL_OBJECT, name: `test-input-${suffix}` },
       ]);
       for (const e of entities) testEntityUids.push(e.uid);
-      const [performerUid, subjectUid, inputUid] = entities.map((e) => e.uid);
+      const [performerUid, concernedUid, inputUid] = entities.map((e) => e.uid);
 
       const occUid = await sdk.occurrences.createOccurrence(
         `test-3way-occ-${suffix}`
@@ -193,7 +195,7 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
         performerUid,
         INVOLVEMENT_AS_PARTICIPANT
       );
-      await sdk.occurrences.addInvolvement(occUid, subjectUid, INVOLVEMENT_AS_SUBJECT);
+      await sdk.occurrences.addInvolvement(occUid, concernedUid, INVOLVEMENT_AS_CONCERNED);
       await sdk.occurrences.addInvolvement(occUid, inputUid, INVOLVEMENT_AS_INPUT);
 
       // Per-subtype queries should surface only that subtype's involvement.
@@ -203,11 +205,11 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
       );
       expect(performers.map((e) => e._uid)).toContain(performerUid);
 
-      const subjects = await sdk.occurrences.getInvolvements(
+      const concerned = await sdk.occurrences.getInvolvements(
         occUid,
-        INVOLVEMENT_AS_SUBJECT
+        INVOLVEMENT_AS_CONCERNED
       );
-      expect(subjects.map((e) => e._uid)).toContain(subjectUid);
+      expect(concerned.map((e) => e._uid)).toContain(concernedUid);
 
       const inputs = await sdk.occurrences.getInvolvements(
         occUid,
