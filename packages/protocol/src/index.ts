@@ -36,3 +36,6 @@ export * from './methods';
 
 // Search
 export * from './search';
+
+// Collections
+export * from './collections';

@@ -22,6 +22,12 @@ import {
   MethodList,
   SearchOptions,
   SearchResult,
+  CollectionInfo,
+  CreatedCollection,
+  CollectionReferences,
+  CollectionEmptied,
+  CollectionDropped,
+  CollectionRemoveOptions,
 } from '@corpus-relica/sdk-protocol';
 import type {
   BackendAuthLoginInput,
@@ -72,6 +78,21 @@ export const SCRIPT_TIMEOUT_MS = 150_000;
 /** The body's `collectionUid`, only when one is given (0 included). */
 function collectionOf(options?: MethodInvokeOptions): { collectionUid?: number } {
   return options?.collectionUid != null ? { collectionUid: options.collectionUid } : {};
+}
+
+/**
+ * A successful answer's data, or a `PortalRequestError` carrying the status
+ * and Portal's whole answer.
+ */
+function dataOrThrow<T>(response: PortalResponse<T>, what: string): T {
+  if (!response.success) {
+    throw new PortalRequestError(`${what} failed: ${response.error}`, response.statusCode, response.data);
+  }
+  return response.data as T;
+}
+
+function confirmQuery(options?: CollectionRemoveOptions): string {
+  return options?.confirmReferences ? '?confirmReferences=true' : '';
 }
 
 /**
@@ -735,6 +756,105 @@ export class PortalClient {
         returnMap: responseData?.returnMap,
       },
     };
+  }
+
+  /**
+   * The collections the caller can see, each with the caller's marks
+   * (`isOwned`, `isDefault`, `isPublic`, `writable`; systema-relica#1312).
+   * Maps to GET /retrieveEntity/collections
+   */
+  async listCollections(
+    userToken: string,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionInfo[]> {
+    const response = await this.makeRequest<CollectionInfo[]>(
+      'GET', '/retrieveEntity/collections', undefined, userToken, true, requestContext
+    );
+    return dataOrThrow(response, 'Listing collections');
+  }
+
+  /**
+   * Create a collection the caller owns (private).
+   * Maps to POST /api/collections
+   */
+  async createCollection(
+    userToken: string,
+    name: string,
+    description?: string,
+    requestContext?: PortalRequestContext
+  ): Promise<CreatedCollection> {
+    const response = await this.makeRequest<CreatedCollection>(
+      'POST',
+      '/api/collections',
+      { name, ...(description != null && { description }) },
+      userToken,
+      true,
+      requestContext
+    );
+    return dataOrThrow(response, 'Creating a collection');
+  }
+
+  /**
+   * Facts in other collections that use things defined only in this one.
+   * Maps to GET /api/collections/:uid/references
+   */
+  async collectionReferences(
+    userToken: string,
+    collectionUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionReferences> {
+    const response = await this.makeRequest<CollectionReferences>(
+      'GET', `/api/collections/${collectionUid}/references`, undefined, userToken, true, requestContext
+    );
+    return dataOrThrow(response, `Reading collection ${collectionUid}'s references`);
+  }
+
+  /**
+   * Delete a collection's facts, keeping the collection.
+   * Maps to POST /api/collections/:uid/empty
+   *
+   * While other collections use things defined only in it, this is a 409
+   * unless `confirmReferences` (systema-relica#1314).
+   */
+  async emptyCollection(
+    userToken: string,
+    collectionUid: number,
+    options?: CollectionRemoveOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionEmptied> {
+    const response = await this.makeRequest<CollectionEmptied>(
+      'POST',
+      `/api/collections/${collectionUid}/empty${confirmQuery(options)}`,
+      undefined,
+      userToken,
+      true,
+      requestContext
+    );
+    return dataOrThrow(response, `Emptying collection ${collectionUid}`);
+  }
+
+  /**
+   * Delete a collection the caller owns, and its facts.
+   * Maps to DELETE /api/collections/:uid
+   *
+   * While other collections use things defined only in it, this is a 409
+   * unless `confirmReferences`.
+   */
+  async dropCollection(
+    userToken: string,
+    collectionUid: number,
+    options?: CollectionRemoveOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionDropped> {
+    const response = await this.makeRequest<CollectionDropped>(
+      'DELETE',
+      `/api/collections/${collectionUid}${confirmQuery(options)}`,
+      undefined,
+      userToken,
+      true,
+      requestContext
+    );
+    return dataOrThrow(response, `Dropping collection ${collectionUid}`);
   }
 
   /**

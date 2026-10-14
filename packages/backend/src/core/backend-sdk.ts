@@ -37,6 +37,12 @@ import {
   MethodList,
   SearchOptions,
   SearchResult,
+  CollectionInfo,
+  CreatedCollection,
+  CollectionReferences,
+  CollectionEmptied,
+  CollectionDropped,
+  CollectionRemoveOptions,
 } from '@corpus-relica/sdk-protocol';
 import { createHash } from 'crypto';
 import { mapResolvedToEntityData } from '../utils/resolved-mapper';
@@ -50,6 +56,7 @@ import {
   InformationOperations,
   FactOperations,
   MethodOperations,
+  CollectionOperations,
   ScaleOperations,
 } from '../domains';
 
@@ -262,6 +269,43 @@ export interface PortalAPIClient {
     options?: MethodInvokeOptions
   ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }>;
 
+  /** GET /retrieveEntity/collections: the caller's collections, marked. */
+  listCollections(
+    userToken: string,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionInfo[]>;
+
+  /** POST /api/collections: a collection the caller owns. */
+  createCollection(
+    userToken: string,
+    name: string,
+    description?: string,
+    requestContext?: PortalRequestContext
+  ): Promise<CreatedCollection>;
+
+  /** GET /api/collections/:uid/references. */
+  collectionReferences(
+    userToken: string,
+    collectionUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionReferences>;
+
+  /** POST /api/collections/:uid/empty. */
+  emptyCollection(
+    userToken: string,
+    collectionUid: number,
+    options?: CollectionRemoveOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionEmptied>;
+
+  /** DELETE /api/collections/:uid. */
+  dropCollection(
+    userToken: string,
+    collectionUid: number,
+    options?: CollectionRemoveOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionDropped>;
+
   /** GET /generalSearch/hybrid: things by name and meaning. */
   search(
     userToken: string,
@@ -369,6 +413,8 @@ export interface IBackendSDK {
   readonly scales: ScaleOperations;
   /** Dry runs and scripts on the method runtime */
   readonly methods: MethodOperations;
+  /** The caller's collections: list, create, empty, drop */
+  readonly collections: CollectionOperations;
 
   // Core entity operations
   get(uid: number): Promise<EntityData>;
@@ -449,6 +495,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private _facts?: FactOperations;
   private _scales?: ScaleOperations;
   private _methods?: MethodOperations;
+  private _collections?: CollectionOperations;
 
   // SDK-level caches for collection queries (separate from entity cache)
   private _uomsCache: UnitOfMeasure[] | null = null;
@@ -559,6 +606,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       this._methods = new MethodOperations(this);
     }
     return this._methods;
+  }
+
+  /**
+   * The caller's collections: list, create, empty, drop
+   */
+  get collections(): CollectionOperations {
+    if (!this._collections) {
+      this._collections = new CollectionOperations(this);
+    }
+    return this._collections;
   }
 
   /**
@@ -814,6 +871,48 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ) => this.executePortalWithRefresh(
         userToken,
         token => baseClient.invokeMethod(token, entityUid, methodName, params, resolveRequestContext(requestContextOverride), options)
+      ),
+      listCollections: (
+        userToken: string,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.listCollections(token, resolveRequestContext(requestContextOverride))
+      ),
+      createCollection: (
+        userToken: string,
+        name: string,
+        description?: string,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.createCollection(token, name, description, resolveRequestContext(requestContextOverride))
+      ),
+      collectionReferences: (
+        userToken: string,
+        collectionUid: number,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.collectionReferences(token, collectionUid, resolveRequestContext(requestContextOverride))
+      ),
+      emptyCollection: (
+        userToken: string,
+        collectionUid: number,
+        options?: CollectionRemoveOptions,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.emptyCollection(token, collectionUid, options, resolveRequestContext(requestContextOverride))
+      ),
+      dropCollection: (
+        userToken: string,
+        collectionUid: number,
+        options?: CollectionRemoveOptions,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.dropCollection(token, collectionUid, options, resolveRequestContext(requestContextOverride))
       ),
       search: (
         userToken: string,

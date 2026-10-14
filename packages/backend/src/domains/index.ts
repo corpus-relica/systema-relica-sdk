@@ -17,3 +17,4 @@ export { InformationOperations } from './information';
 export { FactOperations, FACT_DEFAULT_SPEC } from './facts';
 export { ScaleOperations, SCALE_DEFAULT_SPEC } from './scales';
 export { MethodOperations } from './methods';
+export { CollectionOperations } from './collections';

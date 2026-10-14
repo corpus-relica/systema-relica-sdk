@@ -19,6 +19,12 @@ import {
   MethodList,
   SearchOptions,
   SearchResult,
+  CollectionInfo,
+  CreatedCollection,
+  CollectionReferences,
+  CollectionEmptied,
+  CollectionDropped,
+  CollectionRemoveOptions,
 } from '@corpus-relica/sdk-protocol';
 
 /**
@@ -377,6 +383,53 @@ export class MockPortalAPIClient implements PortalAPIClient {
       success: true,
       data: { facts: [] },
     };
+  }
+
+  async listCollections(
+    userToken: string,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionInfo[]> {
+    this.recordCall('listCollections', [userToken, requestContext]);
+    return [];
+  }
+
+  async createCollection(
+    userToken: string,
+    name: string,
+    description?: string,
+    requestContext?: PortalRequestContext
+  ): Promise<CreatedCollection> {
+    this.recordCall('createCollection', [userToken, name, description, requestContext]);
+    return { uid: 9000001, name, description };
+  }
+
+  async collectionReferences(
+    userToken: string,
+    collectionUid: number,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionReferences> {
+    this.recordCall('collectionReferences', [userToken, collectionUid, requestContext]);
+    return { uid: collectionUid, count: 0, examples: [] };
+  }
+
+  async emptyCollection(
+    userToken: string,
+    collectionUid: number,
+    options?: CollectionRemoveOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionEmptied> {
+    this.recordCall('emptyCollection', [userToken, collectionUid, options, requestContext]);
+    return { uid: collectionUid, name: 'mock', deletedFactCount: 0 };
+  }
+
+  async dropCollection(
+    userToken: string,
+    collectionUid: number,
+    options?: CollectionRemoveOptions,
+    requestContext?: PortalRequestContext
+  ): Promise<CollectionDropped> {
+    this.recordCall('dropCollection', [userToken, collectionUid, options, requestContext]);
+    return { deletedCollection: { uid: collectionUid, name: 'mock' }, affectedFacts: { count: 0, action: 'deleted' } };
   }
 
   async search(
