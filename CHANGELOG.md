@@ -55,14 +55,113 @@ current systema-relica.
   `takeOut(itemUid)`, `removeFrom(containerUid)` and
   `removeAspect(aspectUid)` take UIDs, not fact UIDs.
 
-### Added
+### Breaking (#185)
+
+The SDK caught up with what systema-relica gained in stage D (#956).
+
+**Portal's envelope is read in `makeRequest`.**
+- An enveloped payload is at `res.data`, not `res.data.data`. This holds for
+  every `PortalClient` call and for `proxyRequest`.
+- A 2xx `{ success: false, … }` is now `success: false`. Before, it was a
+  success, and a failed read looked like an empty one. The whole failure
+  body rides in `data`.
+- `submitBatch` throws on such a refusal, e.g. a duplicate fact.
+
+**Errors.**
+- A failure's reason comes from `message`, joined when it's a list, not
+  from `error`. On a 403 or 400, `error` is only "Forbidden" or "Bad Request".
+- `MethodInvokeError` gains `statusCode`. On a 422 it also gains:
+  - `refusals`: Submit's per-fact reasons;
+  - `duplicates`: facts that already exist, with their UIDs;
+  - `refusalsNotShown`.
+- New `PortalRequestError` (`statusCode`, `body`). `submitBatch` throws it,
+  and so do the new calls below.
+- The token refresh-and-retry now keys on status 401. A 403, or a 422 whose
+  reason mentions "token", no longer triggers a refresh.
+
+**`unrelateEntities`.** When several facts share the triple, Portal deletes
+none of them (systema-relica#810). `unrelateEntities` then throws a
+`PortalRequestError` whose `body.matches` lists them. Delete the one you mean
+with `deleteFact(factUid)`. Unrelating a triple that no fact has is still a
+no-op.
+
+**`PortalClient.previewModel(userToken, model)`.** The token now comes first,
+and the call sends `{ model }`. It answered 400 on every call before.
+
+**Commands removed: no translator handled them.**
+- `CLASSIFY`, `GET_CLASSIFICATIONS`, `GET_LOCATION`, `GET_PARTS`,
+  `SET_MATERIAL`, `GET_PARTICIPANTS`, `GET_TEMPORAL`, `QUALIFY`,
+  `GET_QUALIFICATIONS`, `RELATE`, `UNRELATE`, `QUERY_RELATED`.
+- The frontend `entity.classify(kindUid)` is removed too. The platform has
+  no method that adds a classification; use
+  `sdk.definitions.reclassify(uid, fromKindUid, newKindUid)`.
+
+### Added (#185)
+
+**Method runtime (`sdk.methods`):**
+- `listMethods(uid, { forIndividuals? })`.
+- `dryRun(entityUid, method, params, { collectionUid? })`.
+- `dryRunScript(steps, { collectionUid? })` and `commitScript(steps, key)`:
+  several method calls run as one all-or-nothing write. A failing step and
+  every commit outcome (`committed`, `refused`, `uncertain`) come back as
+  data. The script calls get a 150 s timeout. A commit whose answer never
+  arrives answers `uncertain`.
+
+**Search:** `sdk.search(query, { filter, valuesOf, collectionUid, limit,
+vectors })`, Portal's hybrid search by name and meaning.
+
+**Collections (`sdk.collections`):** `list()` (marked `isOwned`, `isDefault`,
+`isPublic`, `writable`), `listWritableByMethods()`, `create`, `references`,
+`empty` and `drop` (each with `{ confirmReferences? }`).
+
+**Definitions (`sdk.definitions`):**
+- `rename`, `addAlias`, `reclassify`, `changeSupertype`, `getSubtypes`.
+- The `setName` command now renames through the method runtime.
+
+**Facts:** `sdk.facts.relateTo(uid, relationUid, targetUid)` and
+`sdk.deleteFact(factUid)`.
+
+**Occurrences:**
+- `occursBefore` / `occursAfter`;
+- `causeBeginOf` / `causeEndOf`;
+- `isTriggeringOf` / `isTriggeredBy` (on creation or termination, 1341);
+- `setDate`, `findOrCreateDate`, `openPeriod`, `closePeriod`.
+
+**States and physical objects:**
+- `states.reanchorBegin` / `reanchorEnd` / `reanchorPoint` answer
+  `pointUid`, which is undefined when the platform skipped the reanchor.
+- `states.getDeadline`.
+- `physicalObjectOps.getCurrentStates`.
+
+**Modelling (`sdk.modelling`):** `preview(model)` and
+`submit(model, previewKey?)`, which answers `written`, `refused` or
+`uncertain`.
+
+**Protocol:** types for dry runs, scripts, the method list, search,
+collections and modelling payloads.
+
+### Fixed (#185)
+
+- **Cache invalidation never evicted a scoped SDK's entries.** Since scoped
+  cache keys arrived, a read after a write on a `withToken` SDK came back
+  stale. Keys end in the UID, and the invalidate pattern required a trailing
+  colon.
+- **`getSuccessorOccurrences` / `getPredecessorOccurrences` JSDoc** now
+  matches the platform's fixed reading (systema-relica#1333).
+
+### Not wrapped
+
+`getSupertypes` answers the kind itself once per subtype
+(systema-relica#1334), so it isn't wrapped yet.
+
+### Added (#184)
 
 - `occurrences.removeCauseBeginOf` / `removeCauseEndOf(occurrenceUid,
   stateUid)`.
 - `physicalObjectOps.create` passes `description` through.
 - `RemoveResult` (protocol, re-exported by sdk-backend).
 
-### Changed
+### Changed (#184)
 
 - `getKind` / `getPhysicalObject` / `getOccurrence` check the category
   from the `getEntity` envelope's `quintType`, not the model's
