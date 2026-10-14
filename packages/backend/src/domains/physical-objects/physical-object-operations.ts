@@ -497,25 +497,20 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Remove a part from a whole by deprecating the composition fact
+   * Remove a part from a whole
    *
-   * Removes the IS_PART_OF relationship by fact UID.
-   * The factUid is available from Pull results (e.g., `entity.getParts()[0]._factUid`).
+   * Removes the part's `part > 1190 > whole` fact (exactly 1190, not its
+   * subtypes). Inverse of `addPart` / `makePartOf`.
    *
-   * @param factUid - UID of the composition fact to deprecate
-   * @returns Promise that resolves when relationship is removed
+   * @param wholeUid - UID of the whole
+   * @param partUid - UID of the part that is no longer part of it
+   * @returns The composition facts removed; empty when it wasn't a part
    *
    * @example
-   * const parts = entity.getParts();
-   * await sdk.physicalObjects.removePart(parts[0]._factUid);
+   * const { removed } = await sdk.physicalObjectOps.removePart(carUid, wheelUid);
    */
-  async removePart(factUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'removePart', { factUid });
-
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+  async removePart(wholeUid: number, partUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(partUid, 'removePart', { wholeUid }, wholeUid);
   }
 
   /**

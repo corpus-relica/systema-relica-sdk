@@ -74,19 +74,30 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
   });
 
   describe('removePart()', () => {
-    it('should call invokeMethod with correct removePart params', async () => {
-      const FACT_UID = 99002;
+    it('invokes removePart on the part with the whole and answers removed', async () => {
+      const removedFact = {
+        _factUid: 99002,
+        lh: { _uid: SCREW_UID, name: 'Screw' },
+        rel: { _uid: 1190, name: 'is a part of' },
+        rh: { _uid: CAR_UID, name: 'Car' },
+      };
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { deletedFacts: [FACT_UID] } },
+        invokeMethodResult: {
+          success: true,
+          data: { deletedFacts: [99002], returnMap: { removed: [removedFact] } },
+        },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      await sdk.physicalObjectOps.removePart(FACT_UID);
+      const result = await sdk.physicalObjectOps.removePart(CAR_UID, SCREW_UID);
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].args[1]).toBe(SCREW_UID);
       expect(calls[0].args[2]).toBe('removePart');
-      expect(calls[0].args[3]).toEqual({ factUid: FACT_UID });
+      expect(calls[0].args[3]).toEqual({ wholeUid: CAR_UID });
+      expect(result).toEqual({ removed: [removedFact] });
     });
   });
 

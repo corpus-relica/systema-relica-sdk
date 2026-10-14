@@ -1,10 +1,13 @@
 /**
  * Integration Tests: Physical Object Composition Operations
  *
- * Tests addPart/removePart operations with REAL Portal database.
+ * Tests addPart/removePart operations with REAL Portal database. removePart
+ * takes the whole and the part, never a fact UID, and answers what it removed
+ * (systema-relica#1305, #1319).
  * Uses the actual SDK's physicalObjectOps methods to verify end-to-end flow.
  */
 
+import { EntityCommandType, EntityEvent, EntityEventType } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK } from '../../core/backend-sdk';
 import {
   PortalAPITestClient,
@@ -18,6 +21,7 @@ import {
 describe('Physical Object Composition Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
+  let pubsub: ReturnType<typeof createIntegrationTestSdk>['pubsub'];
   let testEntityUids: number[] = [];
   let engineUid: number;
   let pistonUid: number;
@@ -38,6 +42,7 @@ describe('Physical Object Composition Integration Tests', () => {
     // 2. Create SDK instance with the token
     const testSdk = createIntegrationTestSdk(loginResponse.access_token);
     sdk = testSdk.sdk;
+    pubsub = testSdk.pubsub;
 
     // 3. Create test entities (engine and components)
     const entitySpecs: TestEntitySpec[] = [
@@ -103,19 +108,21 @@ describe('Physical Object Composition Integration Tests', () => {
       expect(engineWhole).toBeDefined();
     });
 
-    test('should remove part from whole by factUid', async () => {
-      // Get the factUid from parts pull data
-      const parts = await sdk.physicalObjectOps.getParts(engineUid);
-      const pistonPart = parts.find((p: any) => p._uid === pistonUid);
-      expect(pistonPart).toBeDefined();
-      expect(pistonPart!._factUid).toBeGreaterThan(0);
+    test('should remove part from whole and answer the removed fact', async () => {
+      const { removed } = await sdk.physicalObjectOps.removePart(engineUid, pistonUid);
 
-      // Remove piston from engine using factUid
-      await sdk.physicalObjectOps.removePart(pistonPart!._factUid);
+      expect(removed).toHaveLength(1);
+      expect(removed[0].lh._uid).toBe(pistonUid);
+      expect(removed[0].rel._uid).toBe(1190);
+      expect(removed[0].rh._uid).toBe(engineUid);
 
       // Verify relationship no longer exists
       const isPartOfResult = await sdk.physicalObjectOps.isPartOf(pistonUid, engineUid);
       expect(isPartOfResult.isPartOf).toBe(false);
+    });
+
+    test('removing something that is not a part answers removed: []', async () => {
+      expect(await sdk.physicalObjectOps.removePart(engineUid, pistonUid)).toEqual({ removed: [] });
     });
 
     test('should support makePartOf (alternative API)', async () => {
@@ -130,9 +137,7 @@ describe('Physical Object Composition Integration Tests', () => {
       expect(isPartOfResult.isPartOf).toBe(true);
 
       // Clean up
-      const parts2 = await sdk.physicalObjectOps.getParts(engineUid);
-      const crankPart = parts2.find((p: any) => p._uid === crankshaftUid);
-      if (crankPart?._factUid) await sdk.physicalObjectOps.removePart(crankPart._factUid);
+      await sdk.physicalObjectOps.removePart(engineUid, crankshaftUid);
     });
   });
 
@@ -144,17 +149,9 @@ describe('Physical Object Composition Integration Tests', () => {
     });
 
     afterAll(async () => {
-      try {
-        const pistonParts = await sdk.physicalObjectOps.getParts(pistonUid);
-        const cylPart = pistonParts.find((p: any) => p._uid === cylinderUid);
-        if (cylPart?._factUid) await sdk.physicalObjectOps.removePart(cylPart._factUid);
-
-        const engineParts = await sdk.physicalObjectOps.getParts(engineUid);
-        const pistPart = engineParts.find((p: any) => p._uid === pistonUid);
-        if (pistPart?._factUid) await sdk.physicalObjectOps.removePart(pistPart._factUid);
-      } catch (e) {
-        // Ignore if already removed
-      }
+      // A remove with nothing to remove is a quiet no-op
+      await sdk.physicalObjectOps.removePart(pistonUid, cylinderUid);
+      await sdk.physicalObjectOps.removePart(engineUid, pistonUid);
     });
 
     test('should get parts at depth 1 (direct)', async () => {
@@ -212,9 +209,47 @@ describe('Physical Object Composition Integration Tests', () => {
       expect(crankshaftPart).toBeDefined();
 
       // Clean up
-      const parts3 = await sdk.physicalObjectOps.getParts(engineUid);
-      const crankPart2 = parts3.find((p: any) => p._uid === crankshaftUid);
-      if (crankPart2?._factUid) await sdk.physicalObjectOps.removePart(crankPart2._factUid);
+      await sdk.physicalObjectOps.removePart(engineUid, crankshaftUid);
+    });
+  });
+
+  describe('Through commands (execute)', () => {
+    // execute() publishes each event on the entity's channel and on entity:all
+    let engineEvents: EntityEvent[];
+    let unsubscribe: () => void;
+
+    beforeEach(() => {
+      engineEvents = [];
+      unsubscribe = pubsub.subscribe(`entity:${engineUid}`, (event) => engineEvents.push(event));
+    });
+
+    afterEach(() => unsubscribe());
+
+    test('ADD_PART adds the part and publishes UPDATED for the whole', async () => {
+      const result = await sdk.execute({
+        type: EntityCommandType.ADD_PART,
+        entityUid: engineUid,
+        args: { partUid: cylinderUid },
+      });
+
+      expect(result.success).toBe(true);
+      expect((await sdk.physicalObjectOps.isPartOf(cylinderUid, engineUid)).isPartOf).toBe(true);
+      expect(engineEvents).toHaveLength(1);
+      expect(engineEvents[0].type).toBe(EntityEventType.UPDATED);
+    });
+
+    test('REMOVE_PART answers the removed fact and publishes UPDATED for the whole', async () => {
+      const result = await sdk.execute({
+        type: EntityCommandType.REMOVE_PART,
+        entityUid: engineUid,
+        args: { partUid: cylinderUid },
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.data.removed).toHaveLength(1);
+      expect(result.data.removed[0].lh._uid).toBe(cylinderUid);
+      expect(engineEvents).toHaveLength(1);
+      expect(engineEvents[0].type).toBe(EntityEventType.UPDATED);
     });
   });
 

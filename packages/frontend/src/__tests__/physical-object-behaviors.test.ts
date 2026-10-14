@@ -189,6 +189,39 @@ describe('Frontend Physical Object Behaviors', () => {
     });
   });
 
+  describe('entity.removePart()', () => {
+    it('should send removePart command with partUid', async () => {
+      const whole = createPhysicalObject({
+        parts: [{ _uid: 300, name: { value: 'Wheel' } }, { _uid: 301, name: { value: 'Door' } }]
+      });
+
+      mockBackend.mockResponse({ removed: [] }, EntityCommandType.REMOVE_PART);
+
+      await (whole as any).removePart(300);
+
+      expect(mockBackend.sentCommands).toContainEqual({
+        type: EntityCommandType.REMOVE_PART,
+        entityUid: 73,
+        args: { partUid: 300 }
+      });
+      const data = whole.getPullData() as any;
+      expect(data.parts.map((p: any) => p._uid)).toEqual([301]);
+    });
+
+    it('should roll back the optimistic removal on failure', async () => {
+      const whole = createPhysicalObject({
+        parts: [{ _uid: 300, name: { value: 'Wheel' } }]
+      });
+
+      mockBackend.mockError('Network failure', EntityCommandType.REMOVE_PART);
+
+      await expect((whole as any).removePart(300)).rejects.toThrow('Network failure');
+
+      const data = whole.getPullData() as any;
+      expect(data.parts.length).toBe(1);
+    });
+  });
+
   describe('entity.disconnect()', () => {
     it('should send disconnect command with targetUid', async () => {
       const block = createPhysicalObject({

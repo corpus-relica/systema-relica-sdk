@@ -65,4 +65,21 @@ describe('execute() command translation', () => {
     expect(result.success).toBe(true);
     expect(result.data).toEqual({ removed: [REMOVED_FACT] });
   });
+
+  it('REMOVE_PART invokes removePart on the part with the whole (entity) as wholeUid', async () => {
+    const { sdk, mockPortalClient } = createSdk();
+
+    const result = await sdk.execute({
+      type: EntityCommandType.REMOVE_PART,
+      entityUid: A_UID,
+      args: { partUid: B_UID },
+    });
+
+    expect(onlyInvoke(mockPortalClient)).toEqual({
+      entityUid: B_UID,
+      methodName: 'removePart',
+      params: { wholeUid: A_UID },
+    });
+    expect(result.data).toEqual({ removed: [REMOVED_FACT] });
+  });
 });

@@ -18,6 +18,7 @@ export enum EntityCommandType {
   SET_LOCATION = 'physicalObject.setLocation',
   GET_LOCATION = 'physicalObject.getLocation',
   ADD_PART = 'physicalObject.addPart',
+  /** Sent to the whole, args `{ partUid }` (as ADD_PART). Answers `{ removed }`. */
   REMOVE_PART = 'physicalObject.removePart',
   GET_PARTS = 'physicalObject.getParts',
   ADD_ASPECT = 'physicalObject.addAspect',

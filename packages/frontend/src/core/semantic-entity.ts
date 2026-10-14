@@ -377,14 +377,19 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
-    async removePart(this: SemanticEntity, factUid: number) {
+    /**
+     * Remove a part from this whole (1190, exactly)
+     *
+     * @param partUid - UID of the part that is no longer part of this whole
+     */
+    async removePart(this: SemanticEntity, partUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.REMOVE_PART,
         entityUid: this.getUid(),
-        args: { factUid }
+        args: { partUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('parts', factUid);
+      const rollback = this._optimisticallyRemoveFromArray('parts', partUid);
 
       try {
         await this._sdk.executeCommand(command);
