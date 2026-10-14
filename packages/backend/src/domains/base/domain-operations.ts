@@ -19,6 +19,29 @@ export function removedFactsOf(result: MethodInvokeResult | undefined): Resolved
 }
 
 /**
+ * The UID a method answered under `key`: its `returnMap` entry, which the
+ * resolution layer hydrates (`{ uid, quintType, nature, model }`) or leaves
+ * a bare UID.
+ */
+export function returnedUidOf(result: MethodInvokeResult | undefined, key: string): number | undefined {
+  const value = result?.returnMap?.[key] as unknown;
+  const first = Array.isArray(value) ? value[0] : value;
+  if (typeof first === 'number') return first;
+  if (typeof first === 'string' && first.trim() !== '' && !Number.isNaN(Number(first))) return Number(first);
+  if (first && typeof first === 'object') {
+    const entity = first as { uid?: unknown; _uid?: unknown; model?: { _uid?: unknown } };
+    const uid = entity.uid ?? entity._uid ?? entity.model?._uid;
+    return uid != null ? Number(uid) : undefined;
+  }
+  return undefined;
+}
+
+/** What a write method made: the UIDs of the facts it created. */
+export interface WriteResult {
+  factUids: number[];
+}
+
+/**
  * Abstract base class for domain-specific operations
  *
  * Domain classes compose SDK primitives (instantiateKind, relateEntities, etc.)
@@ -80,6 +103,28 @@ export abstract class DomainOperations {
    * (systema-relica#1305). Nothing to remove is a quiet no-op, answered as
    * `removed: []`. Both ends' caches are invalidated.
    */
+  /**
+   * Invoke a write method on `selfUid` in the caller's default collection,
+   * and invalidate the caches of `selfUid` and every UID in `touched`.
+   *
+   * @throws MethodInvokeError when the method or Submit's check refuses it
+   *   (422, with `refusals`) or the caller may not write there (403)
+   */
+  protected async invokeWrite(
+    selfUid: number,
+    methodName: string,
+    params: Record<string, unknown>,
+    touched: number[] = []
+  ): Promise<MethodInvokeResult | undefined> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, selfUid, methodName, params, undefined, { collectionUid });
+
+    for (const uid of [selfUid, ...touched]) {
+      await this.sdk.invalidateCache(uid);
+    }
+    return response.data;
+  }
+
   protected async invokeRemove(
     selfUid: number,
     methodName: string,

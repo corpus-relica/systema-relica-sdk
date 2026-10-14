@@ -57,6 +57,7 @@ import {
   FactOperations,
   MethodOperations,
   CollectionOperations,
+  DefinitionOperations,
   ScaleOperations,
 } from '../domains';
 
@@ -415,6 +416,8 @@ export interface IBackendSDK {
   readonly methods: MethodOperations;
   /** The caller's collections: list, create, empty, drop */
   readonly collections: CollectionOperations;
+  /** Names, classification, supertypes: rename, addAlias, reclassify, changeSupertype */
+  readonly definitions: DefinitionOperations;
 
   // Core entity operations
   get(uid: number): Promise<EntityData>;
@@ -496,6 +499,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private _scales?: ScaleOperations;
   private _methods?: MethodOperations;
   private _collections?: CollectionOperations;
+  private _definitions?: DefinitionOperations;
 
   // SDK-level caches for collection queries (separate from entity cache)
   private _uomsCache: UnitOfMeasure[] | null = null;
@@ -616,6 +620,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       this._collections = new CollectionOperations(this);
     }
     return this._collections;
+  }
+
+  /**
+   * Names, classification and supertypes
+   */
+  get definitions(): DefinitionOperations {
+    if (!this._definitions) {
+      this._definitions = new DefinitionOperations(this);
+    }
+    return this._definitions;
   }
 
   /**
@@ -2854,7 +2868,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         break;
 
       case 'setName':
-        await this.updateEntityField(op.token, op.entityUid, 'lh_object_name', op.name);
+        await this.definitions.rename(op.entityUid, op.name);
         break;
 
       case 'updateInformation':
@@ -3024,7 +3038,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * 
    * @deprecated Will be replaced by dedicated method runtime methods.
    * See systema-relica#670 (setPeriod), #671 (setPointInTime),
-   * #672 (updateInformation), #673 (setName).
+   * #672 (updateInformation). setName uses `rename` (#185).
    *
    * @param token - User token
    * @param entityUid - Entity to update
@@ -3069,21 +3083,6 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     }
 
     this.debug('Persist response:', JSON.stringify(persistResponse.data, null, 2));
-  }
-
-  private async updateEntityField(token: string, entityUid: number, fieldName: string, value: any): Promise<void> {
-    const spec = { name: { _field: fieldName } };
-
-    await this.pullUpdatePersist(
-      token,
-      entityUid,
-      spec,
-      spec,
-      (currentData) => ({
-        _uid: entityUid,
-        name: value,
-      })
-    );
   }
 
   /**

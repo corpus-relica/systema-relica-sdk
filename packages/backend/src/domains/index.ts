@@ -4,7 +4,7 @@
  * Exports all domain operation classes organized by quintessential category.
  */
 
-export { DomainOperations } from './base/domain-operations';
+export { DomainOperations, WriteResult, returnedUidOf } from './base/domain-operations';
 
 // Domain operation classes
 export { PhysicalObjectOperations, StructuredAspect } from './physical-objects';
@@ -18,3 +18,4 @@ export { FactOperations, FACT_DEFAULT_SPEC } from './facts';
 export { ScaleOperations, SCALE_DEFAULT_SPEC } from './scales';
 export { MethodOperations } from './methods';
 export { CollectionOperations } from './collections';
+export { DefinitionOperations } from './definitions';
