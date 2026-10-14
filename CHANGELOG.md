@@ -85,6 +85,15 @@ none of them (systema-relica#810). `unrelateEntities` then throws a
 with `deleteFact(factUid)`. Unrelating a triple that no fact has is still a
 no-op.
 
+**`PortalAPIClient` gains 13 methods.**
+- The methods: `deleteFact`, `listMethods`, `dryRun`, `dryRunScript`,
+  `commitScript`, `search`, `listCollections`, `createCollection`,
+  `collectionReferences`, `emptyCollection`, `dropCollection`,
+  `previewModel` and `submitModel`.
+- A custom adapter that implements the interface (e.g. Sightcone's
+  `PortalAdapter`) must add them, each delegating to the `PortalClient`
+  method of the same name.
+
 **`PortalClient.previewModel(userToken, model)`.** The token now comes first,
 and the call sends `{ model }`. It answered 400 on every call before.
 
