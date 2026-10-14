@@ -60,11 +60,10 @@ export class PhysicalObjectOperations extends DomainOperations {
     const entity = response.data?.entities?.[0];
     if (!entity) throw new Error('Physical Object instance not found');
 
-    const result = mapResolvedToEntityData(entity);
-    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
+    if (entity.quintType !== 'physicalObject') {
       throw new Error('Entity is not a Physical Object instance');
     }
-    return result;
+    return mapResolvedToEntityData(entity);
   }
 
   /**
@@ -178,11 +177,10 @@ export class PhysicalObjectOperations extends DomainOperations {
     const entity = response.data?.entities?.[0];
     if (!entity) throw new Error('Physical Object kind not found');
 
-    const result = mapResolvedToEntityData(entity);
-    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.PHYSICAL_OBJECT)) {
+    if (entity.quintType !== 'physicalObject') {
       throw new Error('Entity is not a Physical Object kind');
     }
-    return result;
+    return mapResolvedToEntityData(entity);
   }
 
   /**
@@ -284,6 +282,8 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @param data.name - Name of the new instance
    * @param data.description - Optional description
    * @returns Created Physical Object instance with full data
+   * @throws MethodInvokeError when kindUid is a role or relation kind: the
+   *   platform refuses it with a 422 (systema-relica#1268)
    *
    * @example
    * const newPump = await sdk.physicalObjects.create({
@@ -1059,6 +1059,9 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @param data.unitName - Unit name, when the unit is given by name
    * @param data.qualification - Qualification UID for qualified aspects
    * @returns Created aspect UID and relation fact UID
+   * @throws MethodInvokeError when the aspect kind's category isn't exactly
+   *   aspect (790229), e.g. a role or information kind: the platform refuses
+   *   it with a 422 (systema-relica#1268)
    *
    * @example
    * // Add width aspect with value and unit

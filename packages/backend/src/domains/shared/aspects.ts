@@ -41,6 +41,9 @@ export interface AspectOperationsContext {
  * @param data.unitName - Unit name, when the unit is given by name
  * @param data.qualification - Qualification UID for qualified aspects
  * @returns Created aspect UID and relation fact UID
+ * @throws MethodInvokeError when the aspect kind's category isn't exactly
+ *   aspect (790229), e.g. a role or information kind: the platform refuses
+ *   it with a 422 (systema-relica#1268)
  */
 export async function addAspect(
   ctx: AspectOperationsContext,

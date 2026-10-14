@@ -155,6 +155,9 @@ export class StateOperations extends DomainOperations {
    * @param aspectKindUid - UID of the aspect kind
    * @param data - Aspect data (value + unit, OR qualification)
    * @returns Created aspect UID and relation fact UID
+   * @throws MethodInvokeError when the aspect kind's category isn't exactly
+   *   aspect (790229), e.g. a role or information kind: the platform refuses
+   *   it with a 422 (systema-relica#1268)
    *
    * @example
    * // Qualified temporal aspect: state is currently soot-stained

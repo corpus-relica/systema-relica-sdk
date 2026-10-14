@@ -71,12 +71,11 @@ export class AspectOperations extends DomainOperations {
     const entity = response.data?.entities?.[0];
     if (!entity) throw new Error('Aspect kind not found');
 
-    const result = mapResolvedToEntityData(entity);
-    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.ASPECT)) {
+    if (entity.quintType !== 'aspect') {
       throw new Error('Entity is not an Aspect kind');
     }
 
-    return result;
+    return mapResolvedToEntityData(entity);
   }
 
   /**

@@ -5,7 +5,33 @@
  * for unit testing domain methods without actual Portal API calls.
  */
 
-import { Fact, FactBatchResult, EntityData, MethodInvokeOptions, MethodInvokeResult } from '@corpus-relica/sdk-protocol';
+import {
+  Fact,
+  FactBatchResult,
+  EntityData,
+  MethodInvokeOptions,
+  MethodInvokeResult,
+  QuintessentialTypeName,
+} from '@corpus-relica/sdk-protocol';
+
+/**
+ * The quintessential type a fixture's `_taxonomy` implies, most specific
+ * first (occurrence is under state, and state under relation), as the
+ * resolution layer reports it on `getEntity`. No taxonomy: physical object.
+ */
+const QUINT_TYPE_ORDER: Array<[number, QuintessentialTypeName]> = [
+  [193671, 'occurrence'],
+  [790123, 'state'],
+  [160170, 'role'],
+  [2850, 'relation'],
+  [790229, 'aspect'],
+  [730044, 'physicalObject'],
+];
+
+function quintTypeOf(taxonomy: unknown): QuintessentialTypeName {
+  const uids = Array.isArray(taxonomy) ? taxonomy : [];
+  return QUINT_TYPE_ORDER.find(([uid]) => uids.includes(uid))?.[1] ?? 'physicalObject';
+}
 import {
   BackendAuthLoginInput,
   BackendAuthLogoutInput,
@@ -371,7 +397,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
           deletedFacts: [],
           entities: [{
             uid: entityData._uid,
-            quintType: 'physicalObject',
+            quintType: quintTypeOf(entityData._taxonomy),
             nature: 'individual',
             model: entityData,
           }],

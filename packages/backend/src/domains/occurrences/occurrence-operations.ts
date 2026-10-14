@@ -102,11 +102,10 @@ export class OccurrenceOperations extends DomainOperations {
     const entity = response.data?.entities?.[0];
     if (!entity) throw new Error('Occurrence not found');
 
-    const result = mapResolvedToEntityData(entity);
-    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.OCCURRENCE)) {
+    if (entity.quintType !== 'occurrence') {
       throw new Error('Entity is not an Occurrence instance');
     }
-    return result;
+    return mapResolvedToEntityData(entity);
   }
 
   // ============================================================
@@ -129,6 +128,8 @@ export class OccurrenceOperations extends DomainOperations {
    * @param kindUid - Occurrence kind UID (defaults to QT.OCCURRENCE for a
    *                  generic occurrence; pass a subtype for specific kinds)
    * @returns Created occurrence UID
+   * @throws MethodInvokeError when kindUid's category isn't exactly occurrence:
+   *   the platform refuses it with a 422 (systema-relica#1268)
    *
    * @example
    * const occUid = await sdk.occurrences.createOccurrence("meeting-42", MEETING_KIND_UID);
@@ -427,11 +428,10 @@ export class OccurrenceOperations extends DomainOperations {
     const entity = response.data?.entities?.[0];
     if (!entity) throw new Error('Occurrence kind not found');
 
-    const result = mapResolvedToEntityData(entity);
-    if (!result._taxonomy || !result._taxonomy.includes(QuintessentialTypes.OCCURRENCE)) {
+    if (entity.quintType !== 'occurrence') {
       throw new Error('Entity is not an Occurrence kind');
     }
-    return result;
+    return mapResolvedToEntityData(entity);
   }
 
   /**
