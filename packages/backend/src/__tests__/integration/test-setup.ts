@@ -328,9 +328,9 @@ class TestCacheAdapter {
   }
 
   async invalidate(entityUid: number): Promise<void> {
-    // Match both legacy keys (`entity:{uid}:...`) and scoped keys
-    // (`...:entity:{uid}:...`).
-    const pattern = new RegExp(`(^|:)entity:${entityUid}:`);
+    // Match legacy keys (`entity:{uid}:...`) and scoped keys, which end in
+    // the UID (`...:entity:{uid}`), but not a longer UID (`entity:{uid}7`).
+    const pattern = new RegExp(`(^|:)entity:${entityUid}(:|$)`);
     for (const key of this.cache.keys()) {
       if (pattern.test(key)) {
         this.cache.delete(key);
