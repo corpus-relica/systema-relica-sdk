@@ -22,6 +22,7 @@ export enum EntityCommandType {
   REMOVE_PART = 'physicalObject.removePart',
   GET_PARTS = 'physicalObject.getParts',
   ADD_ASPECT = 'physicalObject.addAspect',
+  /** Sent to the owner, args `{ aspectUid }`. Answers `{ removed }`. */
   REMOVE_ASPECT = 'physicalObject.removeAspect',
   SET_MATERIAL = 'physicalObject.setMaterial',
   /** Sent to a connection assembly (340022), args `{ targetUid }`: only assemblies connect. */
@@ -63,6 +64,7 @@ export enum EntityCommandType {
   ADD_ASPECT_TO_ENTITY = 'entity.addAspectToEntity',
   SUCCEED_STATE = 'state.succeedWith',
   STATE_ADD_ASPECT_KIND = 'state.addAspectKind',
+  /** Sent to the state, args `{ aspectUid }`. Answers `{ removed }`. */
   STATE_REMOVE_ASPECT = 'state.removeAspect',
 
   // State lifecycle (archivist #704)

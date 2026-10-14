@@ -332,7 +332,7 @@ describe('Frontend State Behaviors', () => {
   });
 
   describe('state.removeAspect()', () => {
-    it('should send STATE_REMOVE_ASPECT command with factUid + aspectUid', async () => {
+    it('should send STATE_REMOVE_ASPECT command with aspectUid', async () => {
       const stateData = {
         _uid: 87,
         name: { value: 'California' },
@@ -344,12 +344,12 @@ describe('Frontend State Behaviors', () => {
 
       mockBackend.mockResponse({ success: true }, EntityCommandType.STATE_REMOVE_ASPECT);
 
-      await (state as any).removeAspect(77001, 88002);
+      await (state as any).removeAspect(88002);
 
       expect(mockBackend.sentCommands).toContainEqual({
         type: EntityCommandType.STATE_REMOVE_ASPECT,
         entityUid: 87,
-        args: { factUid: 77001, aspectUid: 88002 },
+        args: { aspectUid: 88002 },
       });
     });
   });

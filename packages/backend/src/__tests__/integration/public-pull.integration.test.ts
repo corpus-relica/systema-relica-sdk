@@ -71,7 +71,7 @@ describe('sdk.pull(uid, spec) Integration Tests', () => {
   afterAll(async () => {
     if (widthFactUid && widthAspectUid) {
       try {
-        await sdk.physicalObjectOps.removeAspect(widthFactUid, widthAspectUid);
+        await sdk.physicalObjectOps.removeAspect(tableUid, widthAspectUid);
       } catch (_) { /* ignore */ }
     }
     await cleanupTestEntities(portalClient, testEntityUids);

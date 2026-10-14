@@ -97,14 +97,19 @@ describe('StateOperations - Aspect Operations', () => {
   });
 
   describe('removeAspect()', () => {
-    it('should dispatch on QuintessentialTypes.STATE with removeAspect method', async () => {
-      const FACT_UID = 77001;
+    it('invokes removeAspect on the owner with only the aspect and answers removed', async () => {
       const ASPECT_UID = 88002;
+      const removedFact = {
+        _factUid: 77001,
+        lh: { _uid: STATE_UID, name: 'owner' },
+        rel: { _uid: 1727, name: 'has as aspect' },
+        rh: { _uid: ASPECT_UID, name: 'aspect' },
+      };
 
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: {
           success: true,
-          data: { deletedFacts: [FACT_UID] },
+          data: { deletedFacts: [77001, 77002, 77003], returnMap: { removed: [removedFact] } },
         },
       });
 
@@ -114,13 +119,15 @@ describe('StateOperations - Aspect Operations', () => {
         createTestPubSubAdapter()
       ).withToken(TEST_USER_TOKEN);
 
-      await sdk.states.removeAspect(FACT_UID, ASPECT_UID);
+      const result = await sdk.states.removeAspect(STATE_UID, ASPECT_UID);
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      expect(calls[0].args[1]).toBe(QuintessentialTypes.STATE);
+      expect(calls[0].args[1]).toBe(STATE_UID);
       expect(calls[0].args[2]).toBe('removeAspect');
-      expect(calls[0].args[3]).toEqual({ factUid: FACT_UID, aspectUid: ASPECT_UID });
+      expect(calls[0].args[3]).toEqual({ aspectUid: ASPECT_UID });
+      // removed is the 1727 fact only, not every fact the cascade deleted
+      expect(result).toEqual({ removed: [removedFact] });
     });
   });
 

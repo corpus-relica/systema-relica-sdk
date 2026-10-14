@@ -998,29 +998,26 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Remove an aspect from a physical object with cascade delete
+   * Remove an aspect from a physical object
    *
-   * Delegates to method runtime which handles:
-   * 1. Deprecates the "has as aspect" relation fact
-   * 2. Queries and deletes any value entities
-   * 3. Deletes the aspect entity
+   * Invoked on the owner: removes the aspect it has (`owner > =1727 >
+   * aspect`) with its classification and value, and the aspect's number only
+   * when nothing else uses it (numbers are shared by name). Not this owner's
+   * aspect: removes nothing (systema-relica#1315).
    *
-   * @param factUid - UID of the "has as aspect" (1727) relation fact (from pull data `_factUid`)
-   * @param aspectUid - UID of the aspect entity to delete
+   * @param objectUid - UID of the physical object that has the aspect
+   * @param aspectUid - UID of the aspect to remove
+   * @returns The `has as aspect` fact removed; empty when it wasn't this owner's aspect
    *
    * @example
-   * const aspects = await sdk.physicalObjects.getAspects(tableUid);
+   * const aspects = await sdk.physicalObjectOps.getAspects(tableUid);
    * const width = aspects.find(a => a.name === 'width');
-   * await sdk.physicalObjects.removeAspect(width._factUid, width._uid);
+   * await sdk.physicalObjectOps.removeAspect(tableUid, width._uid);
    */
-  async removeAspect(factUid: number, aspectUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'removeAspect', { factUid, aspectUid });
-
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+  async removeAspect(objectUid: number, aspectUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(objectUid, 'removeAspect', { aspectUid }, aspectUid);
   }
+
 
   /**
    * Get all aspects of a physical object

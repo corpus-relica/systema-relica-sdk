@@ -708,14 +708,19 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
-    async removeAspect(this: SemanticEntity, factUid: number, aspectUid: number) {
+    /**
+     * Remove an aspect this physical object has (with its value)
+     *
+     * @param aspectUid - UID of the aspect to remove
+     */
+    async removeAspect(this: SemanticEntity, aspectUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.REMOVE_ASPECT,
         entityUid: this.getUid(),
-        args: { factUid, aspectUid }
+        args: { aspectUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('aspects', factUid);
+      const rollback = this._optimisticallyRemoveFromArray('aspects', aspectUid);
 
       try {
         await this._sdk.executeCommand(command);
@@ -879,27 +884,21 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
     },
 
     /**
-     * Remove an aspect from this state with cascade delete
+     * Remove an aspect this state has (with its value)
      *
-     * Deprecates the "has as aspect" relation fact, then deletes the aspect
-     * entity and any value entities. Optimistically removes the aspect from
-     * the state's local `aspects` array.
+     * Optimistically removes the aspect from the state's local `aspects`
+     * array.
      *
-     * @param factUid - UID of the HAS_AS_ASPECT relation fact
-     * @param aspectUid - UID of the aspect entity to delete
+     * @param aspectUid - UID of the aspect to remove
      */
-    async removeAspect(
-      this: SemanticEntity,
-      factUid: number,
-      aspectUid: number
-    ): Promise<void> {
+    async removeAspect(this: SemanticEntity, aspectUid: number): Promise<void> {
       const command: EntityCommand = {
         type: EntityCommandType.STATE_REMOVE_ASPECT,
         entityUid: this.getUid(),
-        args: { factUid, aspectUid }
+        args: { aspectUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('aspects', factUid);
+      const rollback = this._optimisticallyRemoveFromArray('aspects', aspectUid);
 
       try {
         await this._sdk.executeCommand(command);

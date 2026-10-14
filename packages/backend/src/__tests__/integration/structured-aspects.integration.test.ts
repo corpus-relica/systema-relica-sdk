@@ -76,7 +76,7 @@ describe('getAspectsStructured Integration Tests', () => {
     afterAll(async () => {
       if (widthAspectUid && widthFactUid) {
         try {
-          await sdk.physicalObjectOps.removeAspect(widthFactUid, widthAspectUid);
+          await sdk.physicalObjectOps.removeAspect(tableUid, widthAspectUid);
         } catch (_) { /* ignore */ }
       }
     }, 30000);
@@ -113,7 +113,7 @@ describe('getAspectsStructured Integration Tests', () => {
       expect(width!.kindName).toBeTruthy(); // "breadth" in Gellish
 
       // Value and UOM
-      expect(width!.value).toBe('120.00');
+      expect(width!.value).toBe('120');
       expect(width!.unitUid).toBe(CM_UNIT);
 
       // Should NOT have qualification fields
@@ -137,7 +137,7 @@ describe('getAspectsStructured Integration Tests', () => {
     afterAll(async () => {
       if (colourAspectUid && colourFactUid) {
         try {
-          await sdk.physicalObjectOps.removeAspect(colourFactUid, colourAspectUid);
+          await sdk.physicalObjectOps.removeAspect(tableUid, colourAspectUid);
         } catch (_) { /* ignore */ }
       }
     }, 30000);
@@ -209,7 +209,7 @@ describe('getAspectsStructured Integration Tests', () => {
       for (const [fUid, aUid] of pairs) {
         if (fUid && aUid) {
           try {
-            await sdk.physicalObjectOps.removeAspect(fUid, aUid);
+            await sdk.physicalObjectOps.removeAspect(tableUid, aUid);
           } catch (_) { /* ignore */ }
         }
       }
@@ -259,7 +259,7 @@ describe('getAspectsStructured Integration Tests', () => {
       expect(width).toBeDefined();
       expect(width!.isQualified).toBe(false);
       expect(width!.kindUid).toBe(WIDTH_KIND_UID);
-      expect(width!.value).toBe('200.00');
+      expect(width!.value).toBe('200');
       expect(width!.unitUid).toBe(CM_UNIT);
 
       // Verify height (quantified)
@@ -267,7 +267,7 @@ describe('getAspectsStructured Integration Tests', () => {
       expect(height).toBeDefined();
       expect(height!.isQualified).toBe(false);
       expect(height!.kindUid).toBe(HEIGHT_KIND_UID);
-      expect(height!.value).toBe('75.00');
+      expect(height!.value).toBe('75');
       expect(height!.unitUid).toBe(CM_UNIT);
 
       // Verify colour (qualified)
@@ -309,10 +309,10 @@ describe('getAspectsStructured Integration Tests', () => {
 
     afterAll(async () => {
       if (aspect1Uid && aspect1FactUid) {
-        try { await sdk.physicalObjectOps.removeAspect(aspect1FactUid, aspect1Uid); } catch (_) { /* ignore */ }
+        try { await sdk.physicalObjectOps.removeAspect(tableUid, aspect1Uid); } catch (_) { /* ignore */ }
       }
       if (aspect2Uid && aspect2FactUid) {
-        try { await sdk.physicalObjectOps.removeAspect(aspect2FactUid, aspect2Uid); } catch (_) { /* ignore */ }
+        try { await sdk.physicalObjectOps.removeAspect(table2Uid, aspect2Uid); } catch (_) { /* ignore */ }
       }
     }, 30000);
 
@@ -330,7 +330,7 @@ describe('getAspectsStructured Integration Tests', () => {
       const structured1 = await sdk.physicalObjectOps.getAspectsStructured(tableUid);
       const width1 = structured1.find((a) => a.uid === aspect1Uid);
       expect(width1).toBeDefined();
-      expect(width1!.value).toBe('120.00');
+      expect(width1!.value).toBe('120');
 
       // Pull the raw aspect to get the value entity UID (bypasses resolution layer
       // because we need the specific value UID at the HAS_AS_ASPECT→HAS_ON_SCALE_AS_VALUE edge).

@@ -101,4 +101,20 @@ describe('execute() command translation', () => {
       expect(result.data).toEqual({ removed: [REMOVED_FACT] });
     }
   });
+
+  it.each([
+    [EntityCommandType.REMOVE_ASPECT],
+    [EntityCommandType.STATE_REMOVE_ASPECT],
+  ])('%s invokes removeAspect on the owner (entity) with only aspectUid', async (type) => {
+    const { sdk, mockPortalClient } = createSdk();
+
+    const result = await sdk.execute({ type, entityUid: A_UID, args: { aspectUid: B_UID } });
+
+    expect(onlyInvoke(mockPortalClient)).toEqual({
+      entityUid: A_UID,
+      methodName: 'removeAspect',
+      params: { aspectUid: B_UID },
+    });
+    expect(result.data).toEqual({ removed: [REMOVED_FACT] });
+  });
 });

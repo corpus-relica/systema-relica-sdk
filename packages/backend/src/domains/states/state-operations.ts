@@ -15,6 +15,7 @@ import {
   EntityData,
   QuintessentialTypes,
   IS_SPECIALIZATION_OF,
+  RemoveResult,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { addAspect as addAspectFn, AspectOperationsContext } from '../shared/aspects';
@@ -185,35 +186,26 @@ export class StateOperations extends DomainOperations {
   }
 
   /**
-   * Remove an aspect from a state with cascade delete
+   * Remove an aspect from a state
    *
-   * Delegates to the archivist method runtime which handles:
-   * 1. Deprecates the "has as aspect" relation fact
-   * 2. Queries and deletes any value entities
-   * 3. Deletes the aspect entity
+   * Invoked on the state: removes the aspect it has (`state > =1727 >
+   * aspect`) with its classification and value, and the aspect's number only
+   * when nothing else uses it. Not this state's aspect: removes nothing
+   * (systema-relica#1315).
    *
-   * Dispatched on the STATE quintessential type UID — the method is
-   * fact-scoped, not entity-scoped, so no stateUid parameter is needed.
-   *
-   * @param factUid - UID of the "has as aspect" (1727) relation fact
-   * @param aspectUid - UID of the aspect entity to delete
+   * @param stateUid - UID of the state that has the aspect
+   * @param aspectUid - UID of the aspect to remove
+   * @returns The `has as aspect` fact removed; empty when it wasn't this state's aspect
    *
    * @example
    * const aspects = await sdk.states.getAspects(stateUid);
    * const soot = aspects.find(a => a.name === 'sootiness');
-   * await sdk.states.removeAspect(soot._factUid, soot._uid);
+   * await sdk.states.removeAspect(stateUid, soot._uid);
    */
-  async removeAspect(factUid: number, aspectUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.STATE, 'removeAspect', {
-      factUid,
-      aspectUid,
-    });
-
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+  async removeAspect(stateUid: number, aspectUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(stateUid, 'removeAspect', { aspectUid }, aspectUid);
   }
+
 
   /**
    * Get all aspects of a state
