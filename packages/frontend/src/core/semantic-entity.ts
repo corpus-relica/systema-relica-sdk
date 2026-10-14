@@ -461,20 +461,31 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       return [];
     },
 
-    async disconnect(this: SemanticEntity, factUid: number) {
+    /**
+     * Disconnect this physical object from another (1487, either direction)
+     *
+     * Optimistically drops `targetUid` from both `connections` and
+     * `connected`, rolling back if the backend fails.
+     *
+     * @param targetUid - UID of the thing at the other end of the connection
+     */
+    async disconnect(this: SemanticEntity, targetUid: number) {
       const command: EntityCommand = {
         type: EntityCommandType.DISCONNECT,
         entityUid: this.getUid(),
-        args: { factUid }
+        args: { targetUid }
       };
 
-      const rollback = this._optimisticallyRemoveFromArrayByFactUid('connections', factUid);
+      const rollbackOutbound = this._optimisticallyRemoveFromArray('connections', targetUid);
+      const rollbackInbound = this._optimisticallyRemoveFromArray('connected', targetUid);
 
       try {
         await this._sdk.executeCommand(command);
         this._confirmOptimisticRemove('connections');
+        this._confirmOptimisticRemove('connected');
       } catch (error) {
-        rollback();
+        rollbackInbound();
+        rollbackOutbound();
         throw error;
       }
     },

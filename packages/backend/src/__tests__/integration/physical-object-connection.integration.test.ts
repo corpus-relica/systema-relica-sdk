@@ -94,8 +94,8 @@ describe('Physical Object Connection Integration Tests', () => {
       expect(conn).toBeDefined();
       expect(conn!._factUid).toBeGreaterThan(0);
 
-      // Disconnect using factUid
-      await sdk.physicalObjectOps.disconnect(conn!._factUid);
+      // Disconnect by the two ends
+      await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
 
       // Verify connection no longer exists
       const isConnected = await sdk.physicalObjectOps.areConnected(tableUid, pumpUid);
@@ -113,7 +113,7 @@ describe('Physical Object Connection Integration Tests', () => {
       try {
         const connections = await sdk.physicalObjectOps.getConnections(tableUid);
         const conn = connections.find((c: any) => c._uid === pumpUid);
-        if (conn?._factUid) await sdk.physicalObjectOps.disconnect(conn._factUid);
+        if (conn?._factUid) await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
       } catch (e) {
         // Ignore if already disconnected
       }
@@ -161,11 +161,11 @@ describe('Physical Object Connection Integration Tests', () => {
       try {
         const tableConns = await sdk.physicalObjectOps.getConnections(tableUid);
         const pumpConn = tableConns.find((c: any) => c._uid === pumpUid);
-        if (pumpConn?._factUid) await sdk.physicalObjectOps.disconnect(pumpConn._factUid);
+        if (pumpConn?._factUid) await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
 
         const pumpConns = await sdk.physicalObjectOps.getConnections(pumpUid);
         const valveConn = pumpConns.find((c: any) => c._uid === valveUid);
-        if (valveConn?._factUid) await sdk.physicalObjectOps.disconnect(valveConn._factUid);
+        if (valveConn?._factUid) await sdk.physicalObjectOps.disconnect(pumpUid, valveUid);
       } catch (e) {
         // Ignore if already disconnected
       }
@@ -222,7 +222,7 @@ describe('Physical Object Connection Integration Tests', () => {
       // Clean up
       const conns = await sdk.physicalObjectOps.getConnections(tableUid);
       const pumpConn = conns.find((c: any) => c._uid === pumpUid);
-      if (pumpConn?._factUid) await sdk.physicalObjectOps.disconnect(pumpConn._factUid);
+      if (pumpConn?._factUid) await sdk.physicalObjectOps.disconnect(tableUid, pumpUid);
     });
   });
 

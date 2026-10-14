@@ -115,6 +115,16 @@ export interface ResolvedFact {
 /** A single hydrated return-map value — either an entity or a fact. */
 export type ResolvedReturnValue = ResolvedEntity | ResolvedFact;
 
+/**
+ * What a remove method (disconnect, removePart, takeOut, removeAspect,
+ * unrelateCause, removeCauseBeginOf/EndOf) removed: the facts it deleted,
+ * from the method's `removed` return (systema-relica#1319). Empty when
+ * nothing matched: a remove never fails for want of something to remove.
+ */
+export interface RemoveResult {
+  removed: ResolvedFact[];
+}
+
 // =====================================================
 // METHOD INFO TYPES
 // =====================================================

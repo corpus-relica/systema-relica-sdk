@@ -73,24 +73,59 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
   });
 
   describe('disconnect()', () => {
-    it('should call invokeMethod with correct disconnect params', async () => {
-      const FACT_UID = 99001;
+    it('invokes disconnect on the first end with the other as targetUid', async () => {
+      const removedFact = {
+        _factUid: 99001,
+        lh: { _uid: ENTITY_A_UID, name: 'a' },
+        rel: { _uid: 1487, name: 'is connected to' },
+        rh: { _uid: ENTITY_B_UID, name: 'b' },
+      };
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: {
           success: true,
-          data: { deletedFacts: [FACT_UID] },
+          data: { deletedFacts: [99001], returnMap: { removed: [removedFact] } },
         },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      await sdk.physicalObjectOps.disconnect(FACT_UID);
+      const result = await sdk.physicalObjectOps.disconnect(ENTITY_A_UID, ENTITY_B_UID);
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);
-      expect(calls[0].args[1]).toBe(730044);
+      expect(calls[0].args[1]).toBe(ENTITY_A_UID);
       expect(calls[0].args[2]).toBe('disconnect');
-      expect(calls[0].args[3]).toEqual({ factUid: FACT_UID });
+      expect(calls[0].args[3]).toEqual({ targetUid: ENTITY_B_UID });
+      expect(result).toEqual({ removed: [removedFact] });
+    });
+
+    it('answers removed: [] when the two were not connected', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: {
+          success: true,
+          data: { deletedFacts: [], returnMap: { removed: [] } },
+        },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      expect(await sdk.physicalObjectOps.disconnect(ENTITY_A_UID, ENTITY_B_UID)).toEqual({ removed: [] });
+    });
+
+    it('invalidates both ends instead of clearing the whole cache', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: { success: true, data: { returnMap: { removed: [] } } },
+      });
+      const cache = createTestCacheAdapter();
+      const invalidate = jest.spyOn(cache, 'invalidate');
+      const clear = jest.spyOn(cache, 'clear');
+      const sdk = new RelicaBackendSDK(mockPortalClient, cache, createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      await sdk.physicalObjectOps.disconnect(ENTITY_A_UID, ENTITY_B_UID);
+
+      expect(invalidate).toHaveBeenCalledWith(ENTITY_A_UID);
+      expect(invalidate).toHaveBeenCalledWith(ENTITY_B_UID);
+      expect(clear).not.toHaveBeenCalled();
     });
   });
 

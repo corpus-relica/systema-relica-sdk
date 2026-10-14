@@ -9,6 +9,7 @@ import {
   EntityData,
   QuintessentialTypes,
   RelationDirection,
+  RemoveResult,
   IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
@@ -363,25 +364,20 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Disconnect two physical objects by deprecating the connection fact
+   * Disconnect two physical objects
    *
-   * Removes the connection between two physical entities by fact UID.
-   * The factUid is available from Pull results (e.g., `entity.getConnections()[0]._factUid`).
+   * Removes the connection (1487, exactly) between the two, whichever of them
+   * is stored first. Either end may be given first.
    *
-   * @param factUid - UID of the connection fact to deprecate
-   * @returns Promise that resolves when connection is removed
+   * @param aUid - UID of one end of the connection
+   * @param bUid - UID of the other end
+   * @returns The connection facts removed; empty when they weren't connected
    *
    * @example
-   * const connections = entity.getConnections();
-   * await sdk.physicalObjects.disconnect(connections[0]._factUid);
+   * const { removed } = await sdk.physicalObjectOps.disconnect(flangeUid, pumpUid);
    */
-  async disconnect(factUid: number): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, QuintessentialTypes.PHYSICAL_OBJECT, 'disconnect', { factUid });
-
-    // Clear all cache — fact-based removal doesn't know which entities were affected
-    await this.sdk.clearCache();
+  async disconnect(aUid: number, bUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(aUid, 'disconnect', { targetUid: bUid }, bUid);
   }
 
   /**

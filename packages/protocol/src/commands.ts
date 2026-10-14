@@ -24,6 +24,7 @@ export enum EntityCommandType {
   REMOVE_ASPECT = 'physicalObject.removeAspect',
   SET_MATERIAL = 'physicalObject.setMaterial',
   CONNECT = 'physicalObject.connect',
+  /** args `{ targetUid }`: the other end, either direction. Answers `{ removed }`. */
   DISCONNECT = 'physicalObject.disconnect',
   PUT_IN = 'physicalObject.putIn',
   TAKE_OUT = 'physicalObject.takeOut',

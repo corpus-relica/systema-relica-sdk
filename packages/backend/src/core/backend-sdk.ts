@@ -2372,7 +2372,8 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return [{
           type: 'physicalObject.disconnect',
           token,
-          factUid: command.args.factUid
+          entityUid: command.entityUid,
+          targetUid: command.args.targetUid
         }];
 
       case 'physicalObject.putIn':
@@ -2562,8 +2563,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         return { success: true };
 
       case 'physicalObject.disconnect':
-        await this.physicalObjectOps.disconnect(op.factUid);
-        return { success: true };
+        return await this.physicalObjectOps.disconnect(op.entityUid, op.targetUid);
 
       case 'physicalObject.putIn':
         return await this.physicalObjectOps.putIn(op.containerUid, op.itemUid);

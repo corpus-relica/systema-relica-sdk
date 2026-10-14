@@ -190,40 +190,52 @@ describe('Frontend Physical Object Behaviors', () => {
   });
 
   describe('entity.disconnect()', () => {
-    it('should send disconnect command with factUid', async () => {
+    it('should send disconnect command with targetUid', async () => {
       const block = createPhysicalObject({
         connections: [{ _uid: 200, _factUid: 5001, name: { value: 'Target' } }]
       });
       const commandType = EntityCommandType.DISCONNECT;
 
-      mockBackend.mockResponse({ success: true }, commandType);
+      mockBackend.mockResponse({ removed: [] }, commandType);
 
-      await (block as any).disconnect(5001);
+      await (block as any).disconnect(200);
 
       expect(mockBackend.sentCommands).toContainEqual({
         type: commandType,
         entityUid: 73,
-        args: { factUid: 5001 }
+        args: { targetUid: 200 }
       });
     });
 
-    it('should optimistically remove connection by factUid and rollback on failure', async () => {
+    it('should optimistically remove the target from connections and connected', async () => {
       const block = createPhysicalObject({
-        connections: [{ _uid: 200, _factUid: 5001, name: { value: 'Target' } }]
+        connections: [{ _uid: 200, name: { value: 'Target' } }, { _uid: 201, name: { value: 'Other' } }],
+        connected: [{ _uid: 200, name: { value: 'Target' } }]
+      });
+
+      mockBackend.mockResponse({ removed: [] }, EntityCommandType.DISCONNECT);
+
+      await (block as any).disconnect(200);
+
+      const data = block.getPullData() as any;
+      expect(data.connections.map((c: any) => c._uid)).toEqual([201]);
+      expect(data.connected).toEqual([]);
+    });
+
+    it('should roll back both arrays on failure', async () => {
+      const block = createPhysicalObject({
+        connections: [{ _uid: 200, name: { value: 'Target' } }],
+        connected: [{ _uid: 200, name: { value: 'Target' } }]
       });
       const commandType = EntityCommandType.DISCONNECT;
 
       mockBackend.mockError('Network failure', commandType);
 
-      try {
-        await (block as any).disconnect(5001);
-        fail('Expected disconnect to throw');
-      } catch (error: any) {
-        expect(error.message).toBe('Network failure');
-      }
+      await expect((block as any).disconnect(200)).rejects.toThrow('Network failure');
 
       const data = block.getPullData() as any;
       expect(data.connections.length).toBe(1);
+      expect(data.connected.length).toBe(1);
     });
   });
 
