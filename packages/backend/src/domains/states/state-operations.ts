@@ -388,10 +388,10 @@ export class StateOperations extends DomainOperations {
   // ============================================================
   // Causal links (archivist #705)
   //
-  // `relateCause` / `unrelateCause` and `getCauses` / `getEffects` are
-  // registered on STATE only; Occurrence (193671) is a subtype of State per
-  // Gellish, so dispatch reaches these methods for occurrence entities via
-  // the supertype walk. Same uid can be a State or an Occurrence.
+  // `relateCause` / `unrelateCause` and `getCauses` are individual methods
+  // of STATE (790123); Occurrence (193671) is a subtype of State, so they
+  // work on occurrences too. `getEffects` is on Occurrence only:
+  // `occurrences.getEffects`.
   // ============================================================
 
   /**
@@ -438,8 +438,8 @@ export class StateOperations extends DomainOperations {
   /**
    * Get causes of this state or occurrence (forward 1922).
    *
-   * Works for both State and Occurrence UIDs — archivist registers the
-   * method on State, Occurrence reaches it via supertype walk.
+   * Works for both State and Occurrence UIDs: the method is on State, and
+   * Occurrence is a subtype of State.
    *
    * @param uid - State or Occurrence UID
    * @returns Array of cause entities (states or occurrences)
@@ -450,19 +450,7 @@ export class StateOperations extends DomainOperations {
     return extractResolvedEntities(response.data);
   }
 
-  /**
-   * Get effects of this state or occurrence (reverse 1922).
-   *
-   * Works for both State and Occurrence UIDs — same dispatch as `getCauses`.
-   *
-   * @param uid - State or Occurrence UID
-   * @returns Array of effect entities (states or occurrences)
-   */
-  async getEffects(uid: number): Promise<EntityData[]> {
-    const { token } = this.getMethodInvocationContext();
-    const response = await this.portal.invokeMethod(token, uid, 'getEffects', {});
-    return extractResolvedEntities(response.data);
-  }
+
 
   // ============================================================
   // Transition reads (archivist #706)

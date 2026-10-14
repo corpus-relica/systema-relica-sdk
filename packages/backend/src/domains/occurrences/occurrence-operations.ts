@@ -624,8 +624,23 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   // ============================================================
-  // Causes of begin and end (4671 / 4672)
+  // Effects and causes of begin and end (1922, 4671 / 4672)
   // ============================================================
+
+  /**
+   * Get what this occurrence caused (`self > 1922 > *`)
+   *
+   * `getEffects` is on Occurrence only. For the reverse direction on a state
+   * or occurrence, see `states.getCauses`.
+   *
+   * @param occurrenceUid - UID of the occurrence
+   * @returns The states and occurrences it caused
+   */
+  async getEffects(occurrenceUid: number): Promise<EntityData[]> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, occurrenceUid, 'getEffects', {});
+    return extractResolvedEntities(response.data);
+  }
 
   /**
    * Remove that this occurrence caused the beginning of a state

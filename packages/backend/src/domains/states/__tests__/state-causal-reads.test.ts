@@ -2,14 +2,15 @@
  * State Causal + Transition Read Tests
  *
  * Tests for the read-side methods landed in #161:
- * - relateCause / unrelateCause / getCauses / getEffects (causal, archivist #705)
+ * - relateCause / unrelateCause / getCauses (causal, archivist #705)
  * - getStateOccupant / getTransitionSuccessors / getTransitionPredecessors
  *   (transition reads, archivist #706)
  *
- * `getCauses` / `getEffects` are registered on STATE only at archivist;
- * Occurrence reaches them via supertype walk. The SDK call site is the
- * same regardless of the entity's actual quintessential type — these
- * tests just verify the SDK forwards the right method name and params.
+ * `getCauses` is a STATE method; Occurrence, a subtype of State, has it too.
+ * The SDK call site is the same regardless of the entity's actual
+ * quintessential type — these tests just verify the SDK forwards the right
+ * method name and params. `getEffects` is on occurrences
+ * (occurrence-causes.test.ts).
  */
 
 import {
@@ -93,7 +94,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
     });
   });
 
-  describe('getCauses() / getEffects()', () => {
+  describe('getCauses()', () => {
     it('getCauses forwards method name and parses entities (works for State UID)', async () => {
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: {
@@ -132,26 +133,6 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
       const [, entityUid] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
       expect(entityUid).toBe(OCCURRENCE_UID);
       expect(result).toEqual([]);
-    });
-
-    it('getEffects forwards method name and parses entities', async () => {
-      const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entities: [makeEntity(SUCCESSOR_STATE_UID)] } as any,
-        },
-      });
-      const sdk = new RelicaBackendSDK(
-        mockPortalClient,
-        createTestCacheAdapter(),
-        createTestPubSubAdapter()
-      ).withToken(TEST_USER_TOKEN);
-
-      const result = await sdk.states.getEffects(STATE_UID);
-
-      const [, , methodName] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
-      expect(methodName).toBe('getEffects');
-      expect(result[0]._uid).toBe(SUCCESSOR_STATE_UID);
     });
 
     it('getCauses returns [] on empty response', async () => {

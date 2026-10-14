@@ -1,6 +1,8 @@
 /**
  * Occurrence cause tests (#184)
  *
+ * getEffects is on occurrence (193671) only (systema-relica#1302).
+ *
  * removeCauseBeginOf / removeCauseEndOf are individual methods on occurrence
  * (193671) taking the state, removing `self > =4671 > state` and
  * `self > =4672 > state` (systema-relica#1305), and answering `removed`
@@ -55,5 +57,28 @@ describe('OccurrenceOperations - causes of begin and end', () => {
     expect(methodName).toBe(method);
     expect(params).toEqual({ stateUid: STATE_UID });
     expect(result).toEqual({ removed: [removedFact] });
+  });
+
+  it('getEffects invokes on the occurrence and returns what it caused', async () => {
+    const mockPortalClient = createTestPortalClient({
+      invokeMethodResult: {
+        success: true,
+        data: {
+          entities: [{ uid: STATE_UID, quintType: 'state', nature: 'individual', model: { _uid: STATE_UID } }],
+        },
+      },
+    });
+    const sdk = new RelicaBackendSDK(
+      mockPortalClient,
+      createTestCacheAdapter(),
+      createTestPubSubAdapter()
+    ).withToken(TEST_USER_TOKEN);
+
+    const result = await sdk.occurrences.getEffects(OCCURRENCE_UID);
+
+    const [, entityUid, methodName] = mockPortalClient.getCallsTo('invokeMethod')[0].args;
+    expect(entityUid).toBe(OCCURRENCE_UID);
+    expect(methodName).toBe('getEffects');
+    expect(result.map((e) => e._uid)).toEqual([STATE_UID]);
   });
 });
