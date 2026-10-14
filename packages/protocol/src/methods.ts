@@ -173,11 +173,6 @@ export interface MethodList {
 /** A fact row as Archivist answers it (`fact_uid`, `lh_object_uid`, …). */
 export type FactRow = Record<string, unknown>;
 
-/** Where a write goes: a collection the caller owns, or their default. */
-export interface MethodWriteOptions {
-  collectionUid?: number;
-}
-
 /**
  * One fact Submit's check would refuse. `index` points into the checked
  * `wouldCreate`.

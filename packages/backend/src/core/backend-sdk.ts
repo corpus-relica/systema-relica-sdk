@@ -30,6 +30,10 @@ import {
   ScalarKinds,
   MethodInvokeOptions,
   MethodInvokeResult,
+  DryRunResult,
+  ScriptStep,
+  DryRunScriptResult,
+  CommitScriptResult,
 } from '@corpus-relica/sdk-protocol';
 import { createHash } from 'crypto';
 import { mapResolvedToEntityData } from '../utils/resolved-mapper';
@@ -253,6 +257,33 @@ export interface PortalAPIClient {
     requestContext?: PortalRequestContext,
     options?: MethodInvokeOptions
   ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }>;
+
+  /** POST /method/dry-run: what a method would write, nothing written. */
+  dryRun(
+    userToken: string,
+    entityUid: number,
+    methodName: string,
+    params?: Record<string, unknown>,
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<DryRunResult>;
+
+  /** POST /method/dry-run-script: several method calls as one run, nothing written. */
+  dryRunScript(
+    userToken: string,
+    steps: ScriptStep[],
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<DryRunScriptResult>;
+
+  /** POST /method/commit-script: write a dry-run script, all or nothing. */
+  commitScript(
+    userToken: string,
+    steps: ScriptStep[],
+    key: string,
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<CommitScriptResult>;
 
   login(input: BackendAuthLoginInput): Promise<any>;
   refresh(input: BackendAuthRefreshInput): Promise<any>;
@@ -723,6 +754,36 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ) => this.executePortalWithRefresh(
         userToken,
         token => baseClient.invokeMethod(token, entityUid, methodName, params, resolveRequestContext(requestContextOverride), options)
+      ),
+      dryRun: (
+        userToken: string,
+        entityUid: number,
+        methodName: string,
+        params?: Record<string, unknown>,
+        requestContextOverride?: PortalRequestContext,
+        options?: MethodInvokeOptions
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.dryRun(token, entityUid, methodName, params, resolveRequestContext(requestContextOverride), options)
+      ),
+      dryRunScript: (
+        userToken: string,
+        steps: ScriptStep[],
+        requestContextOverride?: PortalRequestContext,
+        options?: MethodInvokeOptions
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.dryRunScript(token, steps, resolveRequestContext(requestContextOverride), options)
+      ),
+      commitScript: (
+        userToken: string,
+        steps: ScriptStep[],
+        key: string,
+        requestContextOverride?: PortalRequestContext,
+        options?: MethodInvokeOptions
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.commitScript(token, steps, key, resolveRequestContext(requestContextOverride), options)
       ),
       login: (input: BackendAuthLoginInput) => baseClient.login(input),
       refresh: (input: BackendAuthRefreshInput) => baseClient.refresh(input),

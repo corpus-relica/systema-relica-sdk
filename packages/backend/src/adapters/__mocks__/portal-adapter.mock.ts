@@ -12,6 +12,10 @@ import {
   MethodInvokeOptions,
   MethodInvokeResult,
   QuintessentialTypeName,
+  DryRunResult,
+  ScriptStep,
+  DryRunScriptResult,
+  CommitScriptResult,
 } from '@corpus-relica/sdk-protocol';
 
 /**
@@ -369,6 +373,45 @@ export class MockPortalAPIClient implements PortalAPIClient {
     return {
       success: true,
       data: { facts: [] },
+    };
+  }
+
+  async dryRun(
+    userToken: string,
+    entityUid: number,
+    methodName: string,
+    params?: Record<string, unknown>,
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<DryRunResult> {
+    this.recordCall('dryRun', [userToken, entityUid, methodName, params, requestContext, options]);
+    return { wouldCreate: [], wouldDelete: [] };
+  }
+
+  async dryRunScript(
+    userToken: string,
+    steps: ScriptStep[],
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<DryRunScriptResult> {
+    this.recordCall('dryRunScript', [userToken, steps, requestContext, options]);
+    return { ok: true, steps: [], wouldCreate: [], wouldDelete: [], key: 'mock-key' };
+  }
+
+  async commitScript(
+    userToken: string,
+    steps: ScriptStep[],
+    key: string,
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<CommitScriptResult> {
+    this.recordCall('commitScript', [userToken, steps, key, requestContext, options]);
+    return {
+      outcome: 'committed',
+      steps: [],
+      created: [],
+      deleted: [],
+      validation: { valid: true, validationErrors: [], checked: 0 },
     };
   }
 

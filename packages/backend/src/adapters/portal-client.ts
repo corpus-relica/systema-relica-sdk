@@ -15,6 +15,10 @@ import {
   MethodRuntimeUnavailableError,
   MethodInvokeError,
   PortalRequestError,
+  DryRunResult,
+  ScriptStep,
+  DryRunScriptResult,
+  CommitScriptResult,
 } from '@corpus-relica/sdk-protocol';
 import type {
   BackendAuthLoginInput,
@@ -53,6 +57,18 @@ export function reasonOf(body: unknown): string | undefined {
     return text;
   }
   return typeof error === 'string' && error ? error : undefined;
+}
+
+/**
+ * How long a dry run or a script call may take. Portal gives up after 120 s
+ * and answers (a script commit then as `refused: timeout`); the client
+ * waits until nginx's 150 s so it hears that answer rather than guessing.
+ */
+export const SCRIPT_TIMEOUT_MS = 150_000;
+
+/** The body's `collectionUid`, only when one is given (0 included). */
+function collectionOf(options?: MethodInvokeOptions): { collectionUid?: number } {
+  return options?.collectionUid != null ? { collectionUid: options.collectionUid } : {};
 }
 
 /**
@@ -146,11 +162,14 @@ export class PortalClient {
     data?: any,
     userToken?: string,
     requireUserToken = false,
-    requestContext?: PortalRequestContext
+    requestContext?: PortalRequestContext,
+    options?: { timeoutMs?: number }
   ): Promise<PortalResponse<T>> {
     try {
       const url = endpoint;
       const headers = this.getHeaders(userToken, requireUserToken, requestContext);
+      // No timeout unless the call asks for one (scripts and dry runs: 120 s)
+      const config = options?.timeoutMs != null ? { headers, timeout: options.timeoutMs } : { headers };
 
       this.debugLog(`${method} ${url}`);
       if (data) {
@@ -161,16 +180,16 @@ export class PortalClient {
 
       switch (method) {
         case 'GET':
-          response = await this.axios.get<T>(url, { headers });
+          response = await this.axios.get<T>(url, config);
           break;
         case 'POST':
-          response = await this.axios.post<T>(url, data, { headers });
+          response = await this.axios.post<T>(url, data, config);
           break;
         case 'PUT':
-          response = await this.axios.put<T>(url, data, { headers });
+          response = await this.axios.put<T>(url, data, config);
           break;
         case 'DELETE':
-          response = await this.axios.delete<T>(url, { headers });
+          response = await this.axios.delete<T>(url, config);
           break;
       }
 
@@ -659,7 +678,7 @@ export class PortalClient {
         entityUid,
         methodName,
         params,
-        ...(options?.collectionUid != null && { collectionUid: options.collectionUid }),
+        ...collectionOf(options),
       },
       userToken,
       true,
@@ -699,6 +718,128 @@ export class PortalClient {
         returnMap: responseData?.returnMap,
       },
     };
+  }
+
+  /**
+   * Dry-run a method: what it would create and delete, its return values,
+   * and Submit's verdict (`validation`), without writing anything.
+   * Maps to POST /method/dry-run
+   *
+   * @throws MethodInvokeError when the method fails (422) or the caller may
+   *   not write there (403)
+   */
+  async dryRun(
+    userToken: string,
+    entityUid: number,
+    methodName: string,
+    params?: Record<string, unknown>,
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<DryRunResult> {
+    const response = await this.makeRequest<DryRunResult>(
+      'POST',
+      '/method/dry-run',
+      { entityUid, methodName, params, ...collectionOf(options) },
+      userToken,
+      true,
+      requestContext,
+      { timeoutMs: SCRIPT_TIMEOUT_MS }
+    );
+
+    if (!response.success) {
+      throw new MethodInvokeError(
+        response.error || `Dry run of '${methodName}' failed`,
+        methodName,
+        entityUid,
+        response.statusCode
+      );
+    }
+    return response.data as DryRunResult;
+  }
+
+  /**
+   * Dry-run a script: several method calls as one run, nothing written.
+   * Maps to POST /method/dry-run-script
+   *
+   * A failing step is part of the answer (`ok: false`, `failedStep`), not an
+   * error. When every step ran, `key` is what `commitScript` needs.
+   *
+   * @throws PortalRequestError when the script is malformed (400), the
+   *   caller may not write there (403), or it's refused before running (422)
+   */
+  async dryRunScript(
+    userToken: string,
+    steps: ScriptStep[],
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<DryRunScriptResult> {
+    const response = await this.makeRequest<DryRunScriptResult>(
+      'POST',
+      '/method/dry-run-script',
+      { steps, ...collectionOf(options) },
+      userToken,
+      true,
+      requestContext,
+      { timeoutMs: SCRIPT_TIMEOUT_MS }
+    );
+
+    if (!response.success) {
+      throw new PortalRequestError(
+        `Script dry run failed: ${response.error}`,
+        response.statusCode,
+        response.data
+      );
+    }
+    return response.data as DryRunScriptResult;
+  }
+
+  /**
+   * Commit a dry-run script, all or nothing, with the `key` its dry run
+   * answered. Maps to POST /method/commit-script
+   *
+   * The `outcome` says what happened: `committed`, `refused` (nothing
+   * written, with a `reason`) or `uncertain` (it may have been written:
+   * check the graph before committing again, or every new thing is made
+   * twice). When Portal's answer never arrives (a timeout, a dropped
+   * connection) the commit may still have run, so that is `uncertain` too.
+   *
+   * @throws PortalRequestError when Portal answers with a refusal before
+   *   running: a malformed script or no key (400), a collection the caller
+   *   may not write to (403), Archivist unreachable (422)
+   */
+  async commitScript(
+    userToken: string,
+    steps: ScriptStep[],
+    key: string,
+    requestContext?: PortalRequestContext,
+    options?: MethodInvokeOptions
+  ): Promise<CommitScriptResult> {
+    const response = await this.makeRequest<CommitScriptResult>(
+      'POST',
+      '/method/commit-script',
+      { steps, key, ...collectionOf(options) },
+      userToken,
+      true,
+      requestContext,
+      { timeoutMs: SCRIPT_TIMEOUT_MS }
+    );
+
+    if (!response.success) {
+      if (response.statusCode == null) {
+        return {
+          outcome: 'uncertain',
+          message:
+            `Portal's answer to the commit never arrived (${response.error}); ` +
+            'it may or may not have been written. Check the graph before committing again.',
+        };
+      }
+      throw new PortalRequestError(
+        `Script commit failed: ${response.error}`,
+        response.statusCode,
+        response.data
+      );
+    }
+    return response.data as CommitScriptResult;
   }
 
   /**
