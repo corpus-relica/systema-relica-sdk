@@ -12,7 +12,7 @@
  * @example
  * const steps = [
  *   { let: 'task', target: TASK_KIND, method: 'create', args: { name: 'Fix pump' } },
- *   { target: '$task', method: 'relateTo', args: { relTypeUid: 4767, otherUid: pumpUid } },
+ *   { target: '$task', method: 'relateTo', args: { relationUid: 4767, targetUid: pumpUid } },
  * ];
  * const run = await sdk.methods.dryRunScript(steps);
  * if (run.ok && run.key) {

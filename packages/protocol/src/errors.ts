@@ -91,18 +91,55 @@ export function parseFactRefusals(message: string): { refusals: FactRefusal[]; m
 }
 
 /**
+ * A fact that wasn't written because it already exists (systema-relica#810,
+ * #1324), and the existing fact's UID: a caller that only wants the fact to
+ * exist can take that as done.
+ */
+export interface DuplicateFact {
+  /** The fact as Archivist describes it: "lh rel rh" by name. */
+  description: string;
+  factUid: number;
+}
+
+/**
+ * Parse a duplicate refusal: "Not written: <fact> already exists (fact N);
+ * <fact> already exists (fact M); and K more." (the first 10 named).
+ */
+export function parseDuplicateFacts(message: string): { duplicates: DuplicateFact[]; more: number } {
+  const body = /^Not written: ([\s\S]*?)\.?$/.exec(message.trim());
+  if (!body) return { duplicates: [], more: 0 };
+  const duplicates: DuplicateFact[] = [];
+  let more = 0;
+  for (const part of body[1].split('; ')) {
+    const andMore = /^and (\d+) more$/.exec(part);
+    if (andMore) {
+      more = Number(andMore[1]);
+      continue;
+    }
+    const duplicate = /^(.+) already exists \(fact (\d+)\)$/.exec(part);
+    if (duplicate) {
+      duplicates.push({ description: duplicate[1], factUid: Number(duplicate[2]) });
+    }
+  }
+  return { duplicates, more };
+}
+
+/**
  * Thrown when a method invocation fails (method exists but execution errored).
  *
  * `statusCode` tells the kinds of failure apart: 403 is "not allowed" (e.g. a
- * target collection the caller doesn't own), 422 is "refused" (the method
- * failed, or Submit's check refused what it would write — a duplicate, or a
- * thing left without a supertype or classification). A 422's per-fact
- * reasons are in `refusals`; `refusalsNotShown` counts those the message
- * left out.
+ * target collection the caller doesn't own), 422 is "refused": the method
+ * failed, a fact it would write already exists, or Submit's check refused
+ * what it would write (e.g. a thing left without a supertype or
+ * classification). On a 422:
+ * - `refusals`: Submit's per-fact reasons;
+ * - `duplicates`: the facts that already exist, with their UIDs;
+ * - `refusalsNotShown`: how many of either the message left out.
  */
 export class MethodInvokeError extends Error {
   readonly code = 'METHOD_INVOKE_FAILED';
   readonly refusals: FactRefusal[];
+  readonly duplicates: DuplicateFact[];
   readonly refusalsNotShown: number;
 
   constructor(
@@ -113,10 +150,11 @@ export class MethodInvokeError extends Error {
   ) {
     super(message);
     this.name = 'MethodInvokeError';
-    const { refusals, more } =
-      statusCode === 422 ? parseFactRefusals(message) : { refusals: [], more: 0 };
-    this.refusals = refusals;
-    this.refusalsNotShown = more;
+    const refused = statusCode === 422 ? parseFactRefusals(message) : { refusals: [], more: 0 };
+    const duplicated = statusCode === 422 ? parseDuplicateFacts(message) : { duplicates: [], more: 0 };
+    this.refusals = refused.refusals;
+    this.duplicates = duplicated.duplicates;
+    this.refusalsNotShown = refused.more + duplicated.more;
     Object.setPrototypeOf(this, MethodInvokeError.prototype);
   }
 }

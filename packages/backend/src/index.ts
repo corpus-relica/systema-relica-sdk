@@ -15,6 +15,7 @@ export {
   MethodRuntimeUnavailableError,
   PortalRequestError,
   FactRefusal,
+  DuplicateFact,
   MethodInvokeOptions,
   RemoveResult,
 } from '@corpus-relica/sdk-protocol';
