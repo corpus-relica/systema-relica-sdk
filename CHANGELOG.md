@@ -73,8 +73,8 @@ current systema-relica.
 ### Known platform issues (not SDK)
 
 - `physical-object-location`: Submit refuses `locate`. Relation 5138's
-  role 1 is "reference location" while its forward name is
-  "is located in".
+  base name puts the located thing first while its inherited role 1 is
+  "reference location" (systema-relica#1325).
 - `state-lifecycle`: `exitState` with `atMs` only writes nothing on a state
   that has no begin time. `setOccurrenceEnd` skips when there is no period to
   close (systema-relica#1323).
