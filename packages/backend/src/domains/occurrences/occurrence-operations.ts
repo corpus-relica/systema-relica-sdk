@@ -284,12 +284,12 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   // ============================================================
-  // Dual-perspective involvement writes (archivist #702)
+  // Involvement writes (archivist #702)
   //
   // `addInvolvement` / `removeInvolvement` are the generic primitives —
-  // they accept any involvement subtype via `involvementRelUid`. Both
-  // are also mounted on `sdk.physicalObjectOps` (PO-perspective); the
-  // two views produce the same underlying fact.
+  // they accept any involvement subtype via `involvementRelUid`. They are
+  // occurrence methods only (systema-relica#1302): there is no
+  // physical-object-side mount.
   //
   // `addParticipant` / `removeParticipant` remain as thin wrappers over
   // these primitives using `INVOLVEMENT_AS_PARTICIPANT` (5644).
@@ -516,8 +516,8 @@ export class OccurrenceOperations extends DomainOperations {
 
   // ============================================================
   // Time-Point Helpers (archivist #704)
-  // setOccurrenceBegin / setOccurrenceEnd are dual-mounted on State and
-  // Occurrence — the archivist dispatches on the target kind automatically.
+  // setOccurrenceBegin / setOccurrenceEnd are State (790123) methods;
+  // Occurrence, a subtype of State, has them too.
   // ============================================================
 
   /**
@@ -525,8 +525,8 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * Creates or updates the HAS_AS_START_POINT (1384) anchor of the entity's
    * OCCURRENCE_DURING_PERIOD (4872) relationship. Delegates to the archivist
-   * `setOccurrenceBegin` method — dual-registered on State and Occurrence, so
-   * `uid` may reference either kind.
+   * `setOccurrenceBegin` method — a State method that Occurrence (a subtype
+   * of State) has too, so `uid` may be either.
    *
    * @param uid - UID of the Occurrence or State to anchor
    * @param atMs - Epoch milliseconds marking the begin point
@@ -554,7 +554,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * Creates or updates the HAS_AS_END_POINT (1281) anchor of the entity's
    * OCCURRENCE_DURING_PERIOD (4872) relationship. Delegates to the archivist
-   * `setOccurrenceEnd` method — dual-registered on State and Occurrence.
+   * `setOccurrenceEnd` method — on State, and so on Occurrence too.
    *
    * @param uid - UID of the Occurrence or State to anchor
    * @param atMs - Epoch milliseconds marking the end point
@@ -597,7 +597,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * Returns an empty array for unanchored or point-only occurrences.
    *
-   * @param uid - UID of the occurrence (or state — dual-mounted at archivist)
+   * @param uid - UID of the occurrence (`getPeriod` is on Occurrence only)
    * @returns Flat array of hydrated entities (period + endpoints + values)
    */
   async getPeriod(uid: number): Promise<EntityData[]> {
