@@ -24,7 +24,6 @@ const COLOUR_KIND_UID = 550003;   // "colour" — qualified aspect kind
 const WIDTH_KIND_UID = 550464;    // "width" / "breadth" — quantified aspect kind
 const HEIGHT_KIND_UID = 550465;   // "height" — quantified aspect kind
 const CM_UNIT = 570399;           // centimeter UOM
-const SCALAR_RATIONAL = 928234;   // rational number with two decimals
 
 describe('getAspectsStructured Integration Tests', () => {
   let portalClient: IntegrationTestClient;
@@ -89,9 +88,7 @@ describe('getAspectsStructured Integration Tests', () => {
         WIDTH_KIND_UID,
         {
           value: 120,
-          scalarKind: SCALAR_RATIONAL,
           unit: CM_UNIT,
-          name: 'width-structured-test',
         }
       );
       widthAspectUid = result.aspectUid;
@@ -159,7 +156,6 @@ describe('getAspectsStructured Integration Tests', () => {
         COLOUR_KIND_UID,
         {
           qualification: qual.uid,
-          name: 'colour-structured-test',
         }
       );
       colourAspectUid = result.aspectUid;
@@ -229,7 +225,7 @@ describe('getAspectsStructured Integration Tests', () => {
       const widthResult = await sdk.physicalObjectOps.addAspect(
         tableUid,
         WIDTH_KIND_UID,
-        { value: 200, scalarKind: SCALAR_RATIONAL, unit: CM_UNIT, name: 'width-mixed' }
+        { value: 200, unit: CM_UNIT }
       );
       widthUid = widthResult.aspectUid;
       widthFUid = widthResult.factUid;
@@ -237,7 +233,7 @@ describe('getAspectsStructured Integration Tests', () => {
       const heightResult = await sdk.physicalObjectOps.addAspect(
         tableUid,
         HEIGHT_KIND_UID,
-        { value: 75, scalarKind: SCALAR_RATIONAL, unit: CM_UNIT, name: 'height-mixed' }
+        { value: 75, unit: CM_UNIT }
       );
       heightUid = heightResult.aspectUid;
       heightFUid = heightResult.factUid;
@@ -245,7 +241,7 @@ describe('getAspectsStructured Integration Tests', () => {
       const colourResult = await sdk.physicalObjectOps.addAspect(
         tableUid,
         COLOUR_KIND_UID,
-        { qualification: qual.uid, name: 'colour-mixed' }
+        { qualification: qual.uid }
       );
       colourUid = colourResult.aspectUid;
       colourFUid = colourResult.factUid;
@@ -325,7 +321,7 @@ describe('getAspectsStructured Integration Tests', () => {
       const result1 = await sdk.physicalObjectOps.addAspect(
         tableUid,
         WIDTH_KIND_UID,
-        { value: 120, scalarKind: SCALAR_RATIONAL, unit: CM_UNIT, name: 'reuse-width-1' }
+        { value: 120, unit: CM_UNIT }
       );
       aspect1Uid = result1.aspectUid;
       aspect1FactUid = result1.factUid;
@@ -360,7 +356,7 @@ describe('getAspectsStructured Integration Tests', () => {
       const result2 = await sdk.physicalObjectOps.addAspect(
         table2Uid,
         WIDTH_KIND_UID,
-        { value: 120, scalarKind: SCALAR_RATIONAL, unit: CM_UNIT, name: 'reuse-width-2' }
+        { value: 120, unit: CM_UNIT }
       );
       aspect2Uid = result2.aspectUid;
       aspect2FactUid = result2.factUid;

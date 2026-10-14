@@ -24,7 +24,6 @@ const WIDTH_ASPECT_KIND = 550464;
 const HEIGHT_ASPECT_KIND = 550465;
 
 // Scalar kinds for values
-const SCALAR_RATIONAL_TWO_DECIMALS = 928234;
 
 // Unit of measure UIDs
 const CM_UNIT = 570399;
@@ -78,9 +77,7 @@ describe('Physical Object Aspect Integration Tests', () => {
         WIDTH_ASPECT_KIND,
         {
           value: 120,
-          scalarKind: SCALAR_RATIONAL_TWO_DECIMALS,
           unit: CM_UNIT,
-          name: 'table-width',
         }
       );
 
@@ -181,7 +178,7 @@ describe('Physical Object Aspect Integration Tests', () => {
       const widthResult = await sdk.physicalObjectOps.addAspect(
         tableUid,
         WIDTH_ASPECT_KIND,
-        { value: 100, name: 'width-multi' }
+        { value: 100 }
       );
       widthUid = widthResult.aspectUid;
       widthFactUid = widthResult.factUid;
@@ -189,7 +186,7 @@ describe('Physical Object Aspect Integration Tests', () => {
       const heightResult = await sdk.physicalObjectOps.addAspect(
         tableUid,
         HEIGHT_ASPECT_KIND,
-        { value: 75, name: 'height-multi' }
+        { value: 75 }
       );
       heightUid = heightResult.aspectUid;
       heightFactUid = heightResult.factUid;
@@ -237,7 +234,7 @@ describe('Physical Object Aspect Integration Tests', () => {
       const result1 = await sdk.physicalObjectOps.addAspect(
         tableUid,
         WIDTH_ASPECT_KIND,
-        { value: 50, name: 'lifecycle-test' }
+        { value: 50 }
       );
       expect(result1.aspectUid).toBeGreaterThan(0);
 
@@ -256,7 +253,7 @@ describe('Physical Object Aspect Integration Tests', () => {
       const result2 = await sdk.physicalObjectOps.addAspect(
         tableUid,
         WIDTH_ASPECT_KIND,
-        { value: 60, name: 'lifecycle-test-2' }
+        { value: 60 }
       );
       expect(result2.aspectUid).toBeGreaterThan(0);
       expect(result2.aspectUid).not.toBe(result1.aspectUid);

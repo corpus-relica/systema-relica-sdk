@@ -8,7 +8,7 @@
  * Mirrors physical-object-aspects.test.ts structure.
  */
 
-import { ScalarKinds, QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
+import { QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -45,13 +45,12 @@ describe('StateOperations - Aspect Operations', () => {
   }
 
   describe('addAspect() quantitative → addQuantitativeAspect', () => {
-    it('should delegate to addQuantitativeAspect with default scalarKind', async () => {
+    it('should delegate to addQuantitativeAspect with only its own params', async () => {
       const { sdk, mockPortalClient } = createSdk();
 
       const result = await sdk.states.addAspect(STATE_UID, ASPECT_KIND_UID, {
         value: 500,
         unit: 920247, // celsius
-        name: 'temperature',
       });
 
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
@@ -62,30 +61,13 @@ describe('StateOperations - Aspect Operations', () => {
       expect(methodName).toBe('addQuantitativeAspect');
       expect(params.aspectKindUid).toBe(ASPECT_KIND_UID);
       expect(params.valueStr).toBe('500');
-      expect(params.scalarKind).toBe(ScalarKinds.RATIONAL_NUMBER);
       expect(params.unit).toBe(920247);
+      expect(Object.keys(params).sort()).toEqual(['aspectKindUid', 'unit', 'valueStr']);
       expect(params.collectionUid).toBeUndefined();
       expect(options).toEqual({ collectionUid: 100 });
 
       expect(result.aspectUid).toBe(MOCK_ASPECT_UID);
       expect(result.factUid).toBe(MOCK_FACT_UID);
-    });
-
-    it('should respect explicit scalarKind when provided', async () => {
-      const { sdk, mockPortalClient } = createSdk();
-      const CUSTOM_SCALAR_KIND = 999999;
-
-      await sdk.states.addAspect(STATE_UID, ASPECT_KIND_UID, {
-        value: 42,
-        scalarKind: CUSTOM_SCALAR_KIND,
-        unit: 920247,
-      });
-
-      const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(invokeCalls).toHaveLength(1);
-
-      const [, , , params] = invokeCalls[0].args;
-      expect(params.scalarKind).toBe(CUSTOM_SCALAR_KIND);
     });
   });
 
@@ -96,7 +78,6 @@ describe('StateOperations - Aspect Operations', () => {
 
       const result = await sdk.states.addAspect(STATE_UID, ASPECT_KIND_UID, {
         qualification: QUALIFICATION_UID,
-        name: 'sootiness',
       });
 
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');

@@ -1054,19 +1054,16 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @param aspectKindUid - UID of the aspect kind (e.g., 550464 for width)
    * @param data - Aspect data
    * @param data.value - Value for quantified aspects
-   * @param data.scalarKind - Scalar kind UID (rational number, integer, etc.)
    * @param data.unit - Unit of measure UID
+   * @param data.unitName - Unit name, when the unit is given by name
    * @param data.qualification - Qualification UID for qualified aspects
-   * @param data.name - Optional aspect name
    * @returns Created aspect UID and relation fact UID
    *
    * @example
    * // Add width aspect with value and unit
    * const result = await sdk.physicalObjects.addAspect(tableUid, 550464, {
    *   value: 120,
-   *   scalarKind: 928234,
    *   unit: 920245, // cm
-   *   name: 'width'
    * });
    * console.log(result.aspectUid, result.factUid);
    */
@@ -1075,11 +1072,9 @@ export class PhysicalObjectOperations extends DomainOperations {
     aspectKindUid: number,
     data: {
       value?: any;
-      scalarKind?: number;
       unit?: number;
       unitName?: string;
       qualification?: number;
-      name?: string;
     }
   ): Promise<{ aspectUid: number; factUid: number }> {
     return addAspectFn(this.operationContext, objectUid, aspectKindUid, data);

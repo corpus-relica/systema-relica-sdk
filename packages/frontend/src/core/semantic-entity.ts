@@ -652,11 +652,9 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       aspectKindUid: number,
       data: {
         value?: any;
-        scalarKind?: number;
         unit?: number;
         unitName?: string;
         qualification?: number;
-        name?: string;
       }
     ) {
       const command: EntityCommand = {
@@ -817,18 +815,16 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * in one archivist method call.
      *
      * @param aspectKindUid - UID of the aspect kind (e.g., sootiness)
-     * @param data - Aspect data (value + scalarKind + unit, OR qualification)
+     * @param data - Aspect data (value + unit, OR qualification)
      */
     async addAspectKind(
       this: SemanticEntity,
       aspectKindUid: number,
       data: {
         value?: any;
-        scalarKind?: number;
         unit?: number;
         unitName?: string;
         qualification?: number;
-        name?: string;
       }
     ): Promise<void> {
       const command: EntityCommand = {

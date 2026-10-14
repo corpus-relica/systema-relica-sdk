@@ -153,7 +153,7 @@ export class StateOperations extends DomainOperations {
    *
    * @param stateUid - UID of the state
    * @param aspectKindUid - UID of the aspect kind
-   * @param data - Aspect data (value + scalarKind + unit, OR qualification)
+   * @param data - Aspect data (value + unit, OR qualification)
    * @returns Created aspect UID and relation fact UID
    *
    * @example
@@ -165,7 +165,6 @@ export class StateOperations extends DomainOperations {
    * // Quantitative temporal aspect: state has temperature 500°C
    * await sdk.states.addAspect(stateUid, temperatureKindUid, {
    *   value: 500,
-   *   scalarKind: 928234,
    *   unit: 920247, // celsius
    * });
    */
@@ -174,11 +173,9 @@ export class StateOperations extends DomainOperations {
     aspectKindUid: number,
     data: {
       value?: any;
-      scalarKind?: number;
       unit?: number;
       unitName?: string;
       qualification?: number;
-      name?: string;
     }
   ): Promise<{ aspectUid: number; factUid: number }> {
     return addAspectFn(this.operationContext, stateUid, aspectKindUid, data);

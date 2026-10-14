@@ -5,10 +5,10 @@
  * Verifies that:
  * - Quantitative aspects call addQuantitativeAspect with correct params
  * - Qualified aspects call addQualifiedAspect with correct params
- * - Default scalarKind (RATIONAL_NUMBER) is applied when omitted
+ * - Only the method's own params are sent (no scalarKind or name)
  */
 
-import { ScalarKinds, QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
+import { QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -45,13 +45,12 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
   }
 
   describe('addAspect() quantitative → addQuantitativeAspect', () => {
-    it('should delegate to addQuantitativeAspect with default scalarKind', async () => {
+    it('should delegate to addQuantitativeAspect with only its own params', async () => {
       const { sdk, mockPortalClient } = createSdk();
 
       const result = await sdk.physicalObjectOps.addAspect(OBJECT_UID, ASPECT_KIND_UID, {
         value: 120,
         unit: 920245, // cm
-        name: 'width',
       });
 
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
@@ -62,31 +61,13 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
       expect(methodName).toBe('addQuantitativeAspect');
       expect(params.aspectKindUid).toBe(ASPECT_KIND_UID);
       expect(params.valueStr).toBe('120');
-      expect(params.scalarKind).toBe(ScalarKinds.RATIONAL_NUMBER);
       expect(params.unit).toBe(920245);
+      expect(Object.keys(params).sort()).toEqual(['aspectKindUid', 'unit', 'valueStr']);
       expect(params.collectionUid).toBeUndefined();
       expect(options).toEqual({ collectionUid: 100 });
 
       expect(result.aspectUid).toBe(MOCK_ASPECT_UID);
       expect(result.factUid).toBe(MOCK_FACT_UID);
-    });
-
-    it('should respect explicit scalarKind when provided', async () => {
-      const { sdk, mockPortalClient } = createSdk();
-      const CUSTOM_SCALAR_KIND = 999999;
-
-      await sdk.physicalObjectOps.addAspect(OBJECT_UID, ASPECT_KIND_UID, {
-        value: 42,
-        scalarKind: CUSTOM_SCALAR_KIND,
-        unit: 920245,
-        name: 'width',
-      });
-
-      const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
-      expect(invokeCalls).toHaveLength(1);
-
-      const [, , , params] = invokeCalls[0].args;
-      expect(params.scalarKind).toBe(CUSTOM_SCALAR_KIND);
     });
   });
 
@@ -97,7 +78,6 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
 
       const result = await sdk.physicalObjectOps.addAspect(OBJECT_UID, ASPECT_KIND_UID, {
         qualification: QUALIFICATION_UID,
-        name: 'color',
       });
 
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
