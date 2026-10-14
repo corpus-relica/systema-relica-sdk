@@ -70,11 +70,11 @@ describe('PortalClient.invokeMethod unwrap', () => {
       raw: { returnMap: { point: POINT_ENTITY.uid } },
     });
 
-    const result = await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'reanchor');
+    const result = await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'reanchorPoint');
 
     expect(mockPost).toHaveBeenCalledWith(
       '/method/invoke',
-      { entityUid: ENTITY_UID, methodName: 'reanchor', params: undefined },
+      { entityUid: ENTITY_UID, methodName: 'reanchorPoint', params: undefined },
       expect.anything()
     );
     expect(result.success).toBe(true);
