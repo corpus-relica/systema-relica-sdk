@@ -2908,14 +2908,6 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    */
   private async executePortalOperation(op: PortalOperation): Promise<any> {
     switch (op.type) {
-      case 'relate':
-        await this.portal.relate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
-        break;
-
-      case 'unrelate':
-        await this.portal.unrelate(op.token, op.lhUid, op.relTypeUid, op.rhUid);
-        break;
-
       case 'setName':
         await this.definitions.rename(op.entityUid, op.name);
         break;
