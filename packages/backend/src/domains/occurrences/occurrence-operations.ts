@@ -12,7 +12,7 @@ import {
   IS_SPECIALIZATION_OF,
   RemoveResult,
 } from '@corpus-relica/sdk-protocol';
-import { DomainOperations } from '../base/domain-operations';
+import { DomainOperations, WriteResult } from '../base/domain-operations';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
 import { extractResolvedEntities, mapResolvedToEntityData } from '../../utils/resolved-mapper';
 
@@ -643,6 +643,28 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   /**
+   * Record that this occurrence caused the beginning of a state:
+   * `occurrence > 4671 > state`.
+   *
+   * @returns The created fact UID(s)
+   */
+  async causeBeginOf(occurrenceUid: number, stateUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'causeBeginOf', { stateUid }, [stateUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
+   * Record that this occurrence caused the end of a state:
+   * `occurrence > 4672 > state`.
+   *
+   * @returns The created fact UID(s)
+   */
+  async causeEndOf(occurrenceUid: number, stateUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'causeEndOf', { stateUid }, [stateUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
    * Remove that this occurrence caused the beginning of a state
    *
    * Removes the occurrence's `self > =4671 > state` fact. Inverse of the
@@ -671,11 +693,37 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   // ============================================================
-  // Sequence reads (archivist #706)
+  // Sequence (archivist #706)
+  //
+  // 1388 "occurs before" ("is a predecessor in time of") is written
+  // predecessor first: `earlier > 1388 > later`. Since systema-relica#1333
+  // the readers read it that way too.
   // ============================================================
 
   /**
-   * Get occurrences that occur after this one (reverse 1388 `occurs after`).
+   * Record that this occurrence comes before another:
+   * `occurrence > 1388 > successor`.
+   *
+   * @returns The created fact UID(s)
+   */
+  async occursBefore(occurrenceUid: number, successorUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'occursBefore', { successorUid }, [successorUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
+   * Record that this occurrence comes after another:
+   * `predecessor > 1388 > occurrence`.
+   *
+   * @returns The created fact UID(s)
+   */
+  async occursAfter(occurrenceUid: number, predecessorUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'occursAfter', { predecessorUid }, [predecessorUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
+   * Get the occurrences that come after this one: `self > =1388 > *`.
    *
    * @param uid - UID of the occurrence
    * @returns Array of successor occurrence entities
@@ -692,7 +740,7 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   /**
-   * Get occurrences this one occurs after (forward 1388).
+   * Get the occurrences that come before this one: `* > =1388 > self`.
    *
    * @param uid - UID of the occurrence
    * @returns Array of predecessor occurrence entities
@@ -784,5 +832,38 @@ export class OccurrenceOperations extends DomainOperations {
       { involvementRelUid }
     );
     return extractResolvedEntities(response.data);
+  }
+
+  // ============================================================
+  // Triggering (systema-relica#1331)
+  //
+  // Mounted on creation or termination (1341), not on occurrence: both
+  // methods are invoked on an individual of a 1341 kind.
+  // ============================================================
+
+  /**
+   * Record that a creation or termination triggers another occurrence:
+   * `trigger > 2026 > target`.
+   *
+   * @param triggerUid - An individual creation or termination (1341)
+   * @param targetUid - The occurrence it triggers
+   * @returns The created fact UID(s)
+   */
+  async isTriggeringOf(triggerUid: number, targetUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(triggerUid, 'isTriggeringOf', { targetUid }, [targetUid]);
+    return { factUids: result?.createdFacts ?? [] };
+  }
+
+  /**
+   * Record that a creation or termination is triggered by another:
+   * `trigger > 2026 > occurrence`.
+   *
+   * @param occurrenceUid - An individual creation or termination (1341)
+   * @param triggerUid - What triggers it
+   * @returns The created fact UID(s)
+   */
+  async isTriggeredBy(occurrenceUid: number, triggerUid: number): Promise<WriteResult> {
+    const result = await this.invokeWrite(occurrenceUid, 'isTriggeredBy', { triggerUid }, [triggerUid]);
+    return { factUids: result?.createdFacts ?? [] };
   }
 }
