@@ -25,6 +25,9 @@ import {
   CollectionEmptied,
   CollectionDropped,
   CollectionRemoveOptions,
+  ModellingPayload,
+  ModelPreview,
+  SubmitModelResult,
 } from '@corpus-relica/sdk-protocol';
 
 /**
@@ -430,6 +433,25 @@ export class MockPortalAPIClient implements PortalAPIClient {
   ): Promise<CollectionDropped> {
     this.recordCall('dropCollection', [userToken, collectionUid, options, requestContext]);
     return { deletedCollection: { uid: collectionUid, name: 'mock' }, affectedFacts: { count: 0, action: 'deleted' } };
+  }
+
+  async previewModel(
+    userToken: string,
+    model: ModellingPayload,
+    requestContext?: PortalRequestContext
+  ): Promise<ModelPreview> {
+    this.recordCall('previewModel', [userToken, model, requestContext]);
+    return { modelType: model.modelType, facts: [], key: 'mock-preview-key' };
+  }
+
+  async submitModel(
+    userToken: string,
+    model: ModellingPayload,
+    previewKey?: string,
+    requestContext?: PortalRequestContext
+  ): Promise<SubmitModelResult> {
+    this.recordCall('submitModel', [userToken, model, previewKey, requestContext]);
+    return { outcome: 'written', preview: { modelType: model.modelType, facts: [] }, facts: [], factIds: [] };
   }
 
   async search(

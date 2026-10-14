@@ -47,6 +47,8 @@ export function createMockPortalClient(): jest.Mocked<PortalAPIClient> {
     collectionReferences: jest.fn(),
     emptyCollection: jest.fn(),
     dropCollection: jest.fn(),
+    previewModel: jest.fn(),
+    submitModel: jest.fn(),
     search: jest.fn(),
     listMethods: jest.fn(),
     dryRun: jest.fn(),

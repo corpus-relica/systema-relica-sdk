@@ -43,6 +43,9 @@ import {
   CollectionEmptied,
   CollectionDropped,
   CollectionRemoveOptions,
+  ModellingPayload,
+  ModelPreview,
+  SubmitModelResult,
 } from '@corpus-relica/sdk-protocol';
 import { createHash } from 'crypto';
 import { mapResolvedToEntityData } from '../utils/resolved-mapper';
@@ -58,6 +61,7 @@ import {
   MethodOperations,
   CollectionOperations,
   DefinitionOperations,
+  ModellingOperations,
   ScaleOperations,
 } from '../domains';
 
@@ -307,6 +311,21 @@ export interface PortalAPIClient {
     requestContext?: PortalRequestContext
   ): Promise<CollectionDropped>;
 
+  /** POST /model/preview: the facts a modelling payload would write. */
+  previewModel(
+    userToken: string,
+    model: ModellingPayload,
+    requestContext?: PortalRequestContext
+  ): Promise<ModelPreview>;
+
+  /** POST /model/submit: preview, check and write a modelling payload. */
+  submitModel(
+    userToken: string,
+    model: ModellingPayload,
+    previewKey?: string,
+    requestContext?: PortalRequestContext
+  ): Promise<SubmitModelResult>;
+
   /** GET /generalSearch/hybrid: things by name and meaning. */
   search(
     userToken: string,
@@ -418,6 +437,8 @@ export interface IBackendSDK {
   readonly collections: CollectionOperations;
   /** Names, classification, supertypes: rename, addAlias, reclassify, changeSupertype */
   readonly definitions: DefinitionOperations;
+  /** Modelling payloads: preview, then submit */
+  readonly modelling: ModellingOperations;
 
   // Core entity operations
   get(uid: number): Promise<EntityData>;
@@ -500,6 +521,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private _methods?: MethodOperations;
   private _collections?: CollectionOperations;
   private _definitions?: DefinitionOperations;
+  private _modelling?: ModellingOperations;
 
   // SDK-level caches for collection queries (separate from entity cache)
   private _uomsCache: UnitOfMeasure[] | null = null;
@@ -630,6 +652,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       this._definitions = new DefinitionOperations(this);
     }
     return this._definitions;
+  }
+
+  /**
+   * Modelling payloads: preview, then submit
+   */
+  get modelling(): ModellingOperations {
+    if (!this._modelling) {
+      this._modelling = new ModellingOperations(this);
+    }
+    return this._modelling;
   }
 
   /**
@@ -927,6 +959,23 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ) => this.executePortalWithRefresh(
         userToken,
         token => baseClient.dropCollection(token, collectionUid, options, resolveRequestContext(requestContextOverride))
+      ),
+      previewModel: (
+        userToken: string,
+        model: ModellingPayload,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.previewModel(token, model, resolveRequestContext(requestContextOverride))
+      ),
+      submitModel: (
+        userToken: string,
+        model: ModellingPayload,
+        previewKey?: string,
+        requestContextOverride?: PortalRequestContext
+      ) => this.executePortalWithRefresh(
+        userToken,
+        token => baseClient.submitModel(token, model, previewKey, resolveRequestContext(requestContextOverride))
       ),
       search: (
         userToken: string,

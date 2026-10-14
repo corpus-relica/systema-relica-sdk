@@ -19,3 +19,4 @@ export { ScaleOperations, SCALE_DEFAULT_SPEC } from './scales';
 export { MethodOperations } from './methods';
 export { CollectionOperations } from './collections';
 export { DefinitionOperations } from './definitions';
+export { ModellingOperations } from './modelling';

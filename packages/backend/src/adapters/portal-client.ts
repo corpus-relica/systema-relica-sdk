@@ -28,6 +28,9 @@ import {
   CollectionEmptied,
   CollectionDropped,
   CollectionRemoveOptions,
+  ModellingPayload,
+  ModelPreview,
+  SubmitModelResult,
 } from '@corpus-relica/sdk-protocol';
 import type {
   BackendAuthLoginInput,
@@ -646,12 +649,70 @@ export class PortalClient {
     return this.makeRequest('POST', '/fact/submit-batch', { facts }, userToken, true, requestContext);
   }
 
+  /**
+   * Preview the facts a modelling payload would write, writing nothing.
+   * Maps to POST /model/preview
+   *
+   * The model rides in the body's `model` (Portal answers 400 "Valid model
+   * data is required" otherwise) and must carry its `modelType`.
+   *
+   * @throws PortalRequestError when Portal refuses the payload
+   */
   async previewModel(
-    model: any,
     userToken: string,
+    model: ModellingPayload,
     requestContext?: PortalRequestContext
-  ): Promise<PortalResponse<any>> {
-    return this.makeRequest('POST', '/model/preview', model, userToken, true, requestContext);
+  ): Promise<ModelPreview> {
+    const response = await this.makeRequest<ModelPreview>(
+      'POST', '/model/preview', { model }, userToken, true, requestContext
+    );
+    return dataOrThrow(response, 'Model preview');
+  }
+
+  /**
+   * Preview, check and write one modelling payload, on the server.
+   * Maps to POST /model/submit (systema-relica#1261)
+   *
+   * Pass the preview's `key` as `previewKey` to refuse the submit if the
+   * facts changed since that preview. Every outcome is data: `written`,
+   * `refused` (with `reasons`) or `uncertain`. Portal answers `refused` and
+   * `uncertain` with `success: false`, so they're read from the failure
+   * body. When Portal's answer never arrives the write may have happened,
+   * so that is `uncertain` too.
+   *
+   * @throws PortalRequestError on a denial (403), no model or a bad
+   *   previewKey (400), or a session with no username (401)
+   */
+  async submitModel(
+    userToken: string,
+    model: ModellingPayload,
+    previewKey?: string,
+    requestContext?: PortalRequestContext
+  ): Promise<SubmitModelResult> {
+    const response = await this.makeRequest<SubmitModelResult>(
+      'POST',
+      '/model/submit',
+      { model, ...(previewKey != null && { previewKey }) },
+      userToken,
+      true,
+      requestContext,
+      { timeoutMs: SCRIPT_TIMEOUT_MS }
+    );
+
+    const outcome = (response.data as { outcome?: unknown } | undefined)?.outcome;
+    if (outcome === 'written' || outcome === 'refused' || outcome === 'uncertain') {
+      const { success: _success, ...result } = response.data as SubmitModelResult & { success?: boolean };
+      return result as SubmitModelResult;
+    }
+    if (!response.success && response.statusCode == null) {
+      return {
+        outcome: 'uncertain',
+        message:
+          `Portal's answer to the submit never arrived (${response.error}); ` +
+          'it may or may not have been written. Look the new things up before submitting again.',
+      };
+    }
+    throw new PortalRequestError(`Model submit failed: ${response.error}`, response.statusCode, response.data);
   }
 
   /**
