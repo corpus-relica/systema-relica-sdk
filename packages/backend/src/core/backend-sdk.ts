@@ -46,6 +46,7 @@ import {
   RelationOperations,
   InformationOperations,
   FactOperations,
+  MethodOperations,
   ScaleOperations,
 } from '../domains';
 
@@ -347,6 +348,8 @@ export interface IBackendSDK {
   readonly information: InformationOperations;
   readonly facts: FactOperations;
   readonly scales: ScaleOperations;
+  /** Dry runs and scripts on the method runtime */
+  readonly methods: MethodOperations;
 
   // Core entity operations
   get(uid: number): Promise<EntityData>;
@@ -425,6 +428,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private _information?: InformationOperations;
   private _facts?: FactOperations;
   private _scales?: ScaleOperations;
+  private _methods?: MethodOperations;
 
   // SDK-level caches for collection queries (separate from entity cache)
   private _uomsCache: UnitOfMeasure[] | null = null;
@@ -525,6 +529,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       this._facts = new FactOperations(this);
     }
     return this._facts;
+  }
+
+  /**
+   * Method runtime operations: dry runs and scripts
+   */
+  get methods(): MethodOperations {
+    if (!this._methods) {
+      this._methods = new MethodOperations(this);
+    }
+    return this._methods;
   }
 
   /**
