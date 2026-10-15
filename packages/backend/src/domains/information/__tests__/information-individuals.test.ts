@@ -2,9 +2,8 @@
  * InformationOperations — individual search unit tests (#179)
  *
  * searchIndividuals wraps portal.classified(970002, recursive) with a
- * client-side case-insensitive substring filter on lh_object_name —
- * mirroring the pattern sightcone's entity-resolution inlines today,
- * so sightcone#433 adoption is a drop-in.
+ * client-side case-insensitive substring filter on lh_object_name, so a
+ * consumer resolving information individuals by name doesn't inline it.
  */
 
 import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
