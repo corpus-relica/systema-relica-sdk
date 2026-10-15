@@ -36,7 +36,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
    */
   [QuintessentialTypes.ANYTHING]: {
     async setName(this: SemanticEntity, name: string) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.SET_NAME> = {
         type: EntityCommandType.SET_NAME,
         entityUid: this.getUid(),
         args: { name }
@@ -50,11 +50,11 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
    * OCCURRENCE - Event methods
    */
   [QuintessentialTypes.OCCURRENCE]: {
-    async addParticipant(this: SemanticEntity, participantUid: number, roleUid?: number) {
-      const command: EntityCommand = {
+    async addParticipant(this: SemanticEntity, participantUid: number) {
+      const command: EntityCommand<EntityCommandType.ADD_PARTICIPANT> = {
         type: EntityCommandType.ADD_PARTICIPANT,
         entityUid: this.getUid(),
-        args: { participantUid, roleUid }
+        args: { participantUid }
       };
 
       await this._sdk.executeCommand(command);
@@ -68,7 +68,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * the participant entity UID, not the participation fact UID.
      */
     async removeParticipant(this: SemanticEntity, participantUid: number) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.REMOVE_PARTICIPANT> = {
         type: EntityCommandType.REMOVE_PARTICIPANT,
         entityUid: this.getUid(),
         args: { participantUid }
@@ -78,37 +78,32 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
     },
 
     /**
-     * Set the period anchor of this occurrence.
+     * Set the period anchor of this occurrence (SET_OCCURRENCE_PERIOD).
      *
-     * @deprecated Prefer `SET_OCCURRENCE_PERIOD` / backend
-     *   `sdk.occurrences.setOccurrencePeriod(uid, beginMs, endMs)`. This
-     *   sends the deprecated `SET_PERIOD` alias which the backend routes
-     *   to the new primitive.
+     * @param beginMs - Epoch milliseconds of the period's begin
+     * @param endMs - Epoch milliseconds of the period's end
      */
-    async setPeriod(this: SemanticEntity, startMs: number, endMs: number) {
-      const command: EntityCommand = {
-        type: EntityCommandType.SET_PERIOD,
+    async setPeriod(this: SemanticEntity, beginMs: number, endMs: number) {
+      const command: EntityCommand<EntityCommandType.SET_OCCURRENCE_PERIOD> = {
+        type: EntityCommandType.SET_OCCURRENCE_PERIOD,
         entityUid: this.getUid(),
-        args: { startMs, endMs }
+        args: { beginMs, endMs }
       };
 
       await this._sdk.executeCommand(command);
     },
 
     /**
-     * Set the point-in-time anchor of this occurrence.
+     * Set the point-in-time anchor of this occurrence (SET_OCCURRENCE_POINT:
+     * the 4800 direct-point shape).
      *
-     * @deprecated Prefer `SET_OCCURRENCE_POINT` / backend
-     *   `sdk.occurrences.setOccurrencePoint(uid, atMs)`. This sends the
-     *   deprecated `SET_POINT_IN_TIME` alias which the backend routes to
-     *   the new primitive (4800 direct-point shape, not 7-fact degenerate
-     *   period).
+     * @param atMs - Epoch milliseconds of the point in time
      */
-    async setPointInTime(this: SemanticEntity, timeMs: number) {
-      const command: EntityCommand = {
-        type: EntityCommandType.SET_POINT_IN_TIME,
+    async setPointInTime(this: SemanticEntity, atMs: number) {
+      const command: EntityCommand<EntityCommandType.SET_OCCURRENCE_POINT> = {
+        type: EntityCommandType.SET_OCCURRENCE_POINT,
         entityUid: this.getUid(),
-        args: { timeMs }
+        args: { atMs }
       };
 
       await this._sdk.executeCommand(command);
@@ -241,7 +236,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * Updates the first information aspect's definition
      */
     async updateInformation(this: SemanticEntity, note: string) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.UPDATE_INFORMATION> = {
         type: EntityCommandType.UPDATE_INFORMATION,
         entityUid: this.getUid(),
         args: { note }
@@ -259,7 +254,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param atMs - Epoch milliseconds marking the begin point
      */
     async setBegin(this: SemanticEntity, atMs: number): Promise<void> {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.SET_OCCURRENCE_BEGIN> = {
         type: EntityCommandType.SET_OCCURRENCE_BEGIN,
         entityUid: this.getUid(),
         args: { atMs },
@@ -277,7 +272,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param atMs - Epoch milliseconds marking the end point
      */
     async setEnd(this: SemanticEntity, atMs: number): Promise<void> {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.SET_OCCURRENCE_END> = {
         type: EntityCommandType.SET_OCCURRENCE_END,
         entityUid: this.getUid(),
         args: { atMs },
@@ -339,7 +334,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
     },
 
     async setLocation(this: SemanticEntity, locationUid: number) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.SET_LOCATION> = {
         type: EntityCommandType.SET_LOCATION,
         entityUid: this.getUid(),
         args: { locationUid }
@@ -358,7 +353,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
     },
 
     async addPart(this: SemanticEntity, partUid: number) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.ADD_PART> = {
         type: EntityCommandType.ADD_PART,
         entityUid: this.getUid(),
         args: { partUid }
@@ -373,7 +368,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param partUid - UID of the part that is no longer part of this whole
      */
     async removePart(this: SemanticEntity, partUid: number) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.REMOVE_PART> = {
         type: EntityCommandType.REMOVE_PART,
         entityUid: this.getUid(),
         args: { partUid }
@@ -400,7 +395,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param targetUid - UID of the physical object this assembly connects to
      */
     async connect(this: SemanticEntity, targetUid: number) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.CONNECT> = {
         type: EntityCommandType.CONNECT,
         entityUid: this.getUid(),
         args: { targetUid }
@@ -479,7 +474,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param targetUid - UID of the thing at the other end of the connection
      */
     async disconnect(this: SemanticEntity, targetUid: number) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.DISCONNECT> = {
         type: EntityCommandType.DISCONNECT,
         entityUid: this.getUid(),
         args: { targetUid }
@@ -559,7 +554,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
 
     async putIn(this: SemanticEntity, itemUid: number) {
       const containerUid = this.getUid();
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.PUT_IN> = {
         type: EntityCommandType.PUT_IN,
         entityUid: containerUid,
         args: { itemUid, containerUid }
@@ -583,7 +578,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      */
     async takeOut(this: SemanticEntity, itemUid: number) {
       const containerUid = this.getUid();
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.TAKE_OUT> = {
         type: EntityCommandType.TAKE_OUT,
         entityUid: containerUid,
         args: { itemUid, containerUid }
@@ -602,7 +597,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
 
     async putInto(this: SemanticEntity, containerUid: number) {
       const itemUid = this.getUid();
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.PUT_IN> = {
         type: EntityCommandType.PUT_IN,
         entityUid: itemUid,
         args: { itemUid, containerUid }
@@ -626,7 +621,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      */
     async removeFrom(this: SemanticEntity, containerUid: number) {
       const itemUid = this.getUid();
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.TAKE_OUT> = {
         type: EntityCommandType.TAKE_OUT,
         entityUid: itemUid,
         args: { itemUid, containerUid }
@@ -644,7 +639,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
     },
 
     async unlocate(this: SemanticEntity) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.UNLOCATE> = {
         type: EntityCommandType.UNLOCATE,
         entityUid: this.getUid(),
         args: {}
@@ -662,7 +657,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
     },
 
     async removeFromLocation(this: SemanticEntity, locationUid: number) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.REMOVE_FROM_LOCATION> = {
         type: EntityCommandType.REMOVE_FROM_LOCATION,
         entityUid: this.getUid(),
         args: { locationUid }
@@ -689,7 +684,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         qualification?: number;
       }
     ) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.ADD_ASPECT> = {
         type: EntityCommandType.ADD_ASPECT,
         entityUid: this.getUid(),
         args: { aspectKindUid, data }
@@ -704,7 +699,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param aspectUid - UID of the aspect to remove
      */
     async removeAspect(this: SemanticEntity, aspectUid: number) {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.REMOVE_ASPECT> = {
         type: EntityCommandType.REMOVE_ASPECT,
         entityUid: this.getUid(),
         args: { aspectUid }
@@ -728,7 +723,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @returns UID of newly created state
      */
     async createState(this: SemanticEntity): Promise<number> {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.CREATE_STATE> = {
         type: EntityCommandType.CREATE_STATE,
         entityUid: this.getUid(),
         args: {}
@@ -769,7 +764,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       stateKindUid: number,
       options?: { beginAtMs?: number }
     ): Promise<number> {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.ENTER_STATE> = {
         type: EntityCommandType.ENTER_STATE,
         entityUid: this.getUid(),
         args: {
@@ -803,7 +798,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param aspectUid - UID of aspect to add
      */
     async addAspect(this: SemanticEntity, aspectUid: number): Promise<void> {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.ADD_ASPECT_TO_ENTITY> = {
         type: EntityCommandType.ADD_ASPECT_TO_ENTITY,
         entityUid: this.getUid(),
         args: { aspectUid }
@@ -822,7 +817,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param newStateUid - UID of successor state
      */
     async succeedWith(this: SemanticEntity, newStateUid: number): Promise<void> {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.SUCCEED_STATE> = {
         type: EntityCommandType.SUCCEED_STATE,
         entityUid: this.getUid(),
         args: { newStateUid }
@@ -864,7 +859,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
         qualification?: number;
       }
     ): Promise<void> {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.STATE_ADD_ASPECT_KIND> = {
         type: EntityCommandType.STATE_ADD_ASPECT_KIND,
         entityUid: this.getUid(),
         args: { aspectKindUid, data }
@@ -882,7 +877,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * @param aspectUid - UID of the aspect to remove
      */
     async removeAspect(this: SemanticEntity, aspectUid: number): Promise<void> {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.STATE_REMOVE_ASPECT> = {
         type: EntityCommandType.STATE_REMOVE_ASPECT,
         entityUid: this.getUid(),
         args: { aspectUid }
@@ -931,7 +926,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       viaOccurrenceUid: number,
       options?: { atMs?: number }
     ): Promise<void> {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.TRANSITION_STATE> = {
         type: EntityCommandType.TRANSITION_STATE,
         entityUid: this.getUid(),
         args: {
@@ -965,7 +960,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       this: SemanticEntity,
       options?: { atMs?: number; viaOccurrenceUid?: number }
     ): Promise<void> {
-      const command: EntityCommand = {
+      const command: EntityCommand<EntityCommandType.EXIT_STATE> = {
         type: EntityCommandType.EXIT_STATE,
         entityUid: this.getUid(),
         args: {

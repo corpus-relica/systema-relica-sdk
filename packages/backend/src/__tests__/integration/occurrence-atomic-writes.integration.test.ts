@@ -136,17 +136,24 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
       );
       testEntityUids.push(occUid);
 
-      const factUid = await sdk.occurrences.addParticipant(occUid, personUid);
-      expect(factUid).toBeGreaterThan(0);
+      const { factUids } = await sdk.occurrences.addParticipant(occUid, personUid);
+      expect(factUids.length).toBeGreaterThan(0);
 
       const beforeRemove = await sdk.occurrences.getParticipants(occUid);
       expect(beforeRemove.map((p) => p._uid)).toContain(personUid);
 
       // New signature: (occurrenceUid, participantUid), NOT (factUid)
-      await sdk.occurrences.removeParticipant(occUid, personUid);
+      const { removed } = await sdk.occurrences.removeParticipant(occUid, personUid);
+      // It answers the participation it removed (#193, systema-relica#1343)
+      expect(removed).toHaveLength(1);
+      expect(removed[0]).toMatchObject({ lh: { _uid: occUid }, rh: { _uid: personUid } });
+      expect(factUids).toContain(removed[0]._factUid);
 
       const afterRemove = await sdk.occurrences.getParticipants(occUid);
       expect(afterRemove.map((p) => p._uid)).not.toContain(personUid);
+
+      // Nothing left to remove: answers nothing, doesn't fail
+      await expect(sdk.occurrences.removeParticipant(occUid, personUid)).resolves.toEqual({ removed: [] });
     }, 30000);
   });
 
@@ -246,7 +253,13 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
       const before = await sdk.occurrences.getInvolvements(occUid, IS_INVOLVED_IN);
       expect(before.map((e) => e._uid)).toContain(poUid);
 
-      await sdk.occurrences.removeInvolvement(occUid, poUid, IS_INVOLVED_IN);
+      const { removed } = await sdk.occurrences.removeInvolvement(occUid, poUid, IS_INVOLVED_IN);
+      expect(removed).toHaveLength(1);
+      expect(removed[0]).toMatchObject({
+        lh: { _uid: occUid },
+        rel: { _uid: IS_INVOLVED_IN },
+        rh: { _uid: poUid },
+      });
 
       const after = await sdk.occurrences.getInvolvements(occUid, IS_INVOLVED_IN);
       expect(after.map((e) => e._uid)).not.toContain(poUid);

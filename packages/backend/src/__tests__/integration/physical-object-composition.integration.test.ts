@@ -246,8 +246,8 @@ describe('Physical Object Composition Integration Tests', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.data.removed).toHaveLength(1);
-      expect(result.data.removed[0].lh._uid).toBe(cylinderUid);
+      expect(result.data?.removed).toHaveLength(1);
+      expect(result.data?.removed[0].lh._uid).toBe(cylinderUid);
       expect(engineEvents).toHaveLength(1);
       expect(engineEvents[0].type).toBe(EntityEventType.UPDATED);
     });

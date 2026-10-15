@@ -123,8 +123,9 @@ with nested value structures and units of measure.
 The SDK uses a **Producer-Consumer** architecture with command/event messaging:
 
 1. **Commands** (frontend → backend): Requests to modify entities
-   - `EntityCommandType`: SET_NAME, ADD_PARTICIPANT, SET_PERIOD, etc.
-   - Commands are executed by backend, translated to Portal API operations
+   - `EntityCommandType`: SET_NAME, ADD_PARTICIPANT, REMOVE_PART, etc.
+   - The backend's `execute()` runs each command's handler, a domain
+     operation (see "Commands and Their Answers")
 
 2. **Events** (backend → frontend): Notifications of state changes
    - `EntityEventType`: CREATED, UPDATED, DELETED, REFRESHED
@@ -240,10 +241,46 @@ When adding tests:
 
 ### Adding a New Command
 
-1. Define command type in `packages/protocol/src/commands.ts`
-2. Add command translator in `packages/backend/src/core/backend-sdk.ts`
-3. Add behavior method in `packages/frontend/src/core/behavior-registry.ts`
-4. Rebuild all: `yarn build:all`
+1. In `packages/protocol/src/commands.ts`, add the `EntityCommandType`
+   member, its `CommandArgs` entry and its `CommandResultData` entry.
+2. Add its handler to `commandHandlers` in
+   `packages/backend/src/core/backend-sdk.ts`. Until it has one, the backend
+   doesn't compile.
+3. Add the behavior method in `packages/frontend/src/core/semantic-entity.ts`,
+   building an `EntityCommand<EntityCommandType.X>`.
+4. Add its row to the `CASES` table in `command-translation.test.ts`, which
+   also doesn't compile without it.
+5. Rebuild all: `yarn build:all`
+
+### Commands and Their Answers
+
+A command is the browser's write: a `SemanticEntity` behavior builds an
+`EntityCommand`, the frontend POSTs it to the host's `/entities/commands`,
+and the host calls the backend's `sdk.execute(command)`. Server code calls
+the domain operations (`sdk.physicalObjectOps.*`) directly instead.
+
+Protocol types both ends of every command (#193):
+- `CommandArgs[T]`: what it takes. `EntityCommand<T>` carries it, and a bare
+  `EntityCommand` is the union, so `switch (command.type)` narrows `args`.
+- `CommandResultData[T]`: what it answers as `CommandResult<T>.data`.
+
+The backend's `commandHandlers` is a mapped type over both maps, so a
+missing handler, or one answering the wrong shape, doesn't compile. The
+frontend's `executeCommand<T>` answers `CommandResultData[T]`, and the
+behavior suites' `MockBackendConnection` (`__tests__/utils/mock-backend.ts`)
+only accepts mocked answers of that type.
+
+Every command answers by one rule:
+
+| The command… | answers | e.g. |
+|---|---|---|
+| creates a thing | its UID, named | CREATE_OCCURRENCE `{ occurrenceUid }`, CREATE_STATE `{ stateUid }` |
+| relates | the facts it wrote | ADD_PART, CONNECT, PUT_IN `{ factUid }`; ADD_INVOLVEMENT `{ factUids }` |
+| removes | `{ removed: ResolvedFact[] }` | REMOVE_PART, UNLOCATE, REMOVE_PARTICIPANT |
+| does anything else | no `data` | SET_NAME, UPDATE_INFORMATION |
+
+A command arriving untyped over HTTP with an unknown `type` answers
+`{ success: false, error: "Command type 'x' not implemented" }`.
 
 ### Entity Fetching
 
@@ -350,6 +387,12 @@ fails for want of something to remove.
 | `states.unrelateCause(effectUid, causeUid)` | the effect | `cause > =1922 > effect` |
 | `occurrences.removeCauseBeginOf(occUid, stateUid)` | the occurrence | `occ > =4671 > state` |
 | `occurrences.removeCauseEndOf(occUid, stateUid)` | the occurrence | `occ > =4672 > state` |
+| `occurrences.removeInvolvement(occUid, objectUid, relUid)` | the occurrence | `occ > =relUid > object` |
+| `occurrences.removeParticipant(occUid, participantUid)` | the occurrence | `occ > =5644 > participant` |
+| `physicalObjectOps.removeFromLocation(objectUid, locationUid)` | the object | `object > =5138 > location` |
+| `physicalObjectOps.unlocate(objectUid)` | the object | `object > =5138 > *`, every location |
+
+The last four answer `removed` since systema-relica#1343 (#193).
 
 Domain removes invalidate both ends' caches. The commands carry the other
 thing too:

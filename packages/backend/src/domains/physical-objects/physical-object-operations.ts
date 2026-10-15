@@ -9,6 +9,7 @@ import {
   EntityData,
   QuintessentialTypes,
   RemoveResult,
+  ResolvedFact,
   IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
@@ -21,10 +22,6 @@ import {
   AspectOperationsContext,
   StructuredAspect,
 } from './aspects';
-import {
-  unlocate as unlocateFn,
-  LocationOperationsContext,
-} from './location';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
 
 /** Keep only entities classified under `kindUid` (all when not given). */
@@ -43,7 +40,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Get operation context for delegating to standalone functions
    */
-  private get operationContext(): LocationOperationsContext & AspectOperationsContext {
+  private get operationContext(): AspectOperationsContext {
     return {
       sdk: this.sdk,
       portal: this.portal,
@@ -355,22 +352,26 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @param assemblyUid - UID of the connection assembly (a 340022 individual)
    * @param targetUid - UID of the physical object it connects to
-   * @returns Promise that resolves when the connection is created
+   * @returns The connection fact written
    *
    * @example
    * // A flange joining a pump and a pipe
    * await sdk.physicalObjectOps.connect(flangeUid, pumpUid);
    * await sdk.physicalObjectOps.connect(flangeUid, pipeUid);
    */
-  async connect(assemblyUid: number, targetUid: number): Promise<void> {
+  async connect(assemblyUid: number, targetUid: number): Promise<{ factUid: number }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { targetUid };
 
-    await this.portal.invokeMethod(token, assemblyUid, 'connect', params, undefined, { collectionUid });
+    const response = await this.portal.invokeMethod(token, assemblyUid, 'connect', params, undefined, { collectionUid });
 
     // Invalidate cache for both entities since their relations changed
     await this.sdk.invalidateCache(assemblyUid);
     await this.sdk.invalidateCache(targetUid);
+
+    return {
+      factUid: response.data?.createdFacts?.[0] ?? 0,
+    };
   }
 
   /**
@@ -832,35 +833,45 @@ export class PhysicalObjectOperations extends DomainOperations {
   /**
    * Remove all location relations for an object
    *
-   * Removes every IS_LOCATED_IN relationship for the given object.
+   * Removes every IS_LOCATED_IN (5138) relationship for the given object:
+   * `removeFromLocation` for each location `getLocation` answers.
    *
    * @param objectUid - UID of the object entity
-   * @returns Promise that resolves when relationships are removed
+   * @returns The location facts removed, from every location; empty when it
+   *   was located nowhere
    *
    * @example
-   * await sdk.physicalObjects.unlocate(deskUid);
+   * const { removed } = await sdk.physicalObjectOps.unlocate(deskUid);
    */
-  async unlocate(objectUid: number): Promise<void> {
-    return unlocateFn(this.operationContext, objectUid);
+  async unlocate(objectUid: number): Promise<RemoveResult> {
+    const { token } = this.getMethodInvocationContext();
+    const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
+
+    const removed: ResolvedFact[] = [];
+    for (const location of extractResolvedEntities(response.data)) {
+      const result = await this.removeFromLocation(objectUid, location._uid as number);
+      removed.push(...result.removed);
+    }
+    return { removed };
   }
 
   /**
    * Remove a specific location relation from a physical object
    *
    * Unlike `unlocate()` which removes ALL locations, this targets a specific
-   * location relationship. The archivist method queries for the fact relating
-   * the entity to the given locationUid via 5138 and deprecates it.
+   * location relationship: `object > =5138 > location` (exact, not its
+   * subtypes such as containment).
    *
    * @param objectUid - UID of the located object
    * @param locationUid - UID of the location to remove from
-   * @returns Promise that resolves when the relationship is removed
+   * @returns The location facts removed; empty when it wasn't located there
+   *   (systema-relica#1343)
    *
    * @example
-   * await sdk.physicalObjects.removeFromLocation(deskUid, officeUid);
+   * const { removed } = await sdk.physicalObjectOps.removeFromLocation(deskUid, officeUid);
    */
-  async removeFromLocation(objectUid: number, locationUid: number): Promise<void> {
-    const token = this.sdk._resolveAuthContext().token;
-    await this.portal.invokeMethod(token, objectUid, 'removeFromLocation', { locationUid });
+  async removeFromLocation(objectUid: number, locationUid: number): Promise<RemoveResult> {
+    return this.invokeRemove(objectUid, 'removeFromLocation', { locationUid }, locationUid);
   }
 
   /**

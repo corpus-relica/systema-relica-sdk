@@ -1,4 +1,4 @@
-import { EntityCommandType, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import { EntityCommand, EntityCommandType, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 import { RelicaFrontendSDK } from '../core/frontend-sdk';
 
 function createResponse(status: number, body: any = {}) {
@@ -43,7 +43,7 @@ describe('Frontend executeCommand', () => {
     });
   });
 
-  const command = {
+  const command: EntityCommand<EntityCommandType.REMOVE_PART> = {
     type: EntityCommandType.REMOVE_PART,
     entityUid: PUMP_UID,
     args: { partUid: IMPELLER_UID },

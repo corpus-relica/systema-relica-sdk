@@ -20,6 +20,7 @@ export function createTestPortalClient(config?: {
   subtypesData?: Record<number, any[]>;
   invokeMethodResult?: { success: boolean; data?: MethodInvokeResult; error?: string };
   invokeMethodResults?: Record<string, { success: boolean; data?: MethodInvokeResult; error?: string }>;
+  relateResult?: { success: boolean; data?: { success: boolean; fact?: Fact }; error?: string };
 }): MockPortalAPIClient {
   return createMockPortalClient(config);
 }

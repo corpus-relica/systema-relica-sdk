@@ -397,21 +397,20 @@ export class OccurrenceOperations extends DomainOperations {
    * @param occurrenceUid - UID of the occurrence
    * @param objectUid - UID of the object being disinvolved
    * @param involvementRelUid - UID of the involvement subtype relation to remove
+   * @returns The involvement facts removed (`=involvementRelUid`, exact); empty
+   *   when there was none (systema-relica#1343)
    */
   async removeInvolvement(
     occurrenceUid: number,
     objectUid: number,
     involvementRelUid: number
-  ): Promise<void> {
-    const { token } = this.getMethodInvocationContext();
-
-    await this.portal.invokeMethod(token, occurrenceUid, 'removeInvolvement', {
-      objectUid,
-      involvementRelUid,
-    });
-
-    await this.sdk.invalidateCache(occurrenceUid);
-    await this.sdk.invalidateCache(objectUid);
+  ): Promise<RemoveResult> {
+    return this.invokeRemove(
+      occurrenceUid,
+      'removeInvolvement',
+      { objectUid, involvementRelUid },
+      objectUid
+    );
   }
 
   /**
@@ -420,18 +419,13 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @param occurrenceUid - UID of the occurrence
    * @param participantUid - UID of the participant entity
-   * @returns Fact UID of the created relation, or 0 if none created
+   * @returns The facts written, as `addInvolvement` answers them
    */
   async addParticipant(
     occurrenceUid: number,
     participantUid: number
-  ): Promise<number> {
-    const result = await this.addInvolvement(
-      occurrenceUid,
-      participantUid,
-      INVOLVEMENT_AS_PARTICIPANT
-    );
-    return result.factUids[0] ?? 0;
+  ): Promise<{ factUids: number[] }> {
+    return this.addInvolvement(occurrenceUid, participantUid, INVOLVEMENT_AS_PARTICIPANT);
   }
 
   /**
@@ -445,16 +439,13 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @param occurrenceUid - UID of the occurrence
    * @param participantUid - UID of the participant to remove
+   * @returns The participation facts removed; empty when there was none
    */
   async removeParticipant(
     occurrenceUid: number,
     participantUid: number
-  ): Promise<void> {
-    await this.removeInvolvement(
-      occurrenceUid,
-      participantUid,
-      INVOLVEMENT_AS_PARTICIPANT
-    );
+  ): Promise<RemoveResult> {
+    return this.removeInvolvement(occurrenceUid, participantUid, INVOLVEMENT_AS_PARTICIPANT);
   }
 
   /**

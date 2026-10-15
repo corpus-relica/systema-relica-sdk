@@ -123,6 +123,7 @@ describe('Physical Object Connection Integration Tests', () => {
       });
 
       expect(result.success).toBe(true);
+      expect(result.data?.factUid).toBeGreaterThan(0);
       expect(uidsOf(await sdk.physicalObjectOps.getConnected(flangeUid))).toContain(tankUid);
       expect(flangeEvents).toHaveLength(1);
       expect(flangeEvents[0].type).toBe(EntityEventType.UPDATED);
@@ -137,8 +138,8 @@ describe('Physical Object Connection Integration Tests', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.data.removed).toHaveLength(1);
-      expect(result.data.removed[0].rh._uid).toBe(tankUid);
+      expect(result.data?.removed).toHaveLength(1);
+      expect(result.data?.removed[0].rh._uid).toBe(tankUid);
       expect(flangeEvents).toHaveLength(1);
       expect(flangeEvents[0].type).toBe(EntityEventType.UPDATED);
       expect(flangeEvents[0].entityUid).toBe(flangeUid);
