@@ -424,7 +424,22 @@ Two errors are thrown:
 - **`PortalRequestError`** (`statusCode`, `body`) comes from every other
   data-answering call.
 
-The token refresh-and-retry keys on status 401 only.
+`PortalAPIClient.invokeMethod` answers the bare `MethodInvokeResult`
+(`createdFacts`, `entities`, `returnMap`, …). It never answers a refusal,
+only throws one (#195): `MethodInvokeError`, or
+`MethodRuntimeUnavailableError` when Portal has no method runtime (404). A
+custom adapter must throw the same way. In tests, refuse an invoke by
+configuring the mock with an `Error`, which it throws:
+
+```typescript
+const portal = createTestPortalClient({
+  invokeMethodResults: { connect: new MethodInvokeError('Refused', 'connect', flangeUid, 422) },
+});
+```
+
+The token refresh-and-retry keys on status 401 only. It refreshes on a
+thrown 401, and on a resolved `{ success: false, statusCode: 401 }` from the
+calls that answer their failures (`queryExecute`, `relate`, …).
 
 ### Scripts: Several Method Calls, All or Nothing
 

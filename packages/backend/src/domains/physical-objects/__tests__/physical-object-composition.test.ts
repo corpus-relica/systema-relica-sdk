@@ -29,17 +29,14 @@ function mockResolved(uid: number, name: string, taxonomy: number[] = []): Resol
 }
 
 function resolvedResponse(entities: ResolvedEntity[]) {
-  return {
-    success: true as const,
-    data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
-  };
+  return { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] };
 }
 
 describe('PhysicalObjectOperations - Composition Operations', () => {
   describe('makePartOf()', () => {
     it('should call portal.invokeMethod with correct arguments', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { createdFacts: [90002] } },
+        invokeMethodResult: { createdFacts: [90002] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -59,7 +56,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
   describe('addPart()', () => {
     it('should delegate to makePartOf with reversed args', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { createdFacts: [90003] } },
+        invokeMethodResult: { createdFacts: [90003] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -82,10 +79,7 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
         rh: { _uid: CAR_UID, name: 'Car' },
       };
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { deletedFacts: [99002], returnMap: { removed: [removedFact] } },
-        },
+        invokeMethodResult: { deletedFacts: [99002], returnMap: { removed: [removedFact] } },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);

@@ -8,6 +8,7 @@
  * stale.
  */
 
+import { MethodInvokeResult } from '@corpus-relica/sdk-protocol';
 import { InMemoryCacheAdapter } from '../adapters/cache-adapter';
 import { RelicaBackendSDK } from '../core/backend-sdk';
 import { createTestPortalClient, createTestPubSubAdapter } from './utils/test-helpers';
@@ -35,15 +36,14 @@ describe('InMemoryCacheAdapter.invalidate', () => {
   });
 
   it('a scoped SDK reads fresh data after invalidating', async () => {
-    const entity = (name: string) => ({
-      success: true,
-      data: { entities: [{ uid: 42, quintType: 'physicalObject', nature: 'individual', model: { _uid: 42, name } }] },
+    const entity = (name: string): MethodInvokeResult => ({
+      entities: [{ uid: 42, quintType: 'physicalObject', nature: 'individual', model: { _uid: 42, name } }],
     });
     const mockPortal = createTestPortalClient({});
     const invoke = jest
       .spyOn(mockPortal, 'invokeMethod')
-      .mockResolvedValueOnce(entity('before') as any)
-      .mockResolvedValueOnce(entity('after') as any);
+      .mockResolvedValueOnce(entity('before'))
+      .mockResolvedValueOnce(entity('after'));
     const sdk = new RelicaBackendSDK(mockPortal, new InMemoryCacheAdapter(), createTestPubSubAdapter()).withToken(
       TEST_USER_TOKEN
     );

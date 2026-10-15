@@ -76,13 +76,10 @@ describe('Core Primitive Operations', () => {
     it('should create entity classified as kind with complete fact structure', async () => {
       // Mock kind lookup via getEntity resolution layer
       mockPortal.invokeMethod.mockResolvedValue({
-        success: true,
-        data: {
-          createdFacts: [] as number[],
-          deletedFacts: [] as number[],
-          entities: [{ uid: STATE_KIND._uid, quintType: 'physicalObject' as const, nature: 'kind' as const, model: STATE_KIND }],
-          facts: [],
-        },
+        createdFacts: [] as number[],
+        deletedFacts: [] as number[],
+        entities: [{ uid: STATE_KIND._uid, quintType: 'physicalObject' as const, nature: 'kind' as const, model: STATE_KIND }],
+        facts: [],
       });
 
       // Mock batch submission
@@ -146,13 +143,10 @@ describe('Core Primitive Operations', () => {
 
     it('should use temp UID in range 1-99', async () => {
       mockPortal.invokeMethod.mockResolvedValue({
-        success: true,
-        data: {
-          createdFacts: [] as number[],
-          deletedFacts: [] as number[],
-          entities: [{ uid: STATE_KIND._uid, quintType: 'physicalObject' as const, nature: 'kind' as const, model: STATE_KIND }],
-          facts: [],
-        },
+        createdFacts: [] as number[],
+        deletedFacts: [] as number[],
+        entities: [{ uid: STATE_KIND._uid, quintType: 'physicalObject' as const, nature: 'kind' as const, model: STATE_KIND }],
+        facts: [],
       });
 
       mockPortal.submitBatch.mockResolvedValue({
@@ -173,13 +167,10 @@ describe('Core Primitive Operations', () => {
 
     it('should set effective_from to current ISO timestamp', async () => {
       mockPortal.invokeMethod.mockResolvedValue({
-        success: true,
-        data: {
-          createdFacts: [] as number[],
-          deletedFacts: [] as number[],
-          entities: [{ uid: STATE_KIND._uid, quintType: 'physicalObject' as const, nature: 'kind' as const, model: STATE_KIND }],
-          facts: [],
-        },
+        createdFacts: [] as number[],
+        deletedFacts: [] as number[],
+        entities: [{ uid: STATE_KIND._uid, quintType: 'physicalObject' as const, nature: 'kind' as const, model: STATE_KIND }],
+        facts: [],
       });
 
       mockPortal.submitBatch.mockResolvedValue({

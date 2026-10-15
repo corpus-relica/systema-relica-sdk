@@ -2,6 +2,30 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 6.0.0 — unreleased
+
+### Breaking (#195)
+
+**`PortalAPIClient.invokeMethod` answers the method's result, and a refusal
+is only ever thrown.** It was typed `{ success: boolean; data?; error? }`,
+but the SDK's own `PortalClient` never answered `success: false`: it threw
+`MethodInvokeError` (with `statusCode`) or `MethodRuntimeUnavailableError`.
+The type now says so: `invokeMethod(...): Promise<MethodInvokeResult>`.
+- Code calling `invokeMethod` reads the result directly:
+  `response.data?.createdFacts` becomes `result.createdFacts`. Drop any
+  `!response.success` check after an invoke; it never ran. Catch
+  `MethodInvokeError` instead.
+- A custom adapter implementing `PortalAPIClient` returns the bare
+  `MethodInvokeResult`, and throws `MethodInvokeError` with Portal's status
+  for a refusal instead of resolving `success: false`.
+- `returnedUidOf` takes a `MethodInvokeResult`, no longer `undefined`.
+
+**The mock Portal adapter refuses by throwing.** `invokeMethodResult` and
+`invokeMethodResults` take a `MethodInvokeResult` (no wrapper), or an
+`Error`, which the mock throws. They no longer accept `{ success, data }`.
+The test token-refresh cases use a thrown 401, plus a resolved 401 from
+`queryExecute`, which really answers its failures.
+
 ## 5.0.0 — 2026-10-15
 
 ### Breaking (#193)

@@ -11,6 +11,7 @@ import {
   CommandResultData,
   EntityCommand,
   EntityCommandType,
+  MethodInvokeError,
   ResolvedFact,
 } from '@corpus-relica/sdk-protocol';
 import {
@@ -33,10 +34,7 @@ const REMOVED_FACT: ResolvedFact = {
 
 function createSdk() {
   const mockPortalClient = createTestPortalClient({
-    invokeMethodResult: {
-      success: true,
-      data: { deletedFacts: [REMOVED_FACT._factUid], returnMap: { removed: [REMOVED_FACT] } },
-    },
+    invokeMethodResult: { deletedFacts: [REMOVED_FACT._factUid], returnMap: { removed: [REMOVED_FACT] } },
   });
   const sdk = new RelicaBackendSDK(
     mockPortalClient,
@@ -143,30 +141,21 @@ describe('execute() answers each command\'s CommandResultData', () => {
     const mockPortalClient = createTestPortalClient({
       // Every write answers these; each handler reads what it needs
       invokeMethodResult: {
-        success: true,
-        data: {
-          entityUid: NEW_UID,
-          createdFacts: WRITTEN,
-          deletedFacts: [REMOVED_FACT._factUid],
-          returnMap: { removed: [REMOVED_FACT] },
-        },
+        entityUid: NEW_UID,
+        createdFacts: WRITTEN,
+        deletedFacts: [REMOVED_FACT._factUid],
+        returnMap: { removed: [REMOVED_FACT] },
       },
       invokeMethodResults: {
         getLocation: {
-          success: true,
-          data: {
-            entities: [
-              { uid: LOCATION_UID, quintType: 'physical object', nature: 'individual', model: { _uid: LOCATION_UID } },
-            ],
-          } as any,
+          entities: [
+            { uid: LOCATION_UID, quintType: 'physicalObject', nature: 'individual', model: { _uid: LOCATION_UID } },
+          ],
         },
         getEntity: {
-          success: true,
-          data: {
-            entities: [
-              { uid: 790123, quintType: 'state', nature: 'kind', model: { _uid: 790123, name: { value: 'state' } } },
-            ],
-          } as any,
+          entities: [
+            { uid: 790123, quintType: 'state', nature: 'kind', model: { _uid: 790123, name: { value: 'state' } } },
+          ],
         },
       },
       relateResult: { success: true, data: { success: true, fact: { fact_uid: RELATED_FACT_UID } as any } },
@@ -347,10 +336,10 @@ describe('execute() answers each command\'s CommandResultData', () => {
 
   it('a refused invoke answers success: false with its error', async () => {
     const { sdk, mockPortalClient } = createAnsweringSdk();
-    // The real PortalClient throws a refusal (MethodInvokeError); the mock answers it
+    // A refusal is thrown, never answered (#195)
     jest
       .spyOn(mockPortalClient, 'invokeMethod')
-      .mockRejectedValue(new Error('Not allowed to write in collection 7'));
+      .mockRejectedValue(new MethodInvokeError('Not allowed to write in collection 7', 'connect', A_UID, 403));
 
     const result = await sdk.execute(cmd(T.CONNECT, { targetUid: B_UID }));
 

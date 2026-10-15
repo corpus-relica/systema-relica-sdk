@@ -5,23 +5,14 @@
  */
 
 import { EntityData, Fact, MethodInvokeResult } from '@corpus-relica/sdk-protocol';
-import { MockPortalAPIClient, createMockPortalClient } from '../../adapters/__mocks__/portal-adapter.mock';
+import { MockPortalAPIClient, MockPortalConfig, createMockPortalClient } from '../../adapters/__mocks__/portal-adapter.mock';
 import { InMemoryCacheAdapter } from '../../adapters/cache-adapter';
 import { InMemoryPubSubAdapter } from '../../adapters/pubsub-adapter';
 
 /**
  * Create a test Portal client with mock data
  */
-export function createTestPortalClient(config?: {
-  classifiedData?: Record<number, Array<{ lh_object_uid: number }>>;
-  pullData?: Record<number, EntityData | null>;
-  scaffoldData?: EntityData;
-  submitBatchResult?: any;
-  subtypesData?: Record<number, any[]>;
-  invokeMethodResult?: { success: boolean; data?: MethodInvokeResult; error?: string };
-  invokeMethodResults?: Record<string, { success: boolean; data?: MethodInvokeResult; error?: string }>;
-  relateResult?: { success: boolean; data?: { success: boolean; fact?: Fact }; error?: string };
-}): MockPortalAPIClient {
+export function createTestPortalClient(config?: MockPortalConfig): MockPortalAPIClient {
   return createMockPortalClient(config);
 }
 
@@ -136,25 +127,19 @@ export function createPartialEntity(overrides: Partial<EntityData> = {}): Entity
  * Converts an EntityData fixture into the response shape that
  * invokeMethod('getEntity') returns from the resolution layer.
  */
-export function makeGetEntityResponse(entityData: EntityData | null) {
+export function makeGetEntityResponse(entityData: EntityData | null): MethodInvokeResult {
   if (!entityData) {
-    return {
-      success: true as const,
-      data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities: [], facts: [] },
-    };
+    return { createdFacts: [], deletedFacts: [], entities: [], facts: [] };
   }
   return {
-    success: true as const,
-    data: {
-      createdFacts: [] as number[],
-      deletedFacts: [] as number[],
-      entities: [{
-        uid: entityData._uid,
-        quintType: 'physicalObject' as const,
-        nature: 'individual' as const,
-        model: entityData,
-      }],
-      facts: [],
-    },
+    createdFacts: [],
+    deletedFacts: [],
+    entities: [{
+      uid: entityData._uid,
+      quintType: 'physicalObject',
+      nature: 'individual',
+      model: entityData,
+    }],
+    facts: [],
   };
 }

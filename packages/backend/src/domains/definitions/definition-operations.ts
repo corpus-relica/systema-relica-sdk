@@ -46,7 +46,7 @@ export class DefinitionOperations extends DomainOperations {
     const params: Record<string, unknown> = { phrase, relationUid };
     if (languageUid != null) params.languageUid = languageUid;
     const result = await this.invokeWrite(uid, 'addAlias', params);
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 
   /**
@@ -60,7 +60,7 @@ export class DefinitionOperations extends DomainOperations {
       fromKindUid,
       newKindUid,
     ]);
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 
   /**
@@ -74,7 +74,7 @@ export class DefinitionOperations extends DomainOperations {
     const params: Record<string, unknown> = { fromUid, toUid };
     if (definition != null) params.definition = definition;
     const result = await this.invokeWrite(kindUid, 'changeSupertype', params, [fromUid, toUid]);
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 
   /**
@@ -82,6 +82,6 @@ export class DefinitionOperations extends DomainOperations {
    */
   async getSubtypes(kindUid: number): Promise<EntityData[]> {
     const response = await this.portal.invokeMethod(this.userToken, kindUid, 'getSubtypes', {});
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 }

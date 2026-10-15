@@ -35,10 +35,7 @@ describe('OccurrenceOperations', () => {
     it('should delegate to createOccurrence method runtime and extract UID', async () => {
       const OCC_UID = 600501;
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entityUid: OCC_UID, createdFacts: [77001] },
-        },
+        invokeMethodResult: { entityUid: OCC_UID, createdFacts: [77001] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -64,10 +61,7 @@ describe('OccurrenceOperations', () => {
     it('should pass custom kindUid when provided', async () => {
       const MEETING_KIND = 900042;
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entityUid: 600502, createdFacts: [77002] },
-        },
+        invokeMethodResult: { entityUid: 600502, createdFacts: [77002] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -86,18 +80,15 @@ describe('OccurrenceOperations', () => {
       const OCC_UID = 600503;
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: {
-          success: true,
-          data: {
-            entities: [
-              {
-                uid: OCC_UID,
-                quintType: 'occurrence',
-                nature: 'individual',
-                model: { _uid: OCC_UID, name: { value: 'fallback-test' }, _taxonomy: [] },
-              } as ResolvedEntity,
-            ],
-            createdFacts: [77003],
-          },
+          entities: [
+            {
+              uid: OCC_UID,
+              quintType: 'occurrence',
+              nature: 'individual',
+              model: { _uid: OCC_UID, name: { value: 'fallback-test' }, _taxonomy: [] },
+            } as ResolvedEntity,
+          ],
+          createdFacts: [77003],
         },
       });
 
@@ -113,7 +104,7 @@ describe('OccurrenceOperations', () => {
 
     it('should throw when no UID is returned', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { createdFacts: [] } },
+        invokeMethodResult: { createdFacts: [] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -131,10 +122,7 @@ describe('OccurrenceOperations', () => {
   describe('setOccurrencePeriod()', () => {
     it('should delegate to setOccurrencePeriod method runtime', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [88001, 88002, 88003] },
-        },
+        invokeMethodResult: { createdFacts: [88001, 88002, 88003] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -164,10 +152,7 @@ describe('OccurrenceOperations', () => {
   describe('setOccurrencePoint()', () => {
     it('should delegate to setOccurrencePoint method runtime (4800 direct-point)', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [88100, 88101, 88102, 88103] },
-        },
+        invokeMethodResult: { createdFacts: [88100, 88101, 88102, 88103] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -196,10 +181,7 @@ describe('OccurrenceOperations', () => {
     it('should delegate to addInvolvement with objectUid + involvementRelUid', async () => {
       const OBJECT_UID = 50100;
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [MOCK_FACT_UID] },
-        },
+        invokeMethodResult: { createdFacts: [MOCK_FACT_UID] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -230,10 +212,7 @@ describe('OccurrenceOperations', () => {
     it('should delegate to removeInvolvement with the full triple (query-based)', async () => {
       const OBJECT_UID = 50101;
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { deletedFacts: [MOCK_FACT_UID], returnMap: { removed: [REMOVED_INVOLVEMENT] } },
-        },
+        invokeMethodResult: { deletedFacts: [MOCK_FACT_UID], returnMap: { removed: [REMOVED_INVOLVEMENT] } },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -264,10 +243,7 @@ describe('OccurrenceOperations', () => {
   describe('addParticipant()', () => {
     it('should wrap addInvolvement with INVOLVEMENT_AS_PARTICIPANT (5644)', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [MOCK_FACT_UID] },
-        },
+        invokeMethodResult: { createdFacts: [MOCK_FACT_UID] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -293,10 +269,7 @@ describe('OccurrenceOperations', () => {
   describe('removeParticipant() — BREAKING (3.5.0): signature changed to (occurrenceUid, participantUid)', () => {
     it('should wrap removeInvolvement with INVOLVEMENT_AS_PARTICIPANT (5644)', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { deletedFacts: [MOCK_FACT_UID], returnMap: { removed: [REMOVED_INVOLVEMENT] } },
-        },
+        invokeMethodResult: { deletedFacts: [MOCK_FACT_UID], returnMap: { removed: [REMOVED_INVOLVEMENT] } },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -333,10 +306,7 @@ describe('OccurrenceOperations', () => {
           [900001]: createdKind,
         },
         invokeMethodResults: {
-          createKind: {
-            success: true,
-            data: { createdFacts: [99030], entityUid: 900001 },
-          },
+          createKind: { createdFacts: [99030], entityUid: 900001 },
         },
       });
 
@@ -378,10 +348,7 @@ describe('OccurrenceOperations', () => {
           [900002]: createdKind,
         },
         invokeMethodResults: {
-          createKind: {
-            success: true,
-            data: { createdFacts: [99031], entityUid: 900002 },
-          },
+          createKind: { createdFacts: [99031], entityUid: 900002 },
         },
       });
 
@@ -421,18 +388,9 @@ describe('OccurrenceOperations', () => {
           },
         },
         invokeMethodResults: {
-          createOccurrence: {
-            success: true,
-            data: { entityUid: MOCK_EVENT_UID, createdFacts: [88001] },
-          },
-          setOccurrencePeriod: {
-            success: true,
-            data: { createdFacts: [88010, 88011, 88012] },
-          },
-          addInvolvement: {
-            success: true,
-            data: { createdFacts: [88020] },
-          },
+          createOccurrence: { entityUid: MOCK_EVENT_UID, createdFacts: [88001] },
+          setOccurrencePeriod: { createdFacts: [88010, 88011, 88012] },
+          addInvolvement: { createdFacts: [88020] },
         },
         ...overrides,
       });
@@ -536,10 +494,7 @@ describe('OccurrenceOperations', () => {
     }
 
     function resolvedResponse(entities: ResolvedEntity[]) {
-      return {
-        success: true as const,
-        data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
-      };
+      return { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] };
     }
 
     it('should return participants via invokeMethod', async () => {

@@ -57,6 +57,9 @@ import {
   PortalRequestContext,
 } from '../../core/backend-sdk';
 
+/** What the mock's invokeMethod() answers, or throws when it's an `Error` */
+export type MockInvokeAnswer = MethodInvokeResult | Error;
+
 export interface MockPortalConfig {
   /** Mock data to return from classified() queries - facts with lh_object_uid */
   classifiedData?: Record<number, Array<{ lh_object_uid: number }>>;
@@ -76,11 +79,14 @@ export interface MockPortalConfig {
   /** Mock data to return from subtypes() queries */
   subtypesData?: Record<number, any[]>;
 
-  /** Mock result for invokeMethod() — single result or per-method map */
-  invokeMethodResult?: { success: boolean; data?: MethodInvokeResult; error?: string };
+  /**
+   * Mock answer for invokeMethod(). An `Error` is thrown instead, the way
+   * the real client refuses (e.g. `new MethodInvokeError(msg, method, uid, 422)`).
+   */
+  invokeMethodResult?: MockInvokeAnswer;
 
-  /** Mock results per method name for invokeMethod() — used when different methods need different responses */
-  invokeMethodResults?: Record<string, { success: boolean; data?: MethodInvokeResult; error?: string }>;
+  /** Mock answers per method name for invokeMethod(), taking precedence over `invokeMethodResult` */
+  invokeMethodResults?: Record<string, MockInvokeAnswer>;
 
   /** Track method calls for assertions */
   trackCalls?: boolean;
@@ -520,50 +526,42 @@ export class MockPortalAPIClient implements PortalAPIClient {
     params?: Record<string, unknown>,
     requestContext?: PortalRequestContext,
     options?: MethodInvokeOptions
-  ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }> {
+  ): Promise<MethodInvokeResult> {
     this.recordCall('invokeMethod', [userToken, entityUid, methodName, params, requestContext, options]);
 
-    // Check per-method results first, then fall back to single result
-    if (this.config.invokeMethodResults && methodName && this.config.invokeMethodResults[methodName]) {
-      return this.config.invokeMethodResults[methodName];
+    // Check per-method answers first, then fall back to the single answer
+    const configured =
+      (methodName && this.config.invokeMethodResults?.[methodName]) || this.config.invokeMethodResult;
+    if (configured instanceof Error) {
+      throw configured;
     }
-
-    if (this.config.invokeMethodResult) {
-      return this.config.invokeMethodResult;
+    if (configured) {
+      return configured;
     }
 
     // Auto-generate getEntity response from pullData if available
     if (methodName === 'getEntity' && this.config.pullData && entityUid in this.config.pullData) {
       const entityData = this.config.pullData[entityUid];
       if (!entityData) {
-        return {
-          success: true,
-          data: { createdFacts: [], deletedFacts: [], entities: [], facts: [] },
-        };
+        return { createdFacts: [], deletedFacts: [], entities: [], facts: [] };
       }
       return {
-        success: true,
-        data: {
-          createdFacts: [],
-          deletedFacts: [],
-          entities: [{
-            uid: entityData._uid,
-            quintType: quintTypeOf(entityData._taxonomy),
-            nature: 'individual',
-            model: entityData,
-          }],
-          facts: [],
-        },
+        createdFacts: [],
+        deletedFacts: [],
+        entities: [{
+          uid: entityData._uid,
+          quintType: quintTypeOf(entityData._taxonomy),
+          nature: 'individual',
+          model: entityData,
+        }],
+        facts: [],
       };
     }
 
-    // Default: return success with a mock entity UID
+    // Default: a mock entity UID
     return {
-      success: true,
-      data: {
-        createdFacts: [Math.floor(Math.random() * 1000000)],
-        entityUid: Math.floor(Math.random() * 1000000),
-      },
+      createdFacts: [Math.floor(Math.random() * 1000000)],
+      entityUid: Math.floor(Math.random() * 1000000),
     };
   }
 

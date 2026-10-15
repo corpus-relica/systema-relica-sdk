@@ -141,7 +141,7 @@ export class StateOperations extends DomainOperations {
       { collectionUid }
     );
 
-    const newKindUid = response.data?.entityUid;
+    const newKindUid = response.entityUid;
     if (!newKindUid) {
       throw new Error('Failed to create kind — no entityUid in response');
     }
@@ -150,7 +150,7 @@ export class StateOperations extends DomainOperations {
 
     const token2 = this.sdk._resolveAuthContext().token;
     const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
-    const created = readback.data?.entities?.[0];
+    const created = readback.entities?.[0];
     if (!created) {
       throw new Error('Failed to retrieve created kind');
     }
@@ -243,7 +243,7 @@ export class StateOperations extends DomainOperations {
     const kindUid = options?.kindUid;
 
     const response = await this.portal.invokeMethod(token, stateUid, 'getAspects', {});
-    let aspects = extractResolvedEntities(response.data);
+    let aspects = extractResolvedEntities(response);
 
     if (kindUid) {
       aspects = aspects.filter((a) => (a._taxonomy as number[])?.includes(kindUid));
@@ -309,7 +309,7 @@ export class StateOperations extends DomainOperations {
 
     return {
       toStateUid,
-      factUids: response.data?.createdFacts ?? [],
+      factUids: response.createdFacts ?? [],
     };
   }
 
@@ -393,7 +393,7 @@ export class StateOperations extends DomainOperations {
     await this.sdk.invalidateCache(stateUid);
 
     return {
-      factUids: response.data?.createdFacts ?? [],
+      factUids: response.createdFacts ?? [],
     };
   }
 
@@ -414,9 +414,9 @@ export class StateOperations extends DomainOperations {
   async getDeadline(stateUid: number): Promise<Deadline> {
     const response = await this.portal.invokeMethod(this.userToken, stateUid, 'getDeadline', {});
     return {
-      periods: returnedEntitiesOf(response.data, 'periods'),
-      duePoints: returnedEntitiesOf(response.data, 'duePoints'),
-      dueValues: returnedEntitiesOf(response.data, 'dueValues'),
+      periods: returnedEntitiesOf(response, 'periods'),
+      duePoints: returnedEntitiesOf(response, 'duePoints'),
+      dueValues: returnedEntitiesOf(response, 'dueValues'),
     };
   }
 
@@ -454,7 +454,7 @@ export class StateOperations extends DomainOperations {
 
   private async reanchor(stateUid: number, methodName: string, atMs: number): Promise<ReanchorResult> {
     const result = await this.invokeWrite(stateUid, methodName, { atMs });
-    return { factUids: result?.createdFacts ?? [], pointUid: returnedUidOf(result, 'point') };
+    return { factUids: result.createdFacts ?? [], pointUid: returnedUidOf(result, 'point') };
   }
 
   /**
@@ -478,7 +478,7 @@ export class StateOperations extends DomainOperations {
     await this.sdk.invalidateCache(causeUid);
 
     return {
-      factUids: response.data?.createdFacts ?? [],
+      factUids: response.createdFacts ?? [],
     };
   }
 
@@ -510,7 +510,7 @@ export class StateOperations extends DomainOperations {
   async getCauses(uid: number): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, uid, 'getCauses', {});
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
 
@@ -528,7 +528,7 @@ export class StateOperations extends DomainOperations {
   async getStateOccupant(stateUid: number): Promise<EntityData | null> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, stateUid, 'getStateOccupant', {});
-    return extractSingleResolvedEntity(response.data);
+    return extractSingleResolvedEntity(response);
   }
 
   /**
@@ -545,7 +545,7 @@ export class StateOperations extends DomainOperations {
       'getTransitionSuccessors',
       {}
     );
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   /**
@@ -562,6 +562,6 @@ export class StateOperations extends DomainOperations {
       'getTransitionPredecessors',
       {}
     );
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 }

@@ -39,16 +39,17 @@ async function createStateKind(
   token: string,
   name: string
 ): Promise<number> {
-  const response = await portal.invokeMethod(
+  // A refusal throws MethodInvokeError
+  const result = await portal.invokeMethod(
     token,
     QuintessentialTypes.STATE,
     'createKind',
     { name, supertypeUid: QuintessentialTypes.STATE }
   );
-  if (!response.success || !response.data?.entityUid) {
-    throw new Error(`Failed to create state kind "${name}": ${response.error}`);
+  if (!result.entityUid) {
+    throw new Error(`Failed to create state kind "${name}": no entityUid in the answer`);
   }
-  return response.data.entityUid;
+  return result.entityUid;
 }
 
 describe('State Lifecycle Integration Tests', () => {

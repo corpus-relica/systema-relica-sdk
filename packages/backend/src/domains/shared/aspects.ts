@@ -69,8 +69,7 @@ export async function addAspect(
       qualificationUid: data.qualification!,
     };
 
-    const response = await ctx.portal.invokeMethod(token, ownerUid, 'addQualifiedAspect', params, undefined, { collectionUid });
-    result = response.data!;
+    result = await ctx.portal.invokeMethod(token, ownerUid, 'addQualifiedAspect', params, undefined, { collectionUid });
   } else {
     const valueStr = data.value != null ? String(data.value) : '0';
 
@@ -81,8 +80,7 @@ export async function addAspect(
     if (data.unit != null) params.unit = data.unit;
     if (data.unitName != null) params.unitName = data.unitName;
 
-    const response = await ctx.portal.invokeMethod(token, ownerUid, 'addQuantitativeAspect', params, undefined, { collectionUid });
-    result = response.data!;
+    result = await ctx.portal.invokeMethod(token, ownerUid, 'addQuantitativeAspect', params, undefined, { collectionUid });
   }
 
   await ctx.sdk.invalidateCache(ownerUid);

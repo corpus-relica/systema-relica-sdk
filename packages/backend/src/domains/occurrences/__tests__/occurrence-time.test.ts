@@ -11,7 +11,7 @@ import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
 function createSdk(data: any) {
-  const mockPortal = createTestPortalClient({ invokeMethodResult: { success: true, data } });
+  const mockPortal = createTestPortalClient({ invokeMethodResult: data });
   const sdk = new RelicaBackendSDK(mockPortal, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(
     TEST_USER_TOKEN
   );

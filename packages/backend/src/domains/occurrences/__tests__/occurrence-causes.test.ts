@@ -28,10 +28,7 @@ function createSdk(relUid: number) {
     rh: { _uid: STATE_UID, name: 'state' },
   };
   const mockPortalClient = createTestPortalClient({
-    invokeMethodResult: {
-      success: true,
-      data: { deletedFacts: [99001], returnMap: { removed: [removedFact] } },
-    },
+    invokeMethodResult: { deletedFacts: [99001], returnMap: { removed: [removedFact] } },
   });
   const sdk = new RelicaBackendSDK(
     mockPortalClient,
@@ -62,10 +59,7 @@ describe('OccurrenceOperations - causes of begin and end', () => {
   it('getEffects invokes on the occurrence and returns what it caused', async () => {
     const mockPortalClient = createTestPortalClient({
       invokeMethodResult: {
-        success: true,
-        data: {
-          entities: [{ uid: STATE_UID, quintType: 'state', nature: 'individual', model: { _uid: STATE_UID } }],
-        },
+        entities: [{ uid: STATE_UID, quintType: 'state', nature: 'individual', model: { _uid: STATE_UID } }],
       },
     });
     const sdk = new RelicaBackendSDK(

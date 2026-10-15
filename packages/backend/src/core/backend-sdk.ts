@@ -266,6 +266,13 @@ export interface PortalAPIClient {
   /**
    * Invoke a method on the Archivist method runtime
    * Maps to POST /method/invoke
+   *
+   * Answers the method's result. A refusal is never answered, only thrown
+   * (#195), so an implementation must throw rather than resolve a failure.
+   *
+   * @throws MethodRuntimeUnavailableError when Portal has no method runtime (404)
+   * @throws MethodInvokeError for any other failure, with Portal's `statusCode`
+   *   (403 not allowed, 422 refused, with `refusals`)
    */
   invokeMethod(
     userToken: string,
@@ -274,7 +281,7 @@ export interface PortalAPIClient {
     params?: Record<string, unknown>,
     requestContext?: PortalRequestContext,
     options?: MethodInvokeOptions
-  ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }>;
+  ): Promise<MethodInvokeResult>;
 
   /** GET /retrieveEntity/collections: the caller's collections, marked. */
   listCollections(
@@ -1684,7 +1691,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     this.debug('Fetching via getEntity (resolution layer):', uid);
     const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
-    const entity = response.data?.entities?.[0];
+    const entity = response.entities?.[0];
     if (!entity) {
       throw new Error(`Entity ${uid} not found`);
     }
@@ -1997,7 +2004,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     // Fetch kind name via resolution layer to complete the classification fact
     this.debug('Fetching kind name for UID:', kindUid);
     const kindResponse = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
-    const kindEntity = kindResponse.data?.entities?.[0];
+    const kindEntity = kindResponse.entities?.[0];
     const kindName = kindEntity?.model?.name?.value;
     if (!kindName) {
       throw new Error(`Failed to retrieve name for kind ${kindUid}`);
@@ -2084,12 +2091,12 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       this.portal.invokeMethod(token, IS_SPECIALIZATION_OF_UID, 'getEntity', {}),
     ]);
 
-    const parentName = parentResponse.data?.entities?.[0]?.model?.name?.value;
+    const parentName = parentResponse.entities?.[0]?.model?.name?.value;
     if (!parentName) {
       throw new Error(`Failed to retrieve name for parent kind ${parentKindUid}`);
     }
 
-    const relTypeName = relTypeResponse.data?.entities?.[0]?.model?.name?.value;
+    const relTypeName = relTypeResponse.entities?.[0]?.model?.name?.value;
 
     this.debug('Parent kind name:', parentName);
     this.debug('Relation type name:', relTypeName || '(not provided)');
