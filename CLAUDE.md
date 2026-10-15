@@ -76,20 +76,19 @@ cd packages/frontend && npm publish && cd ../..
 # Start Verdaccio (runs on http://localhost:4873 by default)
 verdaccio
 
-# In SDK repo - bump to dev version and publish locally
-npm version 1.3.0-dev.1 --workspaces --no-git-tag-version
-yarn install
-yarn build:all
-
-# Publish to local Verdaccio
-cd packages/protocol && npm publish --registry http://localhost:4873 && cd ../..
-cd packages/backend && npm publish --registry http://localhost:4873 && cd ../..
-cd packages/frontend && npm publish --registry http://localhost:4873 && cd ../..
+# In SDK repo - bump to dev version, then build and publish locally
+./scripts/bump-version.sh 1.3.0-dev.1
+yarn publish:local    # ./scripts/publish-local.sh [registry-url]
 
 # In consuming project - install from local registry
-npm install @corpus-relica/sdk-backend@1.3.0-dev.1 --registry http://localhost:4873
-npm install @corpus-relica/sdk-frontend@1.3.0-dev.1 --registry http://localhost:4873
+npm install @corpus-relica/sdk-backend@1.3.0-dev.1 --@corpus-relica:registry=http://localhost:4873
+npm install @corpus-relica/sdk-frontend@1.3.0-dev.1 --@corpus-relica:registry=http://localhost:4873
 ```
+
+Don't hand-run `npm publish --registry http://localhost:4873`: the
+`~/.npmrc` scope mapping sends it to GitHub. `publish-local.sh` works around
+that (see PROJECT_LORE) and restores the package.json files afterwards.
+Installing needs the scope flag for the same reason.
 
 **Dev Version Strategy:**
 - Use `-dev.x` suffix for local iterative development (e.g., `1.3.0-dev.1`, `1.3.0-dev.2`)
@@ -542,15 +541,12 @@ Use Verdaccio for iterative local development:
 
 ```bash
 # Make changes to SDK, then bump dev version and republish
-npm version 1.3.0-dev.2 --workspaces --no-git-tag-version
-yarn install && yarn build:all
-cd packages/protocol && npm publish --registry http://localhost:4873 && cd ../..
-cd packages/backend && npm publish --registry http://localhost:4873 && cd ../..
-cd packages/frontend && npm publish --registry http://localhost:4873 && cd ../..
+./scripts/bump-version.sh 1.3.0-dev.2
+yarn publish:local
 
 # In consuming project, update to new dev version
-npm install @corpus-relica/sdk-backend@1.3.0-dev.2 --registry http://localhost:4873
-npm install @corpus-relica/sdk-frontend@1.3.0-dev.2 --registry http://localhost:4873
+npm install @corpus-relica/sdk-backend@1.3.0-dev.2 --@corpus-relica:registry=http://localhost:4873
+npm install @corpus-relica/sdk-frontend@1.3.0-dev.2 --@corpus-relica:registry=http://localhost:4873
 ```
 
 ## Documentation Files

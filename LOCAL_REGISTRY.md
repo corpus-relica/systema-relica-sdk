@@ -29,17 +29,24 @@ The Verdaccio config (`.verdaccio/config.yaml`) is already set up with:
 ```bash
 # 1. Make your code changes
 
-# 2. Bump to alpha version
-yarn version:alpha
-# Creates: 1.1.6-alpha.0, 1.1.6-alpha.1, etc.
+# 2. Bump to a dev version
+./scripts/bump-version.sh 4.1.0-dev.1
 
 # 3. Build and publish to local registry
-yarn publish:local
+yarn publish:local          # or ./scripts/publish-local.sh [registry-url]
 
 # 4. Continue iterating
-yarn version:alpha  # -> 1.1.6-alpha.2
+./scripts/bump-version.sh 4.1.0-dev.2
 yarn publish:local
 ```
+
+`publish:local` builds everything, publishes protocol, backend and frontend in
+that order, and checks the registry answers the new version. Your `~/.npmrc`
+maps `@corpus-relica` to GitHub Packages, and that mapping outranks both
+`npm publish --registry` and `publishConfig.registry`. So the script points
+each package's `publishConfig.registry` at Verdaccio and passes
+`--@corpus-relica:registry` while it publishes, then restores the
+package.json files, even on failure.
 
 ### In Consuming Projects
 
@@ -101,9 +108,11 @@ Browse to http://localhost:4873 in your browser
 
 **"Cannot publish over existing version"**
 ```bash
-yarn version:alpha  # Bump to next alpha
+./scripts/bump-version.sh 4.1.0-dev.3  # Bump to the next dev version
 yarn publish:local
 ```
+
+**A 409 from npm.pkg.github.com during a "local" publish**: the `~/.npmrc` scope mapping sent it to GitHub. Use `yarn publish:local`, not a hand-run `npm publish --registry`.
 
 **"ECONNREFUSED localhost:4873"**
 ```bash

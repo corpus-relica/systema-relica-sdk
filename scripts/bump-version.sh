@@ -66,10 +66,7 @@ echo ""
 echo "Next steps:"
 echo "  1. Build: yarn build:all"
 if [ "$VERSION_TYPE" = "dev" ]; then
-  echo "  2. Publish to Verdaccio:"
-  echo "     cd packages/protocol && npm publish --registry http://localhost:4873 && cd ../.."
-  echo "     cd packages/backend && npm publish --registry http://localhost:4873 && cd ../.."
-  echo "     cd packages/frontend && npm publish --registry http://localhost:4873 && cd ../.."
+  echo "  2. Publish to Verdaccio: yarn publish:local"
 else
   echo "  2. Commit and push changes"
   echo "  3. Publish to GitHub Packages:"
