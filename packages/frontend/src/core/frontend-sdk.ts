@@ -429,6 +429,11 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Execute command (called internally by entity methods)
    * Returns command result data
+   *
+   * The host's command endpoint answers the backend's `CommandResult`. A
+   * refused command is `{ success: false, error }` with a 2xx status, so it
+   * throws like a non-2xx and rolls back (#190). On success this returns
+   * `data`; a body that isn't a `CommandResult` is returned as is.
    */
   async executeCommand(command: EntityCommand): Promise<any> {
     const entity = this.cache.get(this.getScopedCacheKey(command.entityUid));
@@ -446,16 +451,15 @@ export class RelicaFrontendSDK implements EntityConsumer {
         body: JSON.stringify(command)
       });
 
-      if (!response.ok) {
-        throw new Error(`Command failed: ${response.statusText}`);
+      const body = await response.json().catch(() => undefined);
+      if (!response.ok || body?.success === false) {
+        throw new Error(body?.error || `Command failed: ${response.statusText}`);
       }
-
-      const result = await response.json();
 
       // Command succeeded - wait for WebSocket confirmation
       this.debug('Command executed successfully:', command.type);
 
-      return result;
+      return typeof body?.success === 'boolean' ? body.data : body;
     } catch (error) {
       // Command failed - rollback optimistic update
       if (entity) {

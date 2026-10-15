@@ -2,6 +2,27 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 4.0.1 — 2026-10-15
+
+### Fixed (#190)
+
+**A refused command now fails in the browser.** The host's
+`POST /entities/commands` answers the backend's `CommandResult`, so a
+refusal (403 not allowed, 422 rejected) arrives as a 2xx
+`{ success: false, error }`. The frontend `executeCommand` took that for
+success, so behaviors such as `removePart`, `takeOut`, `disconnect` and
+`removeAspect` resolved and kept their optimistic state. It now throws
+`error`, rolls back and rethrows, as for a non-2xx. A non-2xx's thrown
+message is also the body's `error` when there is one.
+
+A remove that matched nothing is still a success (`removed: []`).
+
+**`executeCommand` answers `data`.** On success it returned the whole
+`{ success, data, correlationId }`, so `createState` and `enterState` read
+`stateUid` from the wrong level and answered `undefined`. It now returns
+`data`, as its JSDoc said. A body that isn't a `CommandResult` is returned
+as is.
+
 ## 4.0.0 — 2026-10-14
 
 ### Breaking (#184)
