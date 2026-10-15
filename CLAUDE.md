@@ -419,6 +419,29 @@ a retry makes every new thing twice. The same goes for
   - `empty` and `drop` answer 409 while other collections use what's
     defined there, unless `confirmReferences`.
 
+### Facts by Relation Kind
+
+To ask which facts use a relation kind, and how many there are, run an
+open-ended GEL query: both ends are `?` (#189). There is no SDK method for
+this; the query is the method.
+
+```typescript
+const res = await sdk.portal.queryExecute(userToken, '? > 4767 > ?', { page: 1, pageSize: 25 });
+if (!res.success) throw new Error(res.error); // a refused query, not an empty list
+res.data?.facts;      // this page's facts
+res.data?.totalCount; // 287: every page
+```
+
+- `? > REL > ?` includes facts on REL's subtypes. 4767's facts all sit on
+  subtypes such as 5644.
+- `? > =REL > ?` matches REL exactly. `=4767` answers 0.
+- Always pass `pageSize`, because `queryExecute` defaults it to 5000. `page`
+  starts at 1.
+- The results come from the caller's visible collections only.
+
+Portal's `GET /fact/relation-instances` (systema-relica#948) answers the
+same thing, and the SDK doesn't wrap it.
+
 ### Retrieving Units of Measure
 
 The SDK provides a method to retrieve all units of measure (UOMs) from the database. UOMs are qualifications of Scale in Gellish methodology - they characterize measurement scales (distinct from specialization/subtyping).
