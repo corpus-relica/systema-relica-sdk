@@ -18,7 +18,7 @@ import {
 } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
-import { IS_INVOLVED_IN } from '@corpus-relica/sdk-protocol';
+import { IS_INVOLVED_IN, ResolvedEntity } from '@corpus-relica/sdk-protocol';
 
 const OCCURRENCE_UID = 44001;
 const PO_UID = 10001;
@@ -27,9 +27,11 @@ const PERIOD_UID = 80001;
 const POINT_UID = 80002;
 const PERFORMER_RELATION_UID = 5644;
 
-function makeEntity(uid: number, taxonomy: number[] = []) {
+function makeEntity(uid: number, taxonomy: number[] = []): ResolvedEntity {
   return {
     uid,
+    quintType: 'physicalObject',
+    nature: 'individual',
     model: { _uid: uid, _taxonomy: taxonomy, name: { value: `entity-${uid}` } },
   };
 }
@@ -38,10 +40,7 @@ describe('OccurrenceOperations - Temporocausal Reads (#161)', () => {
   describe('getPeriod()', () => {
     it('forwards method name with no params; returns extracted entities', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entities: [makeEntity(PERIOD_UID)] } as any,
-        },
+        invokeMethodResult: { entities: [makeEntity(PERIOD_UID)] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -61,7 +60,7 @@ describe('OccurrenceOperations - Temporocausal Reads (#161)', () => {
 
     it('returns [] for unanchored / point-only occurrences (AC #3)', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { entities: [] } as any },
+        invokeMethodResult: { entities: [] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -77,10 +76,7 @@ describe('OccurrenceOperations - Temporocausal Reads (#161)', () => {
   describe('getPoint()', () => {
     it('forwards method name; returns extracted entities for point-anchored occurrence', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entities: [makeEntity(POINT_UID)] } as any,
-        },
+        invokeMethodResult: { entities: [makeEntity(POINT_UID)] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -97,7 +93,7 @@ describe('OccurrenceOperations - Temporocausal Reads (#161)', () => {
 
     it('returns [] for period-anchored occurrence (AC #2 discrimination)', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: {} },
+        invokeMethodResult: {},
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -113,10 +109,7 @@ describe('OccurrenceOperations - Temporocausal Reads (#161)', () => {
   describe('getSuccessorOccurrences() / getPredecessorOccurrences()', () => {
     it('getSuccessorOccurrences forwards method name', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entities: [makeEntity(RELATED_OCCURRENCE_UID)] } as any,
-        },
+        invokeMethodResult: { entities: [makeEntity(RELATED_OCCURRENCE_UID)] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -136,7 +129,7 @@ describe('OccurrenceOperations - Temporocausal Reads (#161)', () => {
 
     it('getPredecessorOccurrences forwards method name', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { entities: [] } as any },
+        invokeMethodResult: { entities: [] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -154,10 +147,7 @@ describe('OccurrenceOperations - Temporocausal Reads (#161)', () => {
   describe('getInvolvements()', () => {
     it('forwards involvementRelUid as param', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entities: [makeEntity(PO_UID)] } as any,
-        },
+        invokeMethodResult: { entities: [makeEntity(PO_UID)] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -177,7 +167,7 @@ describe('OccurrenceOperations - Temporocausal Reads (#161)', () => {
 
     it('forwards a specific involvement subtype unchanged', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { entities: [] } as any },
+        invokeMethodResult: { entities: [] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -211,10 +201,7 @@ describe('OccurrenceOperations - Temporocausal Reads (#161)', () => {
   describe('getOccurrencesFor()', () => {
     it('forwards involvementRelUid as param; dispatches on objectUid', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entities: [makeEntity(OCCURRENCE_UID)] } as any,
-        },
+        invokeMethodResult: { entities: [makeEntity(OCCURRENCE_UID)] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,

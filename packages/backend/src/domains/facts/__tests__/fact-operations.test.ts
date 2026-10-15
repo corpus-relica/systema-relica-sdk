@@ -13,7 +13,7 @@ import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 describe('FactOperations.relateTo', () => {
   it('invokes relateTo on the thing with the relation and target, in the default collection', async () => {
     const mockPortal = createTestPortalClient({
-      invokeMethodResult: { success: true, data: { createdFacts: [5001] } },
+      invokeMethodResult: { createdFacts: [5001] },
     });
     const sdk = new RelicaBackendSDK(mockPortal, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(
       TEST_USER_TOKEN

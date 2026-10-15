@@ -38,13 +38,10 @@ function mockResolved(uid: number, name: string, taxonomy: number[] = []): Resol
 /** Helper: wrap resolved entities in an invokeMethod response */
 function resolvedResponse(entities: ResolvedEntity[]) {
   return {
-    success: true as const,
-    data: {
-      createdFacts: [] as number[],
-      deletedFacts: [] as number[],
-      entities,
-      facts: [],
-    },
+    createdFacts: [] as number[],
+    deletedFacts: [] as number[],
+    entities,
+    facts: [],
   };
 }
 
@@ -52,10 +49,7 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
   describe('connect()', () => {
     it('should call portal.invokeMethod with correct arguments', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: [90001] },
-        },
+        invokeMethodResult: { createdFacts: [90001] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -82,10 +76,7 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
         rh: { _uid: ENTITY_B_UID, name: 'b' },
       };
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { deletedFacts: [99001], returnMap: { removed: [removedFact] } },
-        },
+        invokeMethodResult: { deletedFacts: [99001], returnMap: { removed: [removedFact] } },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -102,10 +93,7 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
 
     it('answers removed: [] when the two were not connected', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { deletedFacts: [], returnMap: { removed: [] } },
-        },
+        invokeMethodResult: { deletedFacts: [], returnMap: { removed: [] } },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -115,7 +103,7 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
 
     it('invalidates both ends instead of clearing the whole cache', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { returnMap: { removed: [] } } },
+        invokeMethodResult: { returnMap: { removed: [] } },
       });
       const cache = createTestCacheAdapter();
       const invalidate = jest.spyOn(cache, 'invalidate');

@@ -68,7 +68,7 @@ export class AspectOperations extends DomainOperations {
   async getKind(kindUid: number): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
-    const entity = response.data?.entities?.[0];
+    const entity = response.entities?.[0];
     if (!entity) throw new Error('Aspect kind not found');
 
     if (entity.quintType !== 'aspect') {
@@ -118,7 +118,7 @@ export class AspectOperations extends DomainOperations {
       { collectionUid }
     );
 
-    const newKindUid = response.data?.entityUid;
+    const newKindUid = response.entityUid;
     if (!newKindUid) {
       throw new Error('Failed to create kind \u2014 no entityUid in response');
     }
@@ -129,7 +129,7 @@ export class AspectOperations extends DomainOperations {
     // Read back created kind via resolution layer
     const token2 = this.sdk._resolveAuthContext().token;
     const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
-    const created = readback.data?.entities?.[0];
+    const created = readback.entities?.[0];
     if (!created) {
       throw new Error('Failed to retrieve created kind');
     }

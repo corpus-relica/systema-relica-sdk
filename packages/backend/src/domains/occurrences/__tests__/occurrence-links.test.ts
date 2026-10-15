@@ -19,7 +19,7 @@ const OTHER = 44002;
 
 function createSdk() {
   const mockPortal = createTestPortalClient({
-    invokeMethodResult: { success: true, data: { createdFacts: [6001] } },
+    invokeMethodResult: { createdFacts: [6001] },
   });
   const sdk = new RelicaBackendSDK(mockPortal, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(
     TEST_USER_TOKEN

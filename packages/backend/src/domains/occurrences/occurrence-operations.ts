@@ -88,7 +88,7 @@ export class OccurrenceOperations extends DomainOperations {
   async getEvent(uid: number): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
-    const entity = response.data?.entities?.[0];
+    const entity = response.entities?.[0];
     if (!entity) throw new Error('Event not found');
     return mapResolvedToEntityData(entity);
   }
@@ -106,7 +106,7 @@ export class OccurrenceOperations extends DomainOperations {
   async getOccurrence(uid: number): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
-    const entity = response.data?.entities?.[0];
+    const entity = response.entities?.[0];
     if (!entity) throw new Error('Occurrence not found');
 
     if (entity.quintType !== 'occurrence') {
@@ -159,9 +159,8 @@ export class OccurrenceOperations extends DomainOperations {
       { collectionUid }
     );
 
-    const data = response.data ?? {};
     const uid =
-      data.entityUid ?? data.entities?.[0]?.model?._uid ?? data.entities?.[0]?.uid;
+      response.entityUid ?? response.entities?.[0]?.model?._uid ?? response.entities?.[0]?.uid;
     if (uid == null) {
       throw new Error('createOccurrence: method runtime did not return a UID');
     }
@@ -202,7 +201,7 @@ export class OccurrenceOperations extends DomainOperations {
 
     await this.sdk.invalidateCache(occurrenceUid);
 
-    return { factUids: response.data?.createdFacts ?? [] };
+    return { factUids: response.createdFacts ?? [] };
   }
 
   /**
@@ -234,7 +233,7 @@ export class OccurrenceOperations extends DomainOperations {
 
     await this.sdk.invalidateCache(occurrenceUid);
 
-    return { factUids: response.data?.createdFacts ?? [] };
+    return { factUids: response.createdFacts ?? [] };
   }
 
   /**
@@ -247,7 +246,7 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async setDate(occurrenceUid: number, year: number, month: number, day: number): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'setDate', { year, month, day });
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 
   /**
@@ -288,7 +287,7 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async closePeriod(periodUid: number, endMs: number): Promise<WriteResult> {
     const result = await this.invokeWrite(periodUid, 'closePeriod', { endMs });
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 
   /**
@@ -385,7 +384,7 @@ export class OccurrenceOperations extends DomainOperations {
     await this.sdk.invalidateCache(occurrenceUid);
     await this.sdk.invalidateCache(objectUid);
 
-    return { factUids: response.data?.createdFacts ?? [] };
+    return { factUids: response.createdFacts ?? [] };
   }
 
   /**
@@ -458,7 +457,7 @@ export class OccurrenceOperations extends DomainOperations {
     const { token } = this.getMethodInvocationContext();
 
     const response = await this.portal.invokeMethod(token, occurrenceUid, 'getParticipants', {});
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   /**
@@ -477,7 +476,7 @@ export class OccurrenceOperations extends DomainOperations {
   async getKind(kindUid: number): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
-    const entity = response.data?.entities?.[0];
+    const entity = response.entities?.[0];
     if (!entity) throw new Error('Occurrence kind not found');
 
     if (entity.quintType !== 'occurrence') {
@@ -523,7 +522,7 @@ export class OccurrenceOperations extends DomainOperations {
       { collectionUid }
     );
 
-    const newKindUid = response.data?.entityUid;
+    const newKindUid = response.entityUid;
     if (!newKindUid) {
       throw new Error('Failed to create kind \u2014 no entityUid in response');
     }
@@ -534,7 +533,7 @@ export class OccurrenceOperations extends DomainOperations {
     // Read back created kind via resolution layer
     const token2 = this.sdk._resolveAuthContext().token;
     const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
-    const created = readback.data?.entities?.[0];
+    const created = readback.entities?.[0];
     if (!created) {
       throw new Error('Failed to retrieve created kind');
     }
@@ -597,7 +596,7 @@ export class OccurrenceOperations extends DomainOperations {
 
     await this.sdk.invalidateCache(uid);
 
-    return { factUids: response.data?.createdFacts ?? [] };
+    return { factUids: response.createdFacts ?? [] };
   }
 
   /**
@@ -625,7 +624,7 @@ export class OccurrenceOperations extends DomainOperations {
 
     await this.sdk.invalidateCache(uid);
 
-    return { factUids: response.data?.createdFacts ?? [] };
+    return { factUids: response.createdFacts ?? [] };
   }
 
   // ============================================================
@@ -654,7 +653,7 @@ export class OccurrenceOperations extends DomainOperations {
   async getPeriod(uid: number): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, uid, 'getPeriod', {});
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   /**
@@ -671,7 +670,7 @@ export class OccurrenceOperations extends DomainOperations {
   async getPoint(uid: number): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, uid, 'getPoint', {});
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   // ============================================================
@@ -690,7 +689,7 @@ export class OccurrenceOperations extends DomainOperations {
   async getEffects(occurrenceUid: number): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, occurrenceUid, 'getEffects', {});
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   /**
@@ -701,7 +700,7 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async causeBeginOf(occurrenceUid: number, stateUid: number): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'causeBeginOf', { stateUid }, [stateUid]);
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 
   /**
@@ -712,7 +711,7 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async causeEndOf(occurrenceUid: number, stateUid: number): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'causeEndOf', { stateUid }, [stateUid]);
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 
   /**
@@ -759,7 +758,7 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async occursBefore(occurrenceUid: number, successorUid: number): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'occursBefore', { successorUid }, [successorUid]);
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 
   /**
@@ -770,7 +769,7 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async occursAfter(occurrenceUid: number, predecessorUid: number): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'occursAfter', { predecessorUid }, [predecessorUid]);
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 
   /**
@@ -787,7 +786,7 @@ export class OccurrenceOperations extends DomainOperations {
       'getSuccessorOccurrences',
       {}
     );
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   /**
@@ -804,7 +803,7 @@ export class OccurrenceOperations extends DomainOperations {
       'getPredecessorOccurrences',
       {}
     );
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   // ============================================================
@@ -845,7 +844,7 @@ export class OccurrenceOperations extends DomainOperations {
       'getInvolvements',
       { involvementRelUid }
     );
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   /**
@@ -882,7 +881,7 @@ export class OccurrenceOperations extends DomainOperations {
       'getOccurrencesFor',
       { involvementRelUid }
     );
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   // ============================================================
@@ -902,7 +901,7 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async isTriggeringOf(triggerUid: number, targetUid: number): Promise<WriteResult> {
     const result = await this.invokeWrite(triggerUid, 'isTriggeringOf', { targetUid }, [targetUid]);
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 
   /**
@@ -915,6 +914,6 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async isTriggeredBy(occurrenceUid: number, triggerUid: number): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'isTriggeredBy', { triggerUid }, [triggerUid]);
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 }

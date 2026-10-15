@@ -234,11 +234,8 @@ describe('PhysicalObjectOperations', () => {
         },
         invokeMethodResults: {
           createKind: {
-            success: true,
-            data: {
-              createdFacts: [99001],
-              entityUid: 100005,
-            },
+            createdFacts: [99001],
+            entityUid: 100005,
           },
         },
       });
@@ -281,10 +278,7 @@ describe('PhysicalObjectOperations', () => {
           [100006]: createdKind,
         },
         invokeMethodResults: {
-          createKind: {
-            success: true,
-            data: { createdFacts: [99002], entityUid: 100006 },
-          },
+          createKind: { createdFacts: [99002], entityUid: 100006 },
         },
       });
 
@@ -329,10 +323,7 @@ describe('PhysicalObjectOperations', () => {
           [100007]: createdKind,
         },
         invokeMethodResults: {
-          createKind: {
-            success: true,
-            data: { createdFacts: [99003], entityUid: 100007 },
-          },
+          createKind: { createdFacts: [99003], entityUid: 100007 },
         },
       });
 
@@ -365,10 +356,7 @@ describe('PhysicalObjectOperations', () => {
           [100008]: createdKind,
         },
         invokeMethodResults: {
-          createKind: {
-            success: true,
-            data: { createdFacts: [99004], entityUid: 100008 },
-          },
+          createKind: { createdFacts: [99004], entityUid: 100008 },
         },
       });
 
@@ -669,10 +657,7 @@ describe('PhysicalObjectOperations', () => {
           [200005]: createdInstance,
         },
         invokeMethodResults: {
-          create: {
-            success: true,
-            data: { createdFacts: [99010], entityUid: 200005 },
-          },
+          create: { createdFacts: [99010], entityUid: 200005 },
         },
       });
 
@@ -714,10 +699,7 @@ describe('PhysicalObjectOperations', () => {
           [200010]: createdInstance,
         },
         invokeMethodResults: {
-          create: {
-            success: true,
-            data: { createdFacts: [99011], entityUid: 200010 },
-          },
+          create: { createdFacts: [99011], entityUid: 200010 },
         },
       });
 
@@ -774,10 +756,7 @@ describe('PhysicalObjectOperations', () => {
           [200011]: createdInstance,
         },
         invokeMethodResults: {
-          create: {
-            success: true,
-            data: { createdFacts: [99012], entityUid: 200011 },
-          },
+          create: { createdFacts: [99012], entityUid: 200011 },
         },
       });
 
@@ -808,10 +787,7 @@ describe('PhysicalObjectOperations', () => {
           [200012]: createdInstance,
         },
         invokeMethodResults: {
-          create: {
-            success: true,
-            data: { createdFacts: [99013], entityUid: 200012 },
-          },
+          create: { createdFacts: [99013], entityUid: 200012 },
         },
       });
 

@@ -24,11 +24,8 @@ describe('OccurrenceOperations - Time-Point Helpers', () => {
   function createSdk() {
     const mockPortalClient = createTestPortalClient({
       invokeMethodResult: {
-        success: true,
-        data: {
-          createdFacts: MOCK_FACT_UIDS,
-          entityUid: 0,
-        },
+        createdFacts: MOCK_FACT_UIDS,
+        entityUid: 0,
       },
     });
 

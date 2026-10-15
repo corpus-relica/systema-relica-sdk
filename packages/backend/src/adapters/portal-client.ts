@@ -761,6 +761,11 @@ export class PortalClient {
    *
    * `options.collectionUid` rides in the request body, not in `params` —
    * Portal reads it only there.
+   *
+   * Answers the method's result. A refusal is never answered, only thrown.
+   *
+   * @throws MethodRuntimeUnavailableError when Portal has no method runtime (404)
+   * @throws MethodInvokeError for any other failure, with Portal's `statusCode`
    */
   async invokeMethod(
     userToken: string,
@@ -769,7 +774,7 @@ export class PortalClient {
     params?: Record<string, unknown>,
     requestContext?: PortalRequestContext,
     options?: MethodInvokeOptions
-  ): Promise<{ success: boolean; data?: MethodInvokeResult; error?: string }> {
+  ): Promise<MethodInvokeResult> {
     const response = await this.makeRequest<{ createdFacts?: number[]; deletedFacts?: number[]; entityUid?: number }>(
       'POST',
       '/method/invoke',
@@ -806,16 +811,13 @@ export class PortalClient {
     const responseData = response.data as any;
     const raw = responseData?.raw ?? responseData;
     return {
-      success: true,
-      data: {
-        createdFacts: raw?.createdFacts?.map(Number),
-        deletedFacts: raw?.deletedFacts?.map(Number),
-        entityUid: raw?.entityUid != null ? Number(raw.entityUid) : undefined,
-        // Pass through resolution layer data for read operations.
-        entities: responseData?.entities,
-        facts: responseData?.facts,
-        returnMap: responseData?.returnMap,
-      },
+      createdFacts: raw?.createdFacts?.map(Number),
+      deletedFacts: raw?.deletedFacts?.map(Number),
+      entityUid: raw?.entityUid != null ? Number(raw.entityUid) : undefined,
+      // Pass through resolution layer data for read operations.
+      entities: responseData?.entities,
+      facts: responseData?.facts,
+      returnMap: responseData?.returnMap,
     };
   }
 

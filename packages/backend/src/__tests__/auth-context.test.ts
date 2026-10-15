@@ -17,6 +17,7 @@ import {
   EntityEvent,
   AuthenticationError,
   MethodInvokeError,
+  MethodInvokeResult,
 } from '@corpus-relica/sdk-protocol';
 
 // Simple in-memory cache adapter for testing
@@ -89,15 +90,12 @@ function createScopedToken(overrides: {
 }
 
 /** Helper: wrap EntityData in invokeMethod('getEntity') response format */
-function makeGetEntityResponse(data: any): any {
+function makeGetEntityResponse(data: any): MethodInvokeResult {
   return {
-    success: true,
-    data: {
-      createdFacts: [] as number[],
-      deletedFacts: [] as number[],
-      entities: [{ uid: data._uid, quintType: 'physicalObject' as const, nature: 'individual' as const, model: data }],
-      facts: [],
-    },
+    createdFacts: [],
+    deletedFacts: [],
+    entities: [{ uid: data._uid, quintType: 'physicalObject', nature: 'individual', model: data }],
+    facts: [],
   };
 }
 
@@ -416,7 +414,7 @@ describe('Auth Context', () => {
   });
 
   describe('token refresh lifecycle (#99)', () => {
-    it('should invoke tokenProvider, replace in-memory scope, and retry request on auth failure response', async () => {
+    it('should invoke tokenProvider, replace in-memory scope, and retry request on a refused 401', async () => {
       const staleToken = createScopedToken({
         userId: 'user-refresh',
         defaultCollectionId: 100,
@@ -433,7 +431,7 @@ describe('Auth Context', () => {
       const entityData = { _uid: 700, name: { value: 'Refreshed Entity' }, _taxonomy: [] };
 
       mockPortal.invokeMethod
-        .mockResolvedValueOnce({ success: false, error: 'Unauthorized' })
+        .mockRejectedValueOnce(new MethodInvokeError('Unauthorized', 'getEntity', 700, 401))
         .mockResolvedValueOnce(makeGetEntityResponse(entityData));
 
       const scoped = new RelicaBackendSDK(
@@ -524,14 +522,33 @@ describe('Auth Context', () => {
       expect(tokenProvider).not.toHaveBeenCalled();
     });
 
-    it('does not refresh on a 403 failure response (#185)', async () => {
+    // invokeMethod only throws (#195). A call that answers its failures,
+    // such as queryExecute, still refreshes on a resolved 401.
+    it('refreshes and retries on a resolved 401 from a call that answers its failures', async () => {
+      const staleToken = createScopedToken({ userId: 'user-query' });
+      const refreshedToken = createScopedToken({ userId: 'user-query', defaultCollectionId: 400, visibleCollections: [400] });
+      const tokenProvider = jest.fn(async () => refreshedToken);
+      const page = { success: true, data: { facts: [], totalCount: 0 } };
+      mockPortal.queryExecute
+        .mockResolvedValueOnce({ success: false, error: 'Session expired', statusCode: 401 })
+        .mockResolvedValueOnce(page);
+
+      const scoped = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { tokenProvider }).withToken(staleToken);
+
+      await expect(scoped.portal.queryExecute(staleToken, '? > 4767 > ?')).resolves.toEqual(page);
+      expect(tokenProvider).toHaveBeenCalledTimes(1);
+      expect(mockPortal.queryExecute).toHaveBeenNthCalledWith(2, refreshedToken, '? > 4767 > ?', undefined, expect.anything());
+    });
+
+    it('does not refresh on a resolved 403 from a call that answers its failures (#185)', async () => {
       const tokenProvider = jest.fn(async () => createScopedToken({ userId: 'user-403' }));
-      mockPortal.invokeMethod.mockResolvedValueOnce({ success: false, error: 'Forbidden', statusCode: 403 } as any);
+      const forbidden = { success: false, error: 'Forbidden', statusCode: 403 };
+      mockPortal.queryExecute.mockResolvedValueOnce(forbidden);
 
-      const scoped = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { tokenProvider })
-        .withToken(createScopedToken({ userId: 'user-403' }));
+      const token = createScopedToken({ userId: 'user-403' });
+      const scoped = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { tokenProvider }).withToken(token);
 
-      await scoped.get(706).catch(() => undefined);
+      await expect(scoped.portal.queryExecute(token, '? > 4767 > ?')).resolves.toEqual(forbidden);
       expect(tokenProvider).not.toHaveBeenCalled();
     });
 
@@ -540,7 +557,7 @@ describe('Auth Context', () => {
         throw new Error('refresh failed');
       });
 
-      mockPortal.invokeMethod.mockResolvedValueOnce({ success: false, error: 'Unauthorized' });
+      mockPortal.invokeMethod.mockRejectedValueOnce(new MethodInvokeError('Unauthorized', 'getEntity', 702, 401));
 
       const scoped = new RelicaBackendSDK(
         mockPortal,
@@ -556,7 +573,7 @@ describe('Auth Context', () => {
     it('should fail refresh when tokenProvider returns token without valid scope claims', async () => {
       const tokenProvider = jest.fn(async () => createJwtTokenFromPayload({ userId: 'user-refresh' }));
 
-      mockPortal.invokeMethod.mockResolvedValueOnce({ success: false, error: 'Unauthorized' });
+      mockPortal.invokeMethod.mockRejectedValueOnce(new MethodInvokeError('Unauthorized', 'getEntity', 703, 401));
 
       const scoped = new RelicaBackendSDK(
         mockPortal,

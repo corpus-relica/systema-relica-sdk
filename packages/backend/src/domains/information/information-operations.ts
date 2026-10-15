@@ -143,7 +143,7 @@ export class InformationOperations extends DomainOperations {
       { collectionUid }
     );
 
-    const newKindUid = response.data?.entityUid;
+    const newKindUid = response.entityUid;
     if (!newKindUid) {
       throw new Error('Failed to create kind — no entityUid in response');
     }
@@ -152,7 +152,7 @@ export class InformationOperations extends DomainOperations {
 
     const token2 = this.sdk._resolveAuthContext().token;
     const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
-    const created = readback.data?.entities?.[0];
+    const created = readback.entities?.[0];
     if (!created) {
       throw new Error('Failed to retrieve created kind');
     }

@@ -82,8 +82,7 @@ describe('PortalClient.invokeMethod unwrap', () => {
       { entityUid: ENTITY_UID, methodName: 'reanchorPoint', params: undefined },
       expect.anything()
     );
-    expect(result.success).toBe(true);
-    expect(result.data?.returnMap).toEqual({ point: POINT_ENTITY });
+    expect(result.returnMap).toEqual({ point: POINT_ENTITY });
   });
 
   it('preserves a query-result array returnMap entry', async () => {
@@ -97,7 +96,7 @@ describe('PortalClient.invokeMethod unwrap', () => {
 
     const result = await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'getCurrentWeather');
 
-    expect(result.data?.returnMap).toEqual({ currentWeather: STATE_ENTITIES });
+    expect(result.returnMap).toEqual({ currentWeather: STATE_ENTITIES });
   });
 
   it('leaves the write-method contract untouched when no returnMap is present', async () => {
@@ -116,11 +115,10 @@ describe('PortalClient.invokeMethod unwrap', () => {
       stateKindUid: 123,
     });
 
-    expect(result.success).toBe(true);
-    expect(result.data?.createdFacts).toEqual([5001, 5002]);
-    expect(result.data?.deletedFacts).toEqual([4001]);
-    expect(result.data?.entityUid).toBe(990555);
-    expect(result.data?.returnMap).toBeUndefined();
+    expect(result.createdFacts).toEqual([5001, 5002]);
+    expect(result.deletedFacts).toEqual([4001]);
+    expect(result.entityUid).toBe(990555);
+    expect(result.returnMap).toBeUndefined();
   });
 
   it('passes returnMap and entities through unchanged, adding no fact UIDs', async () => {
@@ -144,8 +142,8 @@ describe('PortalClient.invokeMethod unwrap', () => {
 
     // Removes take the other thing, never a fact UID (#184), so the query
     // results' fact UIDs are no longer stitched onto entities (#151)
-    expect(result.data?.returnMap).toEqual({ currentWeather: STATE_ENTITIES, anchor: POINT_ENTITY });
-    expect(result.data?.entities).toEqual(STATE_ENTITIES);
+    expect(result.returnMap).toEqual({ currentWeather: STATE_ENTITIES, anchor: POINT_ENTITY });
+    expect(result.entities).toEqual(STATE_ENTITIES);
   });
 
   it('handles the legacy flat response shape without a returnMap', async () => {
@@ -153,8 +151,8 @@ describe('PortalClient.invokeMethod unwrap', () => {
 
     const result = await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'connect');
 
-    expect(result.data?.createdFacts).toEqual([7001]);
-    expect(result.data?.returnMap).toBeUndefined();
+    expect(result.createdFacts).toEqual([7001]);
+    expect(result.returnMap).toBeUndefined();
   });
 });
 

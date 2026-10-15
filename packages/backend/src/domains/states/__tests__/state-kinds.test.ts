@@ -145,10 +145,7 @@ describe('StateOperations — kind discovery', () => {
       const mockPortal = createTestPortalClient({
         pullData: { [100005]: createdKind },
         invokeMethodResults: {
-          createKind: {
-            success: true,
-            data: { createdFacts: [99001], entityUid: 100005 },
-          },
+          createKind: { createdFacts: [99001], entityUid: 100005 },
         },
       });
 
@@ -188,10 +185,7 @@ describe('StateOperations — kind discovery', () => {
       const mockPortal = createTestPortalClient({
         pullData: { [100006]: createdKind },
         invokeMethodResults: {
-          createKind: {
-            success: true,
-            data: { createdFacts: [99002], entityUid: 100006 },
-          },
+          createKind: { createdFacts: [99002], entityUid: 100006 },
         },
       });
 
@@ -231,10 +225,7 @@ describe('StateOperations — kind discovery', () => {
       const mockPortal = createTestPortalClient({
         pullData: { [100007]: createdKind },
         invokeMethodResults: {
-          createKind: {
-            success: true,
-            data: { createdFacts: [99003], entityUid: 100007 },
-          },
+          createKind: { createdFacts: [99003], entityUid: 100007 },
         },
       });
 
@@ -263,10 +254,7 @@ describe('StateOperations — kind discovery', () => {
       const mockPortal = createTestPortalClient({
         pullData: { [100008]: createdKind },
         invokeMethodResults: {
-          createKind: {
-            success: true,
-            data: { createdFacts: [99004], entityUid: 100008 },
-          },
+          createKind: { createdFacts: [99004], entityUid: 100008 },
         },
       });
 

@@ -24,10 +24,7 @@ describe('StateOperations - Lifecycle', () => {
   function createSdk() {
     const mockPortalClient = createTestPortalClient({
       invokeMethodResult: {
-        success: true,
-        data: {
-          createdFacts: MOCK_FACT_UIDS,
-        },
+        createdFacts: MOCK_FACT_UIDS,
       },
     });
 
@@ -90,14 +87,8 @@ describe('StateOperations - Lifecycle', () => {
       // state UID inline, transitionState returns its own factUids.
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
-          enterState: {
-            success: true,
-            data: { entityUid: NEW_STATE_UID, createdFacts: ENTER_FACTS },
-          },
-          transitionState: {
-            success: true,
-            data: { createdFacts: TRANSITION_FACTS },
-          },
+          enterState: { entityUid: NEW_STATE_UID, createdFacts: ENTER_FACTS },
+          transitionState: { createdFacts: TRANSITION_FACTS },
         },
       });
 

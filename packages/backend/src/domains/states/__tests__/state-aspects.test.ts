@@ -27,11 +27,8 @@ describe('StateOperations - Aspect Operations', () => {
   function createSdk() {
     const mockPortalClient = createTestPortalClient({
       invokeMethodResult: {
-        success: true,
-        data: {
-          createdFacts: [MOCK_FACT_UID],
-          entityUid: MOCK_ASPECT_UID,
-        },
+        createdFacts: [MOCK_FACT_UID],
+        entityUid: MOCK_ASPECT_UID,
       },
     });
 
@@ -107,10 +104,7 @@ describe('StateOperations - Aspect Operations', () => {
       };
 
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { deletedFacts: [77001, 77002, 77003], returnMap: { removed: [removedFact] } },
-        },
+        invokeMethodResult: { deletedFacts: [77001, 77002, 77003], returnMap: { removed: [removedFact] } },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -142,10 +136,7 @@ describe('StateOperations - Aspect Operations', () => {
     }
 
     function resolvedResponse(entities: ResolvedEntity[]) {
-      return {
-        success: true as const,
-        data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
-      };
+      return { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] };
     }
 
     it('should return aspects via invokeMethod on state UID', async () => {

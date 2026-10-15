@@ -19,8 +19,8 @@ import type { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
  * The facts a remove method answered under its `removed` return key.
  * Absent or non-fact values count as nothing removed.
  */
-export function removedFactsOf(result: MethodInvokeResult | undefined): ResolvedFact[] {
-  const removed = result?.returnMap?.removed;
+export function removedFactsOf(result: MethodInvokeResult): ResolvedFact[] {
+  const removed = result.returnMap?.removed;
   const values = removed == null ? [] : Array.isArray(removed) ? removed : [removed];
   return values.filter((v): v is ResolvedFact => (v as ResolvedFact)._factUid != null);
 }
@@ -30,8 +30,8 @@ export function removedFactsOf(result: MethodInvokeResult | undefined): Resolved
  * resolution layer hydrates (`{ uid, quintType, nature, model }`) or leaves
  * a bare UID.
  */
-export function returnedUidOf(result: MethodInvokeResult | undefined, key: string): number | undefined {
-  const value = result?.returnMap?.[key] as unknown;
+export function returnedUidOf(result: MethodInvokeResult, key: string): number | undefined {
+  const value = result.returnMap?.[key] as unknown;
   const first = Array.isArray(value) ? value[0] : value;
   if (typeof first === 'number') return first;
   if (typeof first === 'string' && first.trim() !== '' && !Number.isNaN(Number(first))) return Number(first);
@@ -48,8 +48,8 @@ export function returnedUidOf(result: MethodInvokeResult | undefined, key: strin
  * hydrated entries (`{ uid, quintType, nature, model }`) become EntityData,
  * bare UIDs `{ _uid }`.
  */
-export function returnedEntitiesOf(result: MethodInvokeResult | undefined, key: string): EntityData[] {
-  const value = result?.returnMap?.[key] as unknown;
+export function returnedEntitiesOf(result: MethodInvokeResult, key: string): EntityData[] {
+  const value = result.returnMap?.[key] as unknown;
   const values = value == null ? [] : Array.isArray(value) ? value : [value];
   return values.flatMap((v): EntityData[] => {
     if (typeof v === 'number') return [{ _uid: v } as EntityData];
@@ -118,14 +118,6 @@ export abstract class DomainOperations {
   }
 
   /**
-   * Invoke a remove method on `selfUid` and answer what it removed.
-   *
-   * Remove methods take the thing at the other end, never a fact UID, and
-   * find the fact by the two things and its exact relation
-   * (systema-relica#1305). Nothing to remove is a quiet no-op, answered as
-   * `removed: []`. Both ends' caches are invalidated.
-   */
-  /**
    * Invoke a write method on `selfUid` in the caller's default collection,
    * and invalidate the caches of `selfUid` and every UID in `touched`.
    *
@@ -137,27 +129,35 @@ export abstract class DomainOperations {
     methodName: string,
     params: Record<string, unknown>,
     touched: number[] = []
-  ): Promise<MethodInvokeResult | undefined> {
+  ): Promise<MethodInvokeResult> {
     const { token, collectionUid } = this.getMethodInvocationContext();
-    const response = await this.portal.invokeMethod(token, selfUid, methodName, params, undefined, { collectionUid });
+    const result = await this.portal.invokeMethod(token, selfUid, methodName, params, undefined, { collectionUid });
 
     for (const uid of [selfUid, ...touched]) {
       await this.sdk.invalidateCache(uid);
     }
-    return response.data;
+    return result;
   }
 
+  /**
+   * Invoke a remove method on `selfUid` and answer what it removed.
+   *
+   * Remove methods take the thing at the other end, never a fact UID, and
+   * find the fact by the two things and its exact relation
+   * (systema-relica#1305). Nothing to remove is a quiet no-op, answered as
+   * `removed: []`. Both ends' caches are invalidated.
+   */
   protected async invokeRemove(
     selfUid: number,
     methodName: string,
     params: Record<string, unknown>,
     otherUid: number
   ): Promise<RemoveResult> {
-    const response = await this.portal.invokeMethod(this.userToken, selfUid, methodName, params);
+    const result = await this.portal.invokeMethod(this.userToken, selfUid, methodName, params);
 
     await this.sdk.invalidateCache(selfUid);
     await this.sdk.invalidateCache(otherUid);
 
-    return { removed: removedFactsOf(response.data) };
+    return { removed: removedFactsOf(result) };
   }
 }

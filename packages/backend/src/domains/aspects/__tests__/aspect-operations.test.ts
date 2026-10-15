@@ -152,10 +152,7 @@ describe('AspectOperations - createKind', () => {
         [800001]: createdKind,
       },
       invokeMethodResults: {
-        createKind: {
-          success: true,
-          data: { createdFacts: [99020], entityUid: 800001 },
-        },
+        createKind: { createdFacts: [99020], entityUid: 800001 },
       },
     });
 
@@ -197,10 +194,7 @@ describe('AspectOperations - createKind', () => {
         [800002]: createdKind,
       },
       invokeMethodResults: {
-        createKind: {
-          success: true,
-          data: { createdFacts: [99021], entityUid: 800002 },
-        },
+        createKind: { createdFacts: [99021], entityUid: 800002 },
       },
     });
 

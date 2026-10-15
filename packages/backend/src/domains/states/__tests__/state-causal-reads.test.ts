@@ -20,7 +20,7 @@ import {
 } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
-import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
+import { QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
 
 const STATE_UID = 87001;
 const OCCURRENCE_UID = 44001;
@@ -30,9 +30,11 @@ const CAUSE_UID = 44002;
 const FACT_UID = 99001;
 const MOCK_FACT_UIDS = [77001, 77002];
 
-function makeEntity(uid: number, taxonomy: number[] = []) {
+function makeEntity(uid: number, taxonomy: number[] = []): ResolvedEntity {
   return {
     uid,
+    quintType: 'physicalObject',
+    nature: 'individual',
     model: { _uid: uid, _taxonomy: taxonomy, name: { value: `entity-${uid}` } },
   };
 }
@@ -41,10 +43,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
   describe('relateCause()', () => {
     it('forwards causeUid + collectionUid; invalidates cache on both ends', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { createdFacts: MOCK_FACT_UIDS },
-        },
+        invokeMethodResult: { createdFacts: MOCK_FACT_UIDS },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -73,10 +72,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
         rh: { _uid: STATE_UID, name: 'effect' },
       };
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { deletedFacts: [FACT_UID], returnMap: { removed: [removedFact] } },
-        },
+        invokeMethodResult: { deletedFacts: [FACT_UID], returnMap: { removed: [removedFact] } },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -97,10 +93,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
   describe('getCauses()', () => {
     it('getCauses forwards method name and parses entities (works for State UID)', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entities: [makeEntity(CAUSE_UID)] } as any,
-        },
+        invokeMethodResult: { entities: [makeEntity(CAUSE_UID)] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -120,7 +113,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
 
     it('getCauses works on Occurrence UID (proves SDK call-site agnosticism)', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { entities: [] } as any },
+        invokeMethodResult: { entities: [] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -137,7 +130,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
 
     it('getCauses returns [] on empty response', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: {} },
+        invokeMethodResult: {},
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -153,10 +146,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
   describe('getStateOccupant()', () => {
     it('returns the single occupying physical object', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entities: [makeEntity(PO_UID)] } as any,
-        },
+        invokeMethodResult: { entities: [makeEntity(PO_UID)] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -174,7 +164,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
 
     it('returns null when no occupant found', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { entities: [] } as any },
+        invokeMethodResult: { entities: [] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -190,10 +180,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
   describe('getTransitionSuccessors() / getTransitionPredecessors()', () => {
     it('getTransitionSuccessors dispatches on stateUid with no params', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { entities: [makeEntity(SUCCESSOR_STATE_UID)] } as any,
-        },
+        invokeMethodResult: { entities: [makeEntity(SUCCESSOR_STATE_UID)] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,
@@ -213,7 +200,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
 
     it('getTransitionPredecessors uses correct method name', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { entities: [] } as any },
+        invokeMethodResult: { entities: [] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,

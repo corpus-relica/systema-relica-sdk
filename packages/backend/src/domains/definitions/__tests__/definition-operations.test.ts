@@ -13,11 +13,11 @@ import {
 } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
-import { EntityCommandType } from '@corpus-relica/sdk-protocol';
+import { EntityCommandType, MethodInvokeResult } from '@corpus-relica/sdk-protocol';
 
-const WRITE = { success: true, data: { createdFacts: [5001, 5002], deletedFacts: [5000] } };
+const WRITE: MethodInvokeResult = { createdFacts: [5001, 5002], deletedFacts: [5000] };
 
-function createSdk(invokeMethodResult: any = WRITE) {
+function createSdk(invokeMethodResult: MethodInvokeResult = WRITE) {
   const mockPortal = createTestPortalClient({ invokeMethodResult });
   const sdk = new RelicaBackendSDK(mockPortal, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(
     TEST_USER_TOKEN
@@ -83,10 +83,7 @@ describe('DefinitionOperations', () => {
 
   it('getSubtypes answers the resolved subtypes', async () => {
     const { sdk, mockPortal } = createSdk({
-      success: true,
-      data: {
-        entities: [{ uid: 587190, quintType: 'physicalObject', nature: 'kind', model: { _uid: 587190 } }],
-      },
+      entities: [{ uid: 587190, quintType: 'physicalObject', nature: 'kind', model: { _uid: 587190 } }],
     });
 
     const subtypes = await sdk.definitions.getSubtypes(100029);

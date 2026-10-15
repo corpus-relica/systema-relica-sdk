@@ -37,6 +37,6 @@ export class FactOperations extends DomainOperations {
    */
   async relateTo(uid: number, relationUid: number, targetUid: number): Promise<WriteResult> {
     const result = await this.invokeWrite(uid, 'relateTo', { relationUid, targetUid }, [targetUid]);
-    return { factUids: result?.createdFacts ?? [] };
+    return { factUids: result.createdFacts ?? [] };
   }
 }

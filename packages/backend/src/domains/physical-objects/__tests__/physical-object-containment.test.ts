@@ -29,17 +29,14 @@ function mockResolved(uid: number, name: string, taxonomy: number[] = []): Resol
 }
 
 function resolvedResponse(entities: ResolvedEntity[]) {
-  return {
-    success: true as const,
-    data: { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] },
-  };
+  return { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] };
 }
 
 describe('PhysicalObjectOperations - Containment Operations', () => {
   describe('putIn()', () => {
     it('should call portal.invokeMethod with correct arguments', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { createdFacts: [90004] } },
+        invokeMethodResult: { createdFacts: [90004] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -59,7 +56,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
   describe('putInto()', () => {
     it('should delegate to putIn with reversed args', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { createdFacts: [90005] } },
+        invokeMethodResult: { createdFacts: [90005] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -82,10 +79,7 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
         rh: { _uid: DRAWER_UID, name: 'Drawer' },
       };
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: {
-          success: true,
-          data: { deletedFacts: [99003], returnMap: { removed: [removedFact] } },
-        },
+        invokeMethodResult: { deletedFacts: [99003], returnMap: { removed: [removedFact] } },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);

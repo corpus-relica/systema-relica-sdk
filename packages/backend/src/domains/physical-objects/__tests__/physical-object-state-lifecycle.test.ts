@@ -24,11 +24,8 @@ describe('PhysicalObjectOperations - State Lifecycle', () => {
   function createSdk() {
     const mockPortalClient = createTestPortalClient({
       invokeMethodResult: {
-        success: true,
-        data: {
-          createdFacts: MOCK_FACT_UIDS,
-          entityUid: MOCK_STATE_UID,
-        },
+        createdFacts: MOCK_FACT_UIDS,
+        entityUid: MOCK_STATE_UID,
       },
     });
 
@@ -93,12 +90,14 @@ describe('PhysicalObjectOperations - State Lifecycle', () => {
     it('dispatches getStates with no params and returns extracted entities', async () => {
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: {
-          success: true,
-          data: {
-            entities: [
-              { uid: MOCK_STATE_UID, model: { _uid: MOCK_STATE_UID, _taxonomy: [], name: { value: 'open' } } },
-            ],
-          } as any,
+          entities: [
+            {
+              uid: MOCK_STATE_UID,
+              quintType: 'state',
+              nature: 'individual',
+              model: { _uid: MOCK_STATE_UID, _taxonomy: [], name: { value: 'open' } },
+            },
+          ],
         },
       });
       const sdk = new RelicaBackendSDK(
@@ -120,7 +119,7 @@ describe('PhysicalObjectOperations - State Lifecycle', () => {
 
     it('returns [] for an object with no states', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { entities: [] } as any },
+        invokeMethodResult: { entities: [] },
       });
       const sdk = new RelicaBackendSDK(
         mockPortalClient,

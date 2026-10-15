@@ -60,7 +60,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   async getPhysicalObject(uid: number): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
-    const entity = response.data?.entities?.[0];
+    const entity = response.entities?.[0];
     if (!entity) throw new Error('Physical Object instance not found');
 
     if (entity.quintType !== 'physicalObject') {
@@ -177,7 +177,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   async getKind(kindUid: number): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
-    const entity = response.data?.entities?.[0];
+    const entity = response.entities?.[0];
     if (!entity) throw new Error('Physical Object kind not found');
 
     if (entity.quintType !== 'physicalObject') {
@@ -226,7 +226,7 @@ export class PhysicalObjectOperations extends DomainOperations {
       { collectionUid }
     );
 
-    const newKindUid = response.data?.entityUid;
+    const newKindUid = response.entityUid;
     if (!newKindUid) {
       throw new Error('Failed to create kind — no entityUid in response');
     }
@@ -237,7 +237,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     // Read back created kind via resolution layer
     const token2 = this.sdk._resolveAuthContext().token;
     const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
-    const created = readback.data?.entities?.[0];
+    const created = readback.entities?.[0];
     if (!created) {
       throw new Error('Failed to retrieve created kind');
     }
@@ -322,7 +322,7 @@ export class PhysicalObjectOperations extends DomainOperations {
       { collectionUid }
     );
 
-    const newInstanceUid = response.data?.entityUid;
+    const newInstanceUid = response.entityUid;
     if (!newInstanceUid) {
       throw new Error('Failed to create instance — no entityUid in response');
     }
@@ -333,7 +333,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     // Read back created instance via resolution layer
     const token2 = this.sdk._resolveAuthContext().token;
     const readback = await this.portal.invokeMethod(token2, newInstanceUid, 'getEntity', {});
-    const created = readback.data?.entities?.[0];
+    const created = readback.entities?.[0];
     if (!created) {
       throw new Error('Failed to retrieve created instance');
     }
@@ -370,7 +370,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     await this.sdk.invalidateCache(targetUid);
 
     return {
-      factUid: response.data?.createdFacts?.[0] ?? 0,
+      factUid: response.createdFacts?.[0] ?? 0,
     };
   }
 
@@ -410,7 +410,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, assemblyUid, 'getConnected', {});
-    return filterByKind(extractResolvedEntities(response.data), options?.kindUid);
+    return filterByKind(extractResolvedEntities(response), options?.kindUid);
   }
 
   /**
@@ -433,7 +433,7 @@ export class PhysicalObjectOperations extends DomainOperations {
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, uid, 'getConnections', {});
-    return filterByKind(extractResolvedEntities(response.data), options?.kindUid);
+    return filterByKind(extractResolvedEntities(response), options?.kindUid);
   }
 
   // ============================================================
@@ -471,7 +471,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     await this.sdk.invalidateCache(wholeUid);
 
     return {
-      factUid: response.data?.createdFacts?.[0] ?? 0,
+      factUid: response.createdFacts?.[0] ?? 0,
     };
   }
 
@@ -573,7 +573,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     const kindUid = options?.kindUid;
 
     const response = await this.portal.invokeMethod(token, wholeUid, 'getParts', {});
-    let parts = extractResolvedEntities(response.data);
+    let parts = extractResolvedEntities(response);
 
     if (kindUid) {
       parts = parts.filter(p => (p._taxonomy as number[])?.includes(kindUid));
@@ -611,7 +611,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     const { token } = this.getMethodInvocationContext();
 
     const response = await this.portal.invokeMethod(token, partUid, 'getWholes', {});
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   // ============================================================
@@ -649,7 +649,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     await this.sdk.invalidateCache(containerUid);
 
     return {
-      factUid: response.data?.createdFacts?.[0] ?? 0,
+      factUid: response.createdFacts?.[0] ?? 0,
     };
   }
 
@@ -751,7 +751,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     const kindUid = options?.kindUid;
 
     const response = await this.portal.invokeMethod(token, containerUid, 'getContained', {});
-    let contents = extractResolvedEntities(response.data);
+    let contents = extractResolvedEntities(response);
 
     if (kindUid) {
       contents = contents.filter(c => (c._taxonomy as number[])?.includes(kindUid));
@@ -789,7 +789,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     const { token } = this.getMethodInvocationContext();
 
     const response = await this.portal.invokeMethod(token, itemUid, 'getContainers', {});
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   // ============================================================
@@ -826,7 +826,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     await this.sdk.invalidateCache(locatorUid);
 
     return {
-      factUid: response.data?.createdFacts?.[0] ?? 0,
+      factUid: response.createdFacts?.[0] ?? 0,
     };
   }
 
@@ -848,7 +848,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
 
     const removed: ResolvedFact[] = [];
-    for (const location of extractResolvedEntities(response.data)) {
+    for (const location of extractResolvedEntities(response)) {
       const result = await this.removeFromLocation(objectUid, location._uid as number);
       removed.push(...result.removed);
     }
@@ -894,7 +894,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     // Query all locations of the object via method runtime
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
-    const locations = extractResolvedEntities(response.data);
+    const locations = extractResolvedEntities(response);
 
     return { located: locations.some(loc => (loc._uid as number) === locatorUid) };
   }
@@ -915,7 +915,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     const { token } = this.getMethodInvocationContext();
 
     const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
-    return extractSingleResolvedEntity(response.data);
+    return extractSingleResolvedEntity(response);
   }
 
   /**
@@ -943,7 +943,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     const kindUid = options?.kindUid;
 
     const response = await this.portal.invokeMethod(token, locatorUid, 'getLocated', {});
-    let located = extractResolvedEntities(response.data);
+    let located = extractResolvedEntities(response);
 
     if (kindUid) {
       located = located.filter(l => (l._taxonomy as number[])?.includes(kindUid));
@@ -1045,7 +1045,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     const kindUid = options?.kindUid;
 
     const response = await this.portal.invokeMethod(token, objectUid, 'getAspects', {});
-    let aspects = extractResolvedEntities(response.data);
+    let aspects = extractResolvedEntities(response);
 
     if (kindUid) {
       aspects = aspects.filter(a => (a._taxonomy as number[])?.includes(kindUid));
@@ -1134,11 +1134,11 @@ export class PhysicalObjectOperations extends DomainOperations {
 
     return {
       stateUid:
-        response.data?.entityUid ??
-        (response.data?.entities?.[0] as any)?.model?._uid ??
-        (response.data?.entities?.[0] as any)?.uid ??
+        response.entityUid ??
+        (response.entities?.[0] as any)?.model?._uid ??
+        (response.entities?.[0] as any)?.uid ??
         0,
-      factUids: response.data?.createdFacts ?? [],
+      factUids: response.createdFacts ?? [],
     };
   }
 
@@ -1148,7 +1148,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    */
   async getCurrentStates(poUid: number): Promise<EntityData[]> {
     const response = await this.portal.invokeMethod(this.userToken, poUid, 'getCurrentStates', {});
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 
   /**
@@ -1184,11 +1184,11 @@ export class PhysicalObjectOperations extends DomainOperations {
 
     return {
       stateUid:
-        response.data?.entityUid ??
-        (response.data?.entities?.[0] as any)?.model?._uid ??
-        (response.data?.entities?.[0] as any)?.uid ??
+        response.entityUid ??
+        (response.entities?.[0] as any)?.model?._uid ??
+        (response.entities?.[0] as any)?.uid ??
         0,
-      factUids: response.data?.createdFacts ?? [],
+      factUids: response.createdFacts ?? [],
     };
   }
 
@@ -1209,6 +1209,6 @@ export class PhysicalObjectOperations extends DomainOperations {
   async getStates(poUid: number): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, poUid, 'getStates', {});
-    return extractResolvedEntities(response.data);
+    return extractResolvedEntities(response);
   }
 }
