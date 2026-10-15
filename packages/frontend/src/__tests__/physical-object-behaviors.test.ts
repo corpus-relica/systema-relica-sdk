@@ -6,58 +6,8 @@
  */
 
 import { RelicaFrontendSDK } from '../core/frontend-sdk';
+import { MockBackendConnection } from './utils/mock-backend';
 import { EntityCommand, EntityCommandType, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
-
-/**
- * Mock backend connection for testing
- */
-class MockBackendConnection {
-  private responses: Map<string, any> = new Map();
-  private errors: Map<string, Error> = new Map();
-  private delays: Map<string, number> = new Map();
-  public sentCommands: EntityCommand[] = [];
-
-  mockResponse(data: any, commandType?: EntityCommandType) {
-    const key = commandType || 'default';
-    this.responses.set(key, data);
-  }
-
-  mockError(message: string, commandType?: EntityCommandType) {
-    const key = commandType || 'default';
-    this.errors.set(key, new Error(message));
-  }
-
-  delayResponse(ms: number, commandType?: EntityCommandType) {
-    const key = commandType || 'default';
-    this.delays.set(key, ms);
-  }
-
-  async executeCommand(command: EntityCommand): Promise<any> {
-    this.sentCommands.push(command);
-
-    const key = command.type;
-    const delay = this.delays.get(key) || this.delays.get('default') || 0;
-
-    if (delay > 0) {
-      await new Promise(resolve => setTimeout(resolve, delay));
-    }
-
-    const error = this.errors.get(key) || this.errors.get('default');
-    if (error) {
-      throw error;
-    }
-
-    const response = this.responses.get(key) || this.responses.get('default') || { success: true };
-    return response;
-  }
-
-  reset() {
-    this.responses.clear();
-    this.errors.clear();
-    this.delays.clear();
-    this.sentCommands = [];
-  }
-}
 
 describe('Frontend Physical Object Behaviors', () => {
   let sdk: RelicaFrontendSDK;
@@ -69,7 +19,7 @@ describe('Frontend Physical Object Behaviors', () => {
       token: 'mock-token',
       optimisticUpdates: true
     });
-    (sdk as any).executeCommand = (cmd: EntityCommand) => mockBackend.executeCommand(cmd);
+    mockBackend.attachTo(sdk);
   });
 
   const createPhysicalObject = (overrides: Record<string, any> = {}) => {
@@ -139,7 +89,7 @@ describe('Frontend Physical Object Behaviors', () => {
       const block = createPhysicalObject();
       const commandType = EntityCommandType.CONNECT;
 
-      mockBackend.mockResponse({ success: true }, commandType);
+      mockBackend.mockResponse({ factUid: 501 }, commandType);
 
       await (block as any).connect(200);
 
@@ -155,7 +105,7 @@ describe('Frontend Physical Object Behaviors', () => {
       const commandType = EntityCommandType.CONNECT;
 
       mockBackend.delayResponse(100, commandType);
-      mockBackend.mockResponse({ success: true }, commandType);
+      mockBackend.mockResponse({ factUid: 501 }, commandType);
 
       const promise = (block as any).connect(200);
       await Promise.resolve();
@@ -277,7 +227,7 @@ describe('Frontend Physical Object Behaviors', () => {
       const container = createPhysicalObject();
       const commandType = EntityCommandType.PUT_IN;
 
-      mockBackend.mockResponse({ success: true }, commandType);
+      mockBackend.mockResponse({ factUid: 502 }, commandType);
 
       await (container as any).putIn(300);
 
@@ -344,7 +294,7 @@ describe('Frontend Physical Object Behaviors', () => {
       const item = createPhysicalObject();
       const commandType = EntityCommandType.PUT_IN;
 
-      mockBackend.mockResponse({ success: true }, commandType);
+      mockBackend.mockResponse({ factUid: 502 }, commandType);
 
       await (item as any).putInto(300);
 
@@ -411,7 +361,7 @@ describe('Frontend Physical Object Behaviors', () => {
       const block = createPhysicalObject();
       const commandType = EntityCommandType.UNLOCATE;
 
-      mockBackend.mockResponse({ success: true }, commandType);
+      mockBackend.mockResponse({ removed: [] }, commandType);
 
       await (block as any).unlocate();
 
@@ -449,7 +399,7 @@ describe('Frontend Physical Object Behaviors', () => {
       });
       const commandType = EntityCommandType.REMOVE_FROM_LOCATION;
 
-      mockBackend.mockResponse({ success: true }, commandType);
+      mockBackend.mockResponse({ removed: [] }, commandType);
 
       await (block as any).removeFromLocation(400);
 
@@ -487,7 +437,7 @@ describe('Frontend Physical Object Behaviors', () => {
     it('should send ENTER_STATE command with stateKindUid', async () => {
       const block = createPhysicalObject({ states: [] });
 
-      mockBackend.mockResponse({ stateUid: 87001 }, EntityCommandType.ENTER_STATE);
+      mockBackend.mockResponse({ stateUid: 87001, factUids: [] }, EntityCommandType.ENTER_STATE);
 
       const result = await (block as any).enterState(790124);
 
@@ -502,7 +452,7 @@ describe('Frontend Physical Object Behaviors', () => {
     it('should forward beginAtMs when provided', async () => {
       const block = createPhysicalObject({ states: [] });
 
-      mockBackend.mockResponse({ stateUid: 87002 }, EntityCommandType.ENTER_STATE);
+      mockBackend.mockResponse({ stateUid: 87002, factUids: [] }, EntityCommandType.ENTER_STATE);
 
       await (block as any).enterState(790124, { beginAtMs: 1700000000000 });
 
@@ -516,7 +466,7 @@ describe('Frontend Physical Object Behaviors', () => {
       const block = createPhysicalObject({ states: [] });
 
       mockBackend.delayResponse(50, EntityCommandType.ENTER_STATE);
-      mockBackend.mockResponse({ stateUid: 87003 }, EntityCommandType.ENTER_STATE);
+      mockBackend.mockResponse({ stateUid: 87003, factUids: [] }, EntityCommandType.ENTER_STATE);
 
       const promise = (block as any).enterState(790124);
 

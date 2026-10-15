@@ -3,12 +3,18 @@
  *
  * Commands represent requests to modify entities.
  * Frontend sends commands, backend executes them.
+ *
+ * Each command type has an entry in `CommandArgs` (what it takes) and in
+ * `CommandResultData` (what it answers). The backend's handlers and the
+ * frontend's `executeCommand` are typed against both maps (#193).
  */
+
+import { RemoveResult } from './methods';
 
 /**
  * Entity command types
  *
- * Every type here has a translator in the backend's `execute()`. Reads are
+ * Every type here has a handler in the backend's `execute()`. Reads are
  * backend methods, not commands; to relate, reclassify or qualify, use the
  * backend's `sdk.facts`, `sdk.definitions` and `sdk.aspects` (4.0.0, #185).
  */
@@ -37,10 +43,6 @@ export enum EntityCommandType {
   // Occurrence
   ADD_PARTICIPANT = 'occurrence.addParticipant',
   REMOVE_PARTICIPANT = 'occurrence.removeParticipant',
-  /** @deprecated Alias for SET_OCCURRENCE_PERIOD (backend routes it there). Prefer SET_OCCURRENCE_PERIOD. */
-  SET_PERIOD = 'occurrence.setPeriod',
-  /** @deprecated Alias for SET_OCCURRENCE_POINT (backend routes it there). Prefer SET_OCCURRENCE_POINT. */
-  SET_POINT_IN_TIME = 'occurrence.setPointInTime',
   UPDATE_INFORMATION = 'occurrence.updateInformation',
 
   // Atomic occurrence writes (archivist #701)
@@ -69,15 +71,179 @@ export enum EntityCommandType {
 
 }
 
+// =====================================================
+// ARGS
+// =====================================================
+
+/**
+ * The value of a new aspect: a quantity (`value` with a `unit` UID or
+ * `unitName`) or a quality (`qualification`).
+ */
+export interface AspectValueData {
+  value?: any;
+  unit?: number;
+  unitName?: string;
+  qualification?: number;
+}
+
+/**
+ * What each command takes, besides the `entityUid` it's sent to.
+ */
+export interface CommandArgs {
+  [EntityCommandType.SET_NAME]: { name: string };
+
+  /** Replaces the object's locations with this one. */
+  [EntityCommandType.SET_LOCATION]: { locationUid: number };
+  [EntityCommandType.ADD_PART]: { partUid: number };
+  /** Sent to the whole. */
+  [EntityCommandType.REMOVE_PART]: { partUid: number };
+  [EntityCommandType.ADD_ASPECT]: { aspectKindUid: number; data: AspectValueData };
+  /** Sent to the owner. */
+  [EntityCommandType.REMOVE_ASPECT]: { aspectUid: number };
+  /** Sent to a connection assembly (340022): only assemblies connect. */
+  [EntityCommandType.CONNECT]: { targetUid: number };
+  /** The other end, either direction. */
+  [EntityCommandType.DISCONNECT]: { targetUid: number };
+  [EntityCommandType.PUT_IN]: { itemUid: number; containerUid: number };
+  /** From either end. */
+  [EntityCommandType.TAKE_OUT]: { itemUid: number; containerUid: number };
+  /** Removes every location of the object. */
+  [EntityCommandType.UNLOCATE]: Record<string, never>;
+  [EntityCommandType.REMOVE_FROM_LOCATION]: { locationUid: number };
+
+  [EntityCommandType.ADD_PARTICIPANT]: { participantUid: number };
+  [EntityCommandType.REMOVE_PARTICIPANT]: { participantUid: number };
+  [EntityCommandType.UPDATE_INFORMATION]: { note: string };
+
+  /** `entityUid` is not used. `kindUid` defaults to occurrence (193671). */
+  [EntityCommandType.CREATE_OCCURRENCE]: { name: string; kindUid?: number };
+  [EntityCommandType.SET_OCCURRENCE_PERIOD]: { beginMs: number; endMs: number };
+  [EntityCommandType.SET_OCCURRENCE_POINT]: { atMs: number };
+
+  [EntityCommandType.ADD_INVOLVEMENT]: { objectUid: number; involvementRelUid: number };
+  [EntityCommandType.REMOVE_INVOLVEMENT]: { objectUid: number; involvementRelUid: number };
+
+  [EntityCommandType.CREATE_STATE]: Record<string, never>;
+  [EntityCommandType.ADD_ASPECT_TO_ENTITY]: { aspectUid: number };
+  /** Sent to the old state. */
+  [EntityCommandType.SUCCEED_STATE]: { newStateUid: number };
+  [EntityCommandType.STATE_ADD_ASPECT_KIND]: { aspectKindUid: number; data: AspectValueData };
+  /** Sent to the state. */
+  [EntityCommandType.STATE_REMOVE_ASPECT]: { aspectUid: number };
+
+  /** Without `beginAtMs`, the state begins now. */
+  [EntityCommandType.ENTER_STATE]: { stateKindUid: number; beginAtMs?: number };
+  /** Sent to the state being left. */
+  [EntityCommandType.TRANSITION_STATE]: { toStateUid: number; viaOccurrenceUid: number; atMs?: number };
+  [EntityCommandType.EXIT_STATE]: { atMs?: number; viaOccurrenceUid?: number };
+  [EntityCommandType.SET_OCCURRENCE_BEGIN]: { atMs: number };
+  [EntityCommandType.SET_OCCURRENCE_END]: { atMs: number };
+}
+
+// =====================================================
+// RESULTS
+// =====================================================
+
+/** The fact a relate wrote. */
+export interface FactUidResult {
+  factUid: number;
+}
+
+/** The facts a write made. */
+export interface FactUidsResult {
+  factUids: number[];
+}
+
+/** A new aspect and its 1727 fact. */
+export interface CreatedAspectResult {
+  aspectUid: number;
+  factUid: number;
+}
+
+export interface CreatedStateResult {
+  stateUid: number;
+}
+
+export interface EnteredStateResult {
+  stateUid: number;
+  factUids: number[];
+}
+
+export interface TransitionedStateResult {
+  toStateUid: number;
+  factUids: number[];
+}
+
+export interface CreatedOccurrenceResult {
+  occurrenceUid: number;
+}
+
+/**
+ * What each command answers as `CommandResult.data`. One rule:
+ * - a create answers the new UID, named;
+ * - a relate answers the facts it wrote;
+ * - a remove answers `{ removed }`, empty when nothing matched;
+ * - anything else answers no data (`void`).
+ */
+export interface CommandResultData {
+  [EntityCommandType.SET_NAME]: void;
+
+  [EntityCommandType.SET_LOCATION]: FactUidResult;
+  [EntityCommandType.ADD_PART]: FactUidResult;
+  [EntityCommandType.REMOVE_PART]: RemoveResult;
+  [EntityCommandType.ADD_ASPECT]: CreatedAspectResult;
+  [EntityCommandType.REMOVE_ASPECT]: RemoveResult;
+  [EntityCommandType.CONNECT]: FactUidResult;
+  [EntityCommandType.DISCONNECT]: RemoveResult;
+  [EntityCommandType.PUT_IN]: FactUidResult;
+  [EntityCommandType.TAKE_OUT]: RemoveResult;
+  [EntityCommandType.UNLOCATE]: RemoveResult;
+  [EntityCommandType.REMOVE_FROM_LOCATION]: RemoveResult;
+
+  [EntityCommandType.ADD_PARTICIPANT]: FactUidsResult;
+  [EntityCommandType.REMOVE_PARTICIPANT]: RemoveResult;
+  [EntityCommandType.UPDATE_INFORMATION]: void;
+
+  [EntityCommandType.CREATE_OCCURRENCE]: CreatedOccurrenceResult;
+  [EntityCommandType.SET_OCCURRENCE_PERIOD]: FactUidsResult;
+  [EntityCommandType.SET_OCCURRENCE_POINT]: FactUidsResult;
+
+  [EntityCommandType.ADD_INVOLVEMENT]: FactUidsResult;
+  [EntityCommandType.REMOVE_INVOLVEMENT]: RemoveResult;
+
+  [EntityCommandType.CREATE_STATE]: CreatedStateResult;
+  [EntityCommandType.ADD_ASPECT_TO_ENTITY]: FactUidResult;
+  [EntityCommandType.SUCCEED_STATE]: FactUidResult;
+  [EntityCommandType.STATE_ADD_ASPECT_KIND]: CreatedAspectResult;
+  [EntityCommandType.STATE_REMOVE_ASPECT]: RemoveResult;
+
+  [EntityCommandType.ENTER_STATE]: EnteredStateResult;
+  [EntityCommandType.TRANSITION_STATE]: TransitionedStateResult;
+  [EntityCommandType.EXIT_STATE]: FactUidsResult;
+  [EntityCommandType.SET_OCCURRENCE_BEGIN]: FactUidsResult;
+  [EntityCommandType.SET_OCCURRENCE_END]: FactUidsResult;
+}
+
+// =====================================================
+// COMMAND AND RESULT
+// =====================================================
+
 /**
  * Entity command
+ *
+ * `EntityCommand<EntityCommandType.REMOVE_PART>` is one command, with its
+ * args. A bare `EntityCommand` is the union of every command, so a
+ * `switch (command.type)` narrows `args`.
  */
-export interface EntityCommand {
-  type: EntityCommandType;
-  entityUid: number;
-  args: Record<string, any>;
-  metadata?: CommandMetadata;
-}
+export type EntityCommand<T extends EntityCommandType = EntityCommandType> =
+  T extends EntityCommandType
+    ? {
+        type: T;
+        entityUid: number;
+        args: CommandArgs[T];
+        metadata?: CommandMetadata;
+      }
+    : never;
 
 /**
  * Command metadata
@@ -91,10 +257,13 @@ export interface CommandMetadata {
 
 /**
  * Command result
+ *
+ * `data` is what the command answers (`CommandResultData`); absent when the
+ * command fails or answers nothing.
  */
-export interface CommandResult {
+export interface CommandResult<T extends EntityCommandType = EntityCommandType> {
   success: boolean;
-  data?: any;
+  data?: CommandResultData[T];
   error?: string;
   correlationId?: string;
 }

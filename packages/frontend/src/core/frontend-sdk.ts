@@ -9,6 +9,8 @@ import {
   EntityConsumer,
   EntityData,
   EntityCommand,
+  EntityCommandType,
+  CommandResultData,
   EntityEvent,
   UnsubscribeFn,
   CollectionContext,
@@ -428,14 +430,16 @@ export class RelicaFrontendSDK implements EntityConsumer {
 
   /**
    * Execute command (called internally by entity methods)
-   * Returns command result data
+   * Returns command result data: the command's `CommandResultData` entry (#193)
    *
    * The host's command endpoint answers the backend's `CommandResult`. A
    * refused command is `{ success: false, error }` with a 2xx status, so it
    * throws like a non-2xx and rolls back (#190). On success this returns
    * `data`; a body that isn't a `CommandResult` is returned as is.
    */
-  async executeCommand(command: EntityCommand): Promise<any> {
+  async executeCommand<T extends EntityCommandType>(
+    command: EntityCommand<T>
+  ): Promise<CommandResultData[T]> {
     const entity = this.cache.get(this.getScopedCacheKey(command.entityUid));
 
     // Optimistic update
@@ -459,7 +463,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
       // Command succeeded - wait for WebSocket confirmation
       this.debug('Command executed successfully:', command.type);
 
-      return typeof body?.success === 'boolean' ? body.data : body;
+      return (typeof body?.success === 'boolean' ? body.data : body) as CommandResultData[T];
     } catch (error) {
       // Command failed - rollback optimistic update
       if (entity) {

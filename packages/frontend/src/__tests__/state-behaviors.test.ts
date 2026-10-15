@@ -6,58 +6,8 @@
  */
 
 import { RelicaFrontendSDK } from '../core/frontend-sdk';
+import { MockBackendConnection } from './utils/mock-backend';
 import { EntityCommandType, EntityCommand, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
-
-/**
- * Mock backend connection for testing
- */
-class MockBackendConnection {
-  private responses: Map<string, any> = new Map();
-  private errors: Map<string, Error> = new Map();
-  private delays: Map<string, number> = new Map();
-  public sentCommands: EntityCommand[] = [];
-
-  mockResponse(data: any, commandType?: EntityCommandType) {
-    const key = commandType || 'default';
-    this.responses.set(key, data);
-  }
-
-  mockError(message: string, commandType?: EntityCommandType) {
-    const key = commandType || 'default';
-    this.errors.set(key, new Error(message));
-  }
-
-  delayResponse(ms: number, commandType?: EntityCommandType) {
-    const key = commandType || 'default';
-    this.delays.set(key, ms);
-  }
-
-  async executeCommand(command: EntityCommand): Promise<any> {
-    this.sentCommands.push(command);
-
-    const key = command.type;
-    const delay = this.delays.get(key) || this.delays.get('default') || 0;
-
-    if (delay > 0) {
-      await new Promise(resolve => setTimeout(resolve, delay));
-    }
-
-    const error = this.errors.get(key) || this.errors.get('default');
-    if (error) {
-      throw error;
-    }
-
-    const response = this.responses.get(key) || this.responses.get('default') || { success: true };
-    return response;
-  }
-
-  reset() {
-    this.responses.clear();
-    this.errors.clear();
-    this.delays.clear();
-    this.sentCommands = [];
-  }
-}
 
 describe('Frontend State Behaviors', () => {
   let sdk: RelicaFrontendSDK;
@@ -70,8 +20,7 @@ describe('Frontend State Behaviors', () => {
       token: 'mock-token',
       optimisticUpdates: true
     });
-    // Override executeCommand for testing
-    (sdk as any).executeCommand = (cmd: EntityCommand) => mockBackend.executeCommand(cmd);
+    mockBackend.attachTo(sdk);
   });
 
   describe('entity.createState()', () => {
@@ -187,7 +136,7 @@ describe('Frontend State Behaviors', () => {
 
       const state = sdk._createEntity(stateData);
 
-      mockBackend.mockResponse({ success: true }, EntityCommandType.ADD_ASPECT_TO_ENTITY);
+      mockBackend.mockResponse({ factUid: 503 }, EntityCommandType.ADD_ASPECT_TO_ENTITY);
 
       await (state as any).addAspect(553729); // displacement aspect UID
 
@@ -228,7 +177,7 @@ describe('Frontend State Behaviors', () => {
 
       const oldState = sdk._createEntity(oldStateData);
 
-      mockBackend.mockResponse({ success: true }, EntityCommandType.SUCCEED_STATE);
+      mockBackend.mockResponse({ factUid: 504 }, EntityCommandType.SUCCEED_STATE);
 
       await (oldState as any).succeedWith(91);
 
@@ -249,7 +198,7 @@ describe('Frontend State Behaviors', () => {
 
       const oldState = sdk._createEntity(oldStateData);
 
-      mockBackend.mockResponse({ success: true }, EntityCommandType.SUCCEED_STATE);
+      mockBackend.mockResponse({ factUid: 504 }, EntityCommandType.SUCCEED_STATE);
 
       await (oldState as any).succeedWith(91);
 
@@ -327,7 +276,7 @@ describe('Frontend State Behaviors', () => {
 
       await (state as any).addAspectKind(550464, { qualification: 789 });
 
-      expect(mockBackend.sentCommands[0].args.data).toEqual({ qualification: 789 });
+      expect(mockBackend.sentCommands[0]).toMatchObject({ args: { data: { qualification: 789 } } });
     });
   });
 
@@ -342,7 +291,7 @@ describe('Frontend State Behaviors', () => {
 
       const state = sdk._createEntity(stateData);
 
-      mockBackend.mockResponse({ success: true }, EntityCommandType.STATE_REMOVE_ASPECT);
+      mockBackend.mockResponse({ removed: [] }, EntityCommandType.STATE_REMOVE_ASPECT);
 
       await (state as any).removeAspect(88002);
 
@@ -391,7 +340,7 @@ describe('Frontend State Behaviors', () => {
       });
 
       mockBackend.mockResponse(
-        { toStateUid: 91 },
+        { toStateUid: 91, factUids: [] },
         EntityCommandType.TRANSITION_STATE
       );
 
@@ -415,7 +364,7 @@ describe('Frontend State Behaviors', () => {
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
       });
 
-      mockBackend.mockResponse({ toStateUid: 91 }, EntityCommandType.TRANSITION_STATE);
+      mockBackend.mockResponse({ toStateUid: 91, factUids: [] }, EntityCommandType.TRANSITION_STATE);
 
       await (oldState as any).transitionTo(91, 44001);
 
@@ -428,11 +377,11 @@ describe('Frontend State Behaviors', () => {
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
       });
 
-      mockBackend.mockResponse({ toStateUid: 91 }, EntityCommandType.TRANSITION_STATE);
+      mockBackend.mockResponse({ toStateUid: 91, factUids: [] }, EntityCommandType.TRANSITION_STATE);
 
       await (oldState as any).transitionTo(91, 44001, { atMs: 1700000000000 });
 
-      expect(mockBackend.sentCommands[0].args.atMs).toBe(1700000000000);
+      expect(mockBackend.sentCommands[0]).toMatchObject({ args: { atMs: 1700000000000 } });
     });
 
     it('should rollback successor on failure', async () => {
@@ -459,7 +408,7 @@ describe('Frontend State Behaviors', () => {
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
       });
 
-      mockBackend.mockResponse({ success: true }, EntityCommandType.EXIT_STATE);
+      mockBackend.mockResponse({ factUids: [] }, EntityCommandType.EXIT_STATE);
 
       await (state as any).exit();
 
@@ -476,7 +425,7 @@ describe('Frontend State Behaviors', () => {
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
       });
 
-      mockBackend.mockResponse({ success: true }, EntityCommandType.EXIT_STATE);
+      mockBackend.mockResponse({ factUids: [] }, EntityCommandType.EXIT_STATE);
 
       await (state as any).exit({ atMs: 1700000000000 });
 
@@ -492,7 +441,7 @@ describe('Frontend State Behaviors', () => {
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.STATE],
       });
 
-      mockBackend.mockResponse({ success: true }, EntityCommandType.EXIT_STATE);
+      mockBackend.mockResponse({ factUids: [] }, EntityCommandType.EXIT_STATE);
 
       await (state as any).exit({ atMs: 1700000000000, viaOccurrenceUid: 44001 });
 

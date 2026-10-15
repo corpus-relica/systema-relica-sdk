@@ -10,7 +10,9 @@ import {
   EntityQuery,
   EntitySpec,
   EntityCommand,
+  EntityCommandType,
   CommandResult,
+  CommandResultData,
   EntityEvent,
   EntityEventType,
   UnsubscribeFn,
@@ -470,7 +472,10 @@ export interface IBackendSDK {
   delete(uid: number | number[]): Promise<void>;
 
   // Command execution
-  execute(command: EntityCommand, context?: ExecutionContext): Promise<CommandResult>;
+  execute<T extends EntityCommandType>(
+    command: EntityCommand<T>,
+    context?: ExecutionContext
+  ): Promise<CommandResult<T>>;
   executeBatch(commands: EntityCommand[], context?: ExecutionContext): Promise<CommandResult[]>;
 
   // Subscriptions
@@ -1883,24 +1888,27 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
   /**
    * Execute domain command
+   *
+   * Runs the command's handler (`commandHandlers`), whose answer is the
+   * `data` of a successful result: the command's `CommandResultData` entry.
+   * A failure is answered as `{ success: false, error }`, not thrown.
    */
-  async execute(command: EntityCommand, context?: ExecutionContext): Promise<CommandResult> {
+  async execute<T extends EntityCommandType>(
+    command: EntityCommand<T>,
+    context?: ExecutionContext
+  ): Promise<CommandResult<T>> {
     const token = this.ensureToken();
 
     this.debug('Executing command:', command.type, 'on entity:', command.entityUid);
 
     try {
-      // Translate command to Portal operations
-      const portalOps = this.translateCommand(command, token);
-
-      // Execute operations and collect results
-      let lastResult: any = undefined;
-      for (const op of portalOps) {
-        const result = await this.executePortalOperation(op);
-        if (result !== undefined) {
-          lastResult = result;
-        }
+      // TS can't relate the lookup to T (a correlated union), hence the cast.
+      // Commands arrive over HTTP untyped, so an unknown type can reach here.
+      const handler = this.commandHandlers[command.type] as unknown as CommandHandler<T> | undefined;
+      if (!handler) {
+        throw new Error(`Command type '${command.type}' not implemented`);
       }
+      const data = await handler(command, token);
 
       // Invalidate cache
       await this.cache.invalidate(command.entityUid);
@@ -1918,7 +1926,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
       return {
         success: true,
-        data: lastResult,
+        data,
         correlationId: command.metadata?.correlationId,
       };
     } catch (error: any) {
@@ -2629,430 +2637,96 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   }
 
   /**
-   * Translate command to Portal operations
+   * One handler per command type (#193). The mapped type makes a missing
+   * command, or an answer that isn't its `CommandResultData` entry, a
+   * compile error. Built on first use, per SDK instance (`withToken` makes
+   * a new one), so `this` is the scoped SDK.
    */
-  private translateCommand(command: EntityCommand, token: string): PortalOperation[] {
-    // This is a simplified version - real implementation would be more comprehensive
-    switch (command.type) {
-      case 'occurrence.addParticipant':
-        return [{
-          type: 'occurrence.addParticipant',
-          token,
-          occurrenceUid: command.entityUid,
-          participantUid: command.args.participantUid
-        }];
+  private _commandHandlers?: CommandHandlers;
 
-      case 'occurrence.removeParticipant':
-        return [{
-          type: 'occurrence.removeParticipant',
-          token,
-          occurrenceUid: command.entityUid,
-          participantUid: command.args.participantUid
-        }];
+  private get commandHandlers(): CommandHandlers {
+    return (this._commandHandlers ??= {
+      // Universal
+      [EntityCommandType.SET_NAME]: async ({ entityUid, args }) => {
+        await this.definitions.rename(entityUid, args.name);
+      },
 
-      case 'occurrence.create':
-        return [{
-          type: 'occurrence.create',
-          token,
-          name: command.args.name,
-          kindUid: command.args.kindUid
-        }];
+      // Physical object
+      [EntityCommandType.SET_LOCATION]: async ({ entityUid, args }) => {
+        // Replaces the object's locations: unlocate, then locate
+        await this.physicalObjectOps.unlocate(entityUid);
+        return this.physicalObjectOps.locate(entityUid, args.locationUid);
+      },
+      [EntityCommandType.ADD_PART]: ({ entityUid, args }) =>
+        this.physicalObjectOps.addPart(entityUid, args.partUid),
+      [EntityCommandType.REMOVE_PART]: ({ entityUid, args }) =>
+        this.physicalObjectOps.removePart(entityUid, args.partUid),
+      [EntityCommandType.ADD_ASPECT]: ({ entityUid, args }) =>
+        this.physicalObjectOps.addAspect(entityUid, args.aspectKindUid, args.data),
+      [EntityCommandType.REMOVE_ASPECT]: ({ entityUid, args }) =>
+        this.physicalObjectOps.removeAspect(entityUid, args.aspectUid),
+      [EntityCommandType.CONNECT]: ({ entityUid, args }) =>
+        this.physicalObjectOps.connect(entityUid, args.targetUid),
+      [EntityCommandType.DISCONNECT]: ({ entityUid, args }) =>
+        this.physicalObjectOps.disconnect(entityUid, args.targetUid),
+      [EntityCommandType.PUT_IN]: ({ args }) =>
+        this.physicalObjectOps.putIn(args.containerUid, args.itemUid),
+      [EntityCommandType.TAKE_OUT]: ({ args }) =>
+        this.physicalObjectOps.takeOut(args.containerUid, args.itemUid),
+      [EntityCommandType.UNLOCATE]: ({ entityUid }) =>
+        this.physicalObjectOps.unlocate(entityUid),
+      [EntityCommandType.REMOVE_FROM_LOCATION]: ({ entityUid, args }) =>
+        this.physicalObjectOps.removeFromLocation(entityUid, args.locationUid),
 
-      // SET_PERIOD is a deprecated alias that routes to the new
-      // setOccurrencePeriod primitive. Accepts both {beginMs,endMs} (new
-      // shape) and legacy {startMs,endMs}.
-      case 'occurrence.setPeriod':
-      case 'occurrence.setOccurrencePeriod':
-        return [{
-          type: 'occurrence.setOccurrencePeriod',
-          token,
-          occurrenceUid: command.entityUid,
-          beginMs: command.args.beginMs ?? command.args.startMs,
-          endMs: command.args.endMs
-        }];
+      // Occurrence
+      [EntityCommandType.ADD_PARTICIPANT]: ({ entityUid, args }) =>
+        this.occurrences.addParticipant(entityUid, args.participantUid),
+      [EntityCommandType.REMOVE_PARTICIPANT]: ({ entityUid, args }) =>
+        this.occurrences.removeParticipant(entityUid, args.participantUid),
+      [EntityCommandType.UPDATE_INFORMATION]: async ({ entityUid, args }, token) => {
+        await this.updateInformationAspect(token, entityUid, args.note);
+      },
+      [EntityCommandType.CREATE_OCCURRENCE]: async ({ args }) => ({
+        occurrenceUid: await this.occurrences.createOccurrence(args.name, args.kindUid),
+      }),
+      [EntityCommandType.SET_OCCURRENCE_PERIOD]: ({ entityUid, args }) =>
+        this.occurrences.setOccurrencePeriod(entityUid, args.beginMs, args.endMs),
+      [EntityCommandType.SET_OCCURRENCE_POINT]: ({ entityUid, args }) =>
+        this.occurrences.setOccurrencePoint(entityUid, args.atMs),
+      [EntityCommandType.ADD_INVOLVEMENT]: ({ entityUid, args }) =>
+        this.occurrences.addInvolvement(entityUid, args.objectUid, args.involvementRelUid),
+      [EntityCommandType.REMOVE_INVOLVEMENT]: ({ entityUid, args }) =>
+        this.occurrences.removeInvolvement(entityUid, args.objectUid, args.involvementRelUid),
+      [EntityCommandType.SET_OCCURRENCE_BEGIN]: ({ entityUid, args }) =>
+        this.occurrences.setOccurrenceBegin(entityUid, args.atMs),
+      [EntityCommandType.SET_OCCURRENCE_END]: ({ entityUid, args }) =>
+        this.occurrences.setOccurrenceEnd(entityUid, args.atMs),
 
-      // SET_POINT_IN_TIME is a deprecated alias that routes to the new
-      // setOccurrencePoint primitive. Accepts both {atMs} (new shape) and
-      // legacy {timeMs}.
-      case 'occurrence.setPointInTime':
-      case 'occurrence.setOccurrencePoint':
-        return [{
-          type: 'occurrence.setOccurrencePoint',
-          token,
-          occurrenceUid: command.entityUid,
-          atMs: command.args.atMs ?? command.args.timeMs
-        }];
-
-      case 'occurrence.addInvolvement':
-        return [{
-          type: 'occurrence.addInvolvement',
-          token,
-          occurrenceUid: command.entityUid,
-          objectUid: command.args.objectUid,
-          involvementRelUid: command.args.involvementRelUid
-        }];
-
-      case 'occurrence.removeInvolvement':
-        return [{
-          type: 'occurrence.removeInvolvement',
-          token,
-          occurrenceUid: command.entityUid,
-          objectUid: command.args.objectUid,
-          involvementRelUid: command.args.involvementRelUid
-        }];
-
-      case 'occurrence.updateInformation':
-        return [{
-          type: 'updateInformation',
-          token,
-          entityUid: command.entityUid,
-          note: command.args.note
-        }];
-
-      case 'entity.setName':
-        return [{
-          type: 'setName',
-          token,
-          entityUid: command.entityUid,
-          name: command.args.name
-        }];
-
-      case 'entity.createState':
-        return [{
-          type: 'createAndAssociateState',
-          token,
-          entityUid: command.entityUid
-        }];
-
-      case 'entity.addAspectToEntity':
-        return [{
-          type: 'addAspectToEntity',
-          token,
-          entityUid: command.entityUid,
-          aspectUid: command.args.aspectUid
-        }];
-
-      case 'state.succeedWith':
-        return [{
-          type: 'succeedState',
-          token,
-          oldStateUid: command.entityUid,
-          newStateUid: command.args.newStateUid
-        }];
-
-      case 'physicalObject.connect':
-        return [{
-          type: 'physicalObject.connect',
-          token,
-          entityUid: command.entityUid,
-          targetUid: command.args.targetUid
-        }];
-
-      case 'physicalObject.disconnect':
-        return [{
-          type: 'physicalObject.disconnect',
-          token,
-          entityUid: command.entityUid,
-          targetUid: command.args.targetUid
-        }];
-
-      case 'physicalObject.putIn':
-        return [{
-          type: 'physicalObject.putIn',
-          token,
-          itemUid: command.args.itemUid,
-          containerUid: command.args.containerUid
-        }];
-
-      case 'physicalObject.takeOut':
-        return [{
-          type: 'physicalObject.takeOut',
-          token,
-          itemUid: command.args.itemUid,
-          containerUid: command.args.containerUid
-        }];
-
-      case 'physicalObject.setLocation':
-        // setLocation replaces existing locations: first unlocate, then locate
-        return [
-          {
-            type: 'physicalObject.unlocate',
-            token,
-            objectUid: command.entityUid
-          },
-          {
-            type: 'physicalObject.locate',
-            token,
-            objectUid: command.entityUid,
-            locatorUid: command.args.locationUid
-          }
-        ];
-
-      case 'physicalObject.unlocate':
-        return [{
-          type: 'physicalObject.unlocate',
-          token,
-          objectUid: command.entityUid
-        }];
-
-      case 'physicalObject.removeFromLocation':
-        return [{
-          type: 'physicalObject.removeFromLocation',
-          token,
-          objectUid: command.entityUid,
-          locationUid: command.args.locationUid
-        }];
-
-      case 'physicalObject.addPart':
-        return [{
-          type: 'physicalObject.addPart',
-          token,
-          wholeUid: command.entityUid,
-          partUid: command.args.partUid
-        }];
-
-      case 'physicalObject.removePart':
-        return [{
-          type: 'physicalObject.removePart',
-          token,
-          wholeUid: command.entityUid,
-          partUid: command.args.partUid
-        }];
-
-      case 'physicalObject.addAspect':
-        return [{
-          type: 'physicalObject.addAspect',
-          token,
-          objectUid: command.entityUid,
-          aspectKindUid: command.args.aspectKindUid,
-          data: command.args.data
-        }];
-
-      case 'physicalObject.removeAspect':
-        return [{
-          type: 'physicalObject.removeAspect',
-          token,
-          ownerUid: command.entityUid,
-          aspectUid: command.args.aspectUid
-        }];
-
-      case 'state.addAspectKind':
-        return [{
-          type: 'state.addAspectKind',
-          token,
-          stateUid: command.entityUid,
-          aspectKindUid: command.args.aspectKindUid,
-          data: command.args.data
-        }];
-
-      case 'state.removeAspect':
-        return [{
-          type: 'state.removeAspect',
-          token,
-          ownerUid: command.entityUid,
-          aspectUid: command.args.aspectUid
-        }];
-
-      case 'physicalObject.enterState':
-        return [{
-          type: 'physicalObject.enterState',
-          token,
-          poUid: command.entityUid,
-          stateKindUid: command.args.stateKindUid,
-          beginAtMs: command.args.beginAtMs
-        }];
-
-      case 'state.transitionState':
-        return [{
-          type: 'state.transitionState',
-          token,
-          fromStateUid: command.entityUid,
-          toStateUid: command.args.toStateUid,
-          viaOccurrenceUid: command.args.viaOccurrenceUid,
-          atMs: command.args.atMs
-        }];
-
-      case 'state.exitState':
-        return [{
-          type: 'state.exitState',
-          token,
-          stateUid: command.entityUid,
-          atMs: command.args.atMs,
-          viaOccurrenceUid: command.args.viaOccurrenceUid
-        }];
-
-      case 'occurrence.setBegin':
-        return [{
-          type: 'occurrence.setBegin',
-          token,
-          uid: command.entityUid,
-          atMs: command.args.atMs
-        }];
-
-      case 'occurrence.setEnd':
-        return [{
-          type: 'occurrence.setEnd',
-          token,
-          uid: command.entityUid,
-          atMs: command.args.atMs
-        }];
-
-      default:
-        throw new Error(`Command type '${command.type}' not implemented`);
-    }
-  }
-
-  /**
-   * Execute Portal operation
-   * Returns operation result data for commands that need it
-   */
-  private async executePortalOperation(op: PortalOperation): Promise<any> {
-    switch (op.type) {
-      case 'setName':
-        await this.definitions.rename(op.entityUid, op.name);
-        break;
-
-      case 'updateInformation':
-        await this.updateInformationAspect(op.token, op.entityUid, op.note);
-        break;
-
-      case 'createAndAssociateState':
-        {
-          // Composite operation: create state + associate via IS_IN_STATE
-          const stateUid = await this.createState(`State of ${op.entityUid}`);
-          await this.relateEntities(op.entityUid, IS_IN_STATE, stateUid);
-          return { stateUid };
-        }
-
-      case 'addAspectToEntity':
-        await this.addAspectToEntity(op.entityUid, op.aspectUid);
-        return { success: true };
-
-      case 'succeedState':
-        await this.succeedState(op.oldStateUid, op.newStateUid);
-        return { success: true };
-
-      case 'physicalObject.connect':
-        await this.physicalObjectOps.connect(op.entityUid, op.targetUid);
-        return { success: true };
-
-      case 'physicalObject.disconnect':
-        return await this.physicalObjectOps.disconnect(op.entityUid, op.targetUid);
-
-      case 'physicalObject.putIn':
-        return await this.physicalObjectOps.putIn(op.containerUid, op.itemUid);
-
-      case 'physicalObject.takeOut':
-        return await this.physicalObjectOps.takeOut(op.containerUid, op.itemUid);
-
-      case 'physicalObject.locate':
-        return await this.physicalObjectOps.locate(op.objectUid, op.locatorUid);
-
-      case 'physicalObject.unlocate':
-        await this.physicalObjectOps.unlocate(op.objectUid);
-        return { success: true };
-
-      case 'physicalObject.removeFromLocation':
-        await this.physicalObjectOps.removeFromLocation(op.objectUid, op.locationUid);
-        return { success: true };
-
-      case 'physicalObject.addPart':
-        return await this.physicalObjectOps.addPart(op.wholeUid, op.partUid);
-
-      case 'physicalObject.removePart':
-        return await this.physicalObjectOps.removePart(op.wholeUid, op.partUid);
-
-      case 'physicalObject.addAspect':
-        return await this.physicalObjectOps.addAspect(
-          op.objectUid,
-          op.aspectKindUid,
-          op.data
-        );
-
-      case 'physicalObject.removeAspect':
-        return await this.physicalObjectOps.removeAspect(op.ownerUid, op.aspectUid);
-
-      case 'state.addAspectKind':
-        return await this.states.addAspect(
-          op.stateUid,
-          op.aspectKindUid,
-          op.data
-        );
-
-      case 'state.removeAspect':
-        return await this.states.removeAspect(op.ownerUid, op.aspectUid);
-
-      case 'physicalObject.enterState':
-        if (op.beginAtMs != null) {
-          return await this.physicalObjectOps.enterStateAt(
-            op.poUid,
-            op.stateKindUid,
-            op.beginAtMs
-          );
-        }
-        return await this.physicalObjectOps.enterState(op.poUid, op.stateKindUid);
-
-      case 'state.transitionState':
-        return await this.states.transitionState(
-          op.fromStateUid,
-          op.toStateUid,
-          op.viaOccurrenceUid,
-          op.atMs
-        );
-
-      case 'state.exitState':
-        return await this.states.exitState(op.stateUid, {
-          atMs: op.atMs,
-          viaOccurrenceUid: op.viaOccurrenceUid,
-        });
-
-      case 'occurrence.setBegin':
-        return await this.occurrences.setOccurrenceBegin(op.uid, op.atMs);
-
-      case 'occurrence.setEnd':
-        return await this.occurrences.setOccurrenceEnd(op.uid, op.atMs);
-
-      case 'occurrence.create':
-        return await this.occurrences.createOccurrence(op.name, op.kindUid);
-
-      case 'occurrence.setOccurrencePeriod':
-        return await this.occurrences.setOccurrencePeriod(
-          op.occurrenceUid,
-          op.beginMs,
-          op.endMs
-        );
-
-      case 'occurrence.setOccurrencePoint':
-        return await this.occurrences.setOccurrencePoint(
-          op.occurrenceUid,
-          op.atMs
-        );
-
-      case 'occurrence.addInvolvement':
-        return await this.occurrences.addInvolvement(
-          op.occurrenceUid,
-          op.objectUid,
-          op.involvementRelUid
-        );
-
-      case 'occurrence.removeInvolvement':
-        await this.occurrences.removeInvolvement(
-          op.occurrenceUid,
-          op.objectUid,
-          op.involvementRelUid
-        );
-        return { success: true };
-
-      case 'occurrence.addParticipant':
-        return await this.occurrences.addParticipant(op.occurrenceUid, op.participantUid);
-
-      case 'occurrence.removeParticipant':
-        await this.occurrences.removeParticipant(op.occurrenceUid, op.participantUid);
-        return { success: true };
-
-      default:
-        throw new Error(`Operation type '${op.type}' not implemented`);
-    }
+      // State
+      [EntityCommandType.CREATE_STATE]: async ({ entityUid }) => {
+        const stateUid = await this.createState(`State of ${entityUid}`);
+        await this.relateEntities(entityUid, IS_IN_STATE, stateUid);
+        return { stateUid };
+      },
+      [EntityCommandType.ADD_ASPECT_TO_ENTITY]: async ({ entityUid, args }) => ({
+        factUid: await this.addAspectToEntity(entityUid, args.aspectUid),
+      }),
+      [EntityCommandType.SUCCEED_STATE]: async ({ entityUid, args }) => ({
+        factUid: await this.succeedState(entityUid, args.newStateUid),
+      }),
+      [EntityCommandType.STATE_ADD_ASPECT_KIND]: ({ entityUid, args }) =>
+        this.states.addAspect(entityUid, args.aspectKindUid, args.data),
+      [EntityCommandType.STATE_REMOVE_ASPECT]: ({ entityUid, args }) =>
+        this.states.removeAspect(entityUid, args.aspectUid),
+      [EntityCommandType.ENTER_STATE]: ({ entityUid, args }) =>
+        args.beginAtMs != null
+          ? this.physicalObjectOps.enterStateAt(entityUid, args.stateKindUid, args.beginAtMs)
+          : this.physicalObjectOps.enterState(entityUid, args.stateKindUid),
+      [EntityCommandType.TRANSITION_STATE]: ({ entityUid, args }) =>
+        this.states.transitionState(entityUid, args.toStateUid, args.viaOccurrenceUid, args.atMs),
+      [EntityCommandType.EXIT_STATE]: ({ entityUid, args }) =>
+        this.states.exitState(entityUid, { atMs: args.atMs, viaOccurrenceUid: args.viaOccurrenceUid }),
+    });
   }
 
   /**
@@ -3201,10 +2875,12 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 }
 
 /**
- * Portal operation types
+ * A command's handler: answers its `CommandResultData` entry. `token` is
+ * the caller's, for the few handlers that call Portal directly.
  */
-interface PortalOperation {
-  type: string;
-  token: string;
-  [key: string]: any;
-}
+type CommandHandler<K extends EntityCommandType> = (
+  command: EntityCommand<K>,
+  token: string
+) => Promise<CommandResultData[K]>;
+
+type CommandHandlers = { [K in EntityCommandType]: CommandHandler<K> };

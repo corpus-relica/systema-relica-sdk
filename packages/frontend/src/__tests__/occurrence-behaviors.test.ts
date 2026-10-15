@@ -7,22 +7,8 @@
  */
 
 import { RelicaFrontendSDK } from '../core/frontend-sdk';
+import { MockBackendConnection } from './utils/mock-backend';
 import { EntityCommand, EntityCommandType, QuintessentialTypes } from '@corpus-relica/sdk-protocol';
-
-class MockBackendConnection {
-  public sentCommands: EntityCommand[] = [];
-  private responses: Map<string, any> = new Map();
-
-  mockResponse(data: any, commandType?: EntityCommandType) {
-    const key = commandType || 'default';
-    this.responses.set(key, data);
-  }
-
-  async executeCommand(command: EntityCommand): Promise<any> {
-    this.sentCommands.push(command);
-    return this.responses.get(command.type) || this.responses.get('default') || { success: true };
-  }
-}
 
 describe('Frontend Occurrence Behaviors', () => {
   let sdk: RelicaFrontendSDK;
@@ -34,7 +20,7 @@ describe('Frontend Occurrence Behaviors', () => {
       token: 'mock-token',
       optimisticUpdates: true,
     });
-    (sdk as any).executeCommand = (cmd: EntityCommand) => mockBackend.executeCommand(cmd);
+    mockBackend.attachTo(sdk);
   });
 
   const createOccurrence = (overrides: Record<string, any> = {}) =>
@@ -72,6 +58,48 @@ describe('Frontend Occurrence Behaviors', () => {
         entityUid: 44001,
         args: { atMs: 1700000003600 },
       });
+    });
+  });
+
+  describe('occurrence.setPeriod() / setPointInTime()', () => {
+    // The SET_PERIOD and SET_POINT_IN_TIME aliases are gone (#193)
+    it('setPeriod sends SET_OCCURRENCE_PERIOD with beginMs and endMs', async () => {
+      const occ = createOccurrence();
+      mockBackend.mockResponse({ factUids: [77003] }, EntityCommandType.SET_OCCURRENCE_PERIOD);
+
+      await (occ as any).setPeriod(1700000000000, 1700000003600);
+
+      expect(mockBackend.sentCommands).toEqual([
+        {
+          type: EntityCommandType.SET_OCCURRENCE_PERIOD,
+          entityUid: 44001,
+          args: { beginMs: 1700000000000, endMs: 1700000003600 },
+        },
+      ]);
+    });
+
+    it('setPointInTime sends SET_OCCURRENCE_POINT with atMs', async () => {
+      const occ = createOccurrence();
+      mockBackend.mockResponse({ factUids: [77004] }, EntityCommandType.SET_OCCURRENCE_POINT);
+
+      await (occ as any).setPointInTime(1700000000000);
+
+      expect(mockBackend.sentCommands).toEqual([
+        { type: EntityCommandType.SET_OCCURRENCE_POINT, entityUid: 44001, args: { atMs: 1700000000000 } },
+      ]);
+    });
+  });
+
+  describe('occurrence.addParticipant()', () => {
+    it('sends ADD_PARTICIPANT with only participantUid', async () => {
+      const occ = createOccurrence();
+      mockBackend.mockResponse({ factUids: [77005] }, EntityCommandType.ADD_PARTICIPANT);
+
+      await (occ as any).addParticipant(50002);
+
+      expect(mockBackend.sentCommands).toEqual([
+        { type: EntityCommandType.ADD_PARTICIPANT, entityUid: 44001, args: { participantUid: 50002 } },
+      ]);
     });
   });
 

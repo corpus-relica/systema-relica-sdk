@@ -277,8 +277,8 @@ describe('Physical Object Containment Integration Tests', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.data.removed).toHaveLength(1);
-      expect(result.data.removed[0].lh._uid).toBe(item3Uid);
+      expect(result.data?.removed).toHaveLength(1);
+      expect(result.data?.removed[0].lh._uid).toBe(item3Uid);
       expect(boxEvents).toHaveLength(1);
       expect(boxEvents[0].type).toBe(EntityEventType.UPDATED);
     });

@@ -99,8 +99,9 @@ describe('Physical Object Location Integration Tests', () => {
     });
 
     test('should unlocate object from all locations', async () => {
-      // Unlocate table from all locations
-      await sdk.physicalObjectOps.unlocate(tableUid);
+      // Unlocate table from all locations: answers the location fact removed (#193)
+      const { removed } = await sdk.physicalObjectOps.unlocate(tableUid);
+      expect(removed.map((f) => [f.lh._uid, f.rh._uid])).toEqual([[tableUid, roomUid]]);
 
       // Verify relationship no longer exists
       const isLocatedResult = await sdk.physicalObjectOps.isLocatedIn(tableUid, roomUid);
@@ -137,8 +138,15 @@ describe('Physical Object Location Integration Tests', () => {
       expect(isInRoom1.located).toBe(true);
       expect(isInRoom2.located).toBe(true);
 
-      // Clean up
-      await sdk.physicalObjectOps.unlocate(tableUid);
+      // removeFromLocation removes one; unlocate the rest
+      const one = await sdk.physicalObjectOps.removeFromLocation(tableUid, roomUid);
+      expect(one.removed.map((f) => f.rh._uid)).toEqual([roomUid]);
+      const rest = await sdk.physicalObjectOps.unlocate(tableUid);
+      expect(rest.removed.map((f) => f.rh._uid)).toEqual([room2Uid]);
+
+      // Nothing left: both answer nothing, without failing
+      await expect(sdk.physicalObjectOps.unlocate(tableUid)).resolves.toEqual({ removed: [] });
+      await expect(sdk.physicalObjectOps.removeFromLocation(tableUid, roomUid)).resolves.toEqual({ removed: [] });
     });
   });
 

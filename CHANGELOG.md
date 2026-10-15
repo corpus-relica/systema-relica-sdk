@@ -2,6 +2,57 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 5.0.0 — unreleased
+
+### Breaking (#193)
+
+**Commands are typed at both ends.** Protocol has a `CommandArgs` map
+(what each command takes) and a `CommandResultData` map (what it answers),
+one entry per `EntityCommandType`.
+- `EntityCommand<T>` carries `args: CommandArgs[T]`. A bare `EntityCommand`
+  is the union of every command, so an object literal with a wrong or
+  unknown arg no longer compiles.
+- `CommandResult<T>` has `data?: CommandResultData[T]`. A bare
+  `CommandResult`'s `data` is the union of every answer, **not `any`**:
+  narrow it, or type the command, before reading a field.
+- `EntityProducer.execute<T>` answers `CommandResult<T>`, and the
+  frontend's `executeCommand<T>` answers `CommandResultData[T]`.
+
+**Every command answers by one rule:** a create answers its UID, named; a
+relate the facts it wrote; a remove `{ removed }`; anything else no data.
+Changed answers:
+
+| Command | Was | Now |
+|---|---|---|
+| CREATE_OCCURRENCE | a bare UID | `{ occurrenceUid }` |
+| ADD_PARTICIPANT | a bare fact UID, `0` for none | `{ factUids }` |
+| CONNECT, ADD_ASPECT_TO_ENTITY, SUCCEED_STATE | `{ success: true }` | `{ factUid }` |
+| UNLOCATE, REMOVE_FROM_LOCATION, REMOVE_PARTICIPANT, REMOVE_INVOLVEMENT | `{ success: true }` | `{ removed }` |
+
+**The aliases `SET_PERIOD` and `SET_POINT_IN_TIME` are gone**, with their
+arg names `startMs` and `timeMs`. Send `SET_OCCURRENCE_PERIOD`
+`{ beginMs, endMs }` and `SET_OCCURRENCE_POINT` `{ atMs }`. The frontend's
+`setPeriod` and `setPointInTime` send those.
+
+**Domain operations answer what they did:**
+- `occurrences.addParticipant` answers `{ factUids }` (was a fact UID, `0`
+  for none).
+- `occurrences.removeInvolvement`, `occurrences.removeParticipant`,
+  `physicalObjectOps.removeFromLocation` and `physicalObjectOps.unlocate`
+  answer `{ removed }` (were `void`), from the platform's `removed`
+  (systema-relica#1343). `removeFromLocation` now invalidates both ends'
+  caches.
+- `physicalObjectOps.connect` answers `{ factUid }` (was `void`).
+
+**The frontend's `addParticipant(participantUid)`** no longer takes a
+`roleUid`: the backend never read it.
+
+### Changed
+
+- The backend dispatches commands through one handler per command
+  (`commandHandlers`), replacing the untyped two-stage
+  `translateCommand` / `executePortalOperation`.
+
 ## 4.0.1 — 2026-10-15
 
 ### Fixed (#190)

@@ -5,7 +5,7 @@
  */
 
 import { EntityData, EntityQuery } from './types';
-import { EntityCommand, CommandResult } from './commands';
+import { EntityCommand, EntityCommandType, CommandResult } from './commands';
 import { EntityEvent } from './events';
 
 /**
@@ -22,8 +22,11 @@ export interface EntityProducer {
   create(kindUid: number, data: any): Promise<EntityData>;
   delete(uid: number | number[]): Promise<void>;
 
-  // Command execution
-  execute(command: EntityCommand, context?: ExecutionContext): Promise<CommandResult>;
+  // Command execution: `data` is the command's `CommandResultData` entry
+  execute<T extends EntityCommandType>(
+    command: EntityCommand<T>,
+    context?: ExecutionContext
+  ): Promise<CommandResult<T>>;
   executeBatch(commands: EntityCommand[], context?: ExecutionContext): Promise<CommandResult[]>;
 
   // Real-time subscriptions

@@ -7,6 +7,7 @@
 import {
   QuintessentialTypes,
   ResolvedEntity,
+  ResolvedFact,
   INVOLVEMENT_AS_PARTICIPANT,
   IS_INVOLVED_IN,
 } from '@corpus-relica/sdk-protocol';
@@ -21,6 +22,13 @@ import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 const OCCURRENCE_UID = 50001;
 const PARTICIPANT_UID = 50002;
 const MOCK_FACT_UID = 94001;
+
+const REMOVED_INVOLVEMENT: ResolvedFact = {
+  _factUid: MOCK_FACT_UID,
+  lh: { _uid: OCCURRENCE_UID, name: 'overhaul' },
+  rel: { _uid: INVOLVEMENT_AS_PARTICIPANT, name: 'is involving as participant' },
+  rh: { _uid: PARTICIPANT_UID, name: 'fitter' },
+};
 
 describe('OccurrenceOperations', () => {
   describe('createOccurrence()', () => {
@@ -224,7 +232,7 @@ describe('OccurrenceOperations', () => {
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: {
           success: true,
-          data: { deletedFacts: [MOCK_FACT_UID] },
+          data: { deletedFacts: [MOCK_FACT_UID], returnMap: { removed: [REMOVED_INVOLVEMENT] } },
         },
       });
 
@@ -234,11 +242,14 @@ describe('OccurrenceOperations', () => {
         createTestPubSubAdapter()
       ).withToken(TEST_USER_TOKEN);
 
-      await sdk.occurrences.removeInvolvement(
+      const result = await sdk.occurrences.removeInvolvement(
         OCCURRENCE_UID,
         OBJECT_UID,
         INVOLVEMENT_AS_PARTICIPANT
       );
+
+      // Answers the platform's `removed` (systema-relica#1343)
+      expect(result).toEqual({ removed: [REMOVED_INVOLVEMENT] });
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls[0].args[1]).toBe(OCCURRENCE_UID);
@@ -275,7 +286,7 @@ describe('OccurrenceOperations', () => {
         involvementRelUid: INVOLVEMENT_AS_PARTICIPANT,
       });
       expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
-      expect(result).toBe(MOCK_FACT_UID);
+      expect(result).toEqual({ factUids: [MOCK_FACT_UID] });
     });
   });
 
@@ -284,7 +295,7 @@ describe('OccurrenceOperations', () => {
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: {
           success: true,
-          data: { deletedFacts: [MOCK_FACT_UID] },
+          data: { deletedFacts: [MOCK_FACT_UID], returnMap: { removed: [REMOVED_INVOLVEMENT] } },
         },
       });
 
@@ -294,7 +305,9 @@ describe('OccurrenceOperations', () => {
         createTestPubSubAdapter()
       ).withToken(TEST_USER_TOKEN);
 
-      await sdk.occurrences.removeParticipant(OCCURRENCE_UID, PARTICIPANT_UID);
+      const result = await sdk.occurrences.removeParticipant(OCCURRENCE_UID, PARTICIPANT_UID);
+
+      expect(result).toEqual({ removed: [REMOVED_INVOLVEMENT] });
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(1);

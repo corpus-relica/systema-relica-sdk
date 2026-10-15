@@ -5,7 +5,7 @@
  * Read operations delegate to invokeMethod() via the resolution layer.
  */
 
-import { QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
+import { QuintessentialTypes, ResolvedEntity, ResolvedFact } from '@corpus-relica/sdk-protocol';
 import {
   createTestPortalClient,
   createTestCacheAdapter,
@@ -25,6 +25,15 @@ function mockResolved(uid: number, name: string, taxonomy: number[] = []): Resol
     quintType: 'physicalObject',
     nature: 'individual',
     model: { _uid: uid, name: { value: name }, _taxonomy: taxonomy },
+  };
+}
+
+function locatedFact(factUid: number, locationUid: number): ResolvedFact {
+  return {
+    _factUid: factUid,
+    lh: { _uid: DESK_UID, name: 'desk' },
+    rel: { _uid: 5138, name: 'is located in' },
+    rh: { _uid: locationUid, name: 'place' },
   };
 }
 
@@ -203,14 +212,71 @@ describe('PhysicalObjectOperations - Location Operations', () => {
       expect(calls[0].args[3]).toEqual({ locationUid: OFFICE_UID });
     });
 
-    it('should not throw on success', async () => {
+    it('answers the location fact it removed (systema-relica#1343)', async () => {
+      const fact = locatedFact(90006, OFFICE_UID);
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { success: true, data: { deletedFacts: [90006] } },
+        invokeMethodResult: { success: true, data: { deletedFacts: [90006], returnMap: { removed: [fact] } } },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      await expect(sdk.physicalObjectOps.removeFromLocation(DESK_UID, OFFICE_UID)).resolves.toBeUndefined();
+      await expect(sdk.physicalObjectOps.removeFromLocation(DESK_UID, OFFICE_UID)).resolves.toEqual({
+        removed: [fact],
+      });
+    });
+
+    it('answers nothing removed when it was not located there', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResult: { success: true, data: { deletedFacts: [], returnMap: { removed: [] } } },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      await expect(sdk.physicalObjectOps.removeFromLocation(DESK_UID, OFFICE_UID)).resolves.toEqual({ removed: [] });
+    });
+  });
+
+  describe('unlocate()', () => {
+    it('removes each location getLocation answers, and answers all the facts removed', async () => {
+      const officeFact = locatedFact(90007, OFFICE_UID);
+      const buildingFact = locatedFact(90008, BUILDING_UID);
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: {
+          getLocation: resolvedResponse([mockResolved(OFFICE_UID, 'office'), mockResolved(BUILDING_UID, 'building')]),
+        },
+      });
+      // removeFromLocation answers the fact for the location it was given
+      const invoke = mockPortalClient.invokeMethod.bind(mockPortalClient);
+      jest.spyOn(mockPortalClient, 'invokeMethod').mockImplementation(async (...args: any[]) => {
+        const [, , methodName, params] = args;
+        if (methodName === 'removeFromLocation') {
+          const fact = params.locationUid === OFFICE_UID ? officeFact : buildingFact;
+          return { success: true, data: { returnMap: { removed: [fact] } } };
+        }
+        return (invoke as any)(...args);
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      const result = await sdk.physicalObjectOps.unlocate(DESK_UID);
+
+      expect(result).toEqual({ removed: [officeFact, buildingFact] });
+      expect((mockPortalClient.invokeMethod as jest.Mock).mock.calls.map((c) => [c[2], c[3]])).toEqual([
+        ['getLocation', {}],
+        ['removeFromLocation', { locationUid: OFFICE_UID }],
+        ['removeFromLocation', { locationUid: BUILDING_UID }],
+      ]);
+    });
+
+    it('answers nothing removed when it is located nowhere', async () => {
+      const mockPortalClient = createTestPortalClient({
+        invokeMethodResults: { getLocation: resolvedResponse([]) },
+      });
+
+      const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
+
+      await expect(sdk.physicalObjectOps.unlocate(DESK_UID)).resolves.toEqual({ removed: [] });
+      expect(mockPortalClient.getCallsTo('invokeMethod').map((c) => c.args[2])).toEqual(['getLocation']);
     });
   });
 });
