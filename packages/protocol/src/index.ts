@@ -45,3 +45,9 @@ export * from './modelling';
 
 // Pieces of information
 export * from './information';
+
+// Making kinds
+export * from './kinds';
+
+// Roles
+export * from './roles';

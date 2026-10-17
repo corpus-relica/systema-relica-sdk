@@ -489,8 +489,9 @@ const notes = await sdk.information.getAbout(faucetUid);       // [{ uid, name, 
 ```
 
 - `record` is one script (dry run, then commit with its key), so the piece,
-  its subjects and its carriers are written all or nothing. It's the only
-  domain op that writes through a script.
+  its subjects and its carriers are written all or nothing. Domain ops
+  that write through a script use `DomainOperations.runScript`, as
+  `physicalObjectOps.createWithNewKind` does too.
   - Nothing written throws `ScriptRefusedError`: `reason` is `dry-run` (see
     `failedStep.message`), or a commit refusal such as `changed`.
   - A maybe-written commit throws `ScriptUncertainError`. `record` always
@@ -506,6 +507,48 @@ const notes = await sdk.information.getAbout(faucetUid);       // [{ uid, name, 
 - `getAbout` is one GEL query whose last statement is its result:
   `?1.info > 1726 > ?2` then `subject > 1273 > ?1.info`. The 1726 statement
   drops "is depicted in" files, which sit under 5046 but are individuals.
+
+### Kinds Under a Supertype, and the Kinds That Can Play a Role
+
+Every category's `createKind` takes an optional `supertypeUid` (#202). The
+new kind goes under it, or directly under the category's top kind without
+it. `createKind` is always invoked on the top kind; a supertype that isn't a
+kind of the category is refused by the SDK before anything is written,
+because the platform method writes it anyway (systema-relica#1362).
+
+```typescript
+const office = await sdk.physicalObjectOps.createKind({ name: 'office', supertypeUid: AREA });
+
+// A new kind and an individual of it, all or nothing (one script)
+const { kindUid, uid } = await sdk.physicalObjectOps.createWithNewKind({
+  name: 'my office',
+  kind: { name: 'office', supertypeUid: AREA },
+});
+```
+
+`createWithNewKind` throws `ScriptRefusedError` / `ScriptUncertainError`
+like `information.record`; never retry an uncertain one blindly.
+
+When someone names a role as a thing's kind ("a place called my office"),
+`create` refuses it. Offer the kinds that can play the role instead:
+
+```typescript
+const players = await sdk.roles.getPossiblePlayers(PLACE, { includeSupertypeRoles: true });
+// [{ uid: 700073, name: 'geographical area', category: 'physicalObject', roleUid: 551215 },
+//  { uid: 160177, name: 'material', category: 'physicalObject', roleUid: 5137 }]
+```
+
+- Without options it answers the platform's `getPossiblePlayers` on the
+  role, deduplicated: the players of the role and of its subtype roles.
+- `includeSupertypeRoles` adds the players declared **exactly** on each
+  role above it (`? > 4714 > =ancestor`), nearest first, up to role 160170.
+  Calling the platform method on an ancestor would answer the whole subtree
+  (87 players for individual relator).
+- Kinds above every category are left out: `getEntity` can't type
+  individual object (no entity) or anything (422), and the platform method
+  leaves them out too.
+- In GEL, `? > 4714 > R` cones on the right-hand object as well as the
+  relation; `=R` makes the object exact, `=4714` only the relation.
 
 ### Search and Collections
 

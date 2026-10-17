@@ -18,7 +18,6 @@
  */
 
 import {
-  CommittedStep,
   EntityData,
   InformationLink,
   InformationRef,
@@ -26,31 +25,15 @@ import {
   QuintessentialTypes,
   RecordInformationInput,
   RecordInformationResult,
-  ScriptRefusedError,
   ScriptStep,
-  ScriptUncertainError,
   INFORMATION_ABOUT,
   IS_DESCRIBED_IN,
   IS_QUALIFICATION_OF,
   IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
-import { DomainOperations, WriteResult } from '../base/domain-operations';
+import { DomainOperations, WriteResult, committedValueOf, scriptLiteral } from '../base/domain-operations';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
 import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
-
-/**
- * A string a script passes as is. A value starting with `$` is a reference
- * to an earlier step, so a literal one is written `$$…`.
- */
-function scriptLiteral(value: string): string {
-  return value.startsWith('$') ? `$${value}` : value;
-}
-
-/** The UID a committed step answered under `key`: a UID, or the first of a list. */
-function committedValueOf(step: CommittedStep | undefined, key: string): number | undefined {
-  const value = step?.values?.[key];
-  return Array.isArray(value) ? value[0] : value;
-}
 
 /** A pull scalar's value (`{ _factUid, value }`), or `undefined`. */
 function scalarOf<T>(field: unknown): T | undefined {
@@ -258,41 +241,13 @@ export class InformationOperations extends DomainOperations {
       })),
     ];
 
-    const { token, collectionUid } = this.getMethodInvocationContext();
-    const options = { collectionUid };
+    const committed = await this.runScript(steps, [
+      input.kindUid,
+      ...subjects.map((s) => s.subjectUid),
+      ...carriers,
+    ]);
 
-    const run = await this.portal.dryRunScript(token, steps, undefined, options);
-    if (!run.ok || !run.key) {
-      throw new ScriptRefusedError(
-        run.failedStep?.message ?? 'The dry run failed',
-        'dry-run',
-        run.failedStep,
-        run.validation
-      );
-    }
-    if (run.validation && !run.validation.valid) {
-      throw new ScriptRefusedError(
-        run.validation.message ?? "Submit's check refused what it would write",
-        'invalid',
-        undefined,
-        run.validation
-      );
-    }
-
-    const commit = await this.portal.commitScript(token, steps, run.key, undefined, options);
-    if (commit.outcome === 'refused') {
-      throw new ScriptRefusedError(commit.message, commit.reason, commit.failedStep, commit.validation);
-    }
-
-    // Written, or maybe written: either way the touched things may have changed
-    for (const uid of [input.kindUid, ...subjects.map((s) => s.subjectUid), ...carriers]) {
-      await this.sdk.invalidateCache(uid);
-    }
-    if (commit.outcome === 'uncertain') {
-      throw new ScriptUncertainError(commit.message);
-    }
-
-    const informationUid = committedValueOf(commit.steps[0], 'information');
+    const informationUid = committedValueOf(committed[0], 'information');
     if (informationUid == null) {
       throw new Error('record: the commit answered no information UID');
     }

@@ -377,3 +377,15 @@ export const IS_DESCRIBED_IN = 5046 as const;
  * "whiteboard-3" IS_PRESENTER_OF "Kitchen leak note"
  */
 export const IS_PRESENTER_OF = 4996 as const;
+
+/**
+ * CAN_HAVE_A_ROLE_AS_A (4714)
+ *
+ * A kind can play a role: written player kind first. A role's possible
+ * players are read in reverse (`? > 4714 > role`, which also answers its
+ * subtype roles' players; `? > 4714 > =role` answers only its own).
+ *
+ * @example
+ * "material" CAN_HAVE_A_ROLE_AS_A "reference location"
+ */
+export const CAN_HAVE_A_ROLE_AS_A = 4714 as const;
