@@ -550,6 +550,40 @@ const players = await sdk.roles.getPossiblePlayers(PLACE, { includeSupertypeRole
 - In GEL, `? > 4714 > R` cones on the right-hand object as well as the
   relation; `=R` makes the object exact, `=4714` only the relation.
 
+### Goals: a Wanted State and Its Intention
+
+A goal is a state that nothing is in (no 5448), made by `createState` on
+state 790123 (systema-relica#1363, experimental). Its intention aspect
+(790700) is qualified active, fulfilled or abandoned, and the things it is
+about are written `subject > intended being in state > goal`
+(systema-relica#1016). `sdk.goals` wraps it (#204):
+
+```typescript
+const { goalUid, subjectLinked, subjectError } = await sdk.goals.set({
+  name: 'Be debt-free',
+  newStateKind: { name: 'debt-free' },    // or stateKindUid
+  subjectUid: personUid,
+});
+
+await sdk.goals.fulfill(goalUid);          // { goalUid, status: 'fulfilled', changed: true }
+await sdk.goals.fulfill(goalUid);          // changed: false, nothing written
+const goal = await sdk.goals.getGoal(goalUid);              // status, subjects, intentionUid
+const goals = await sdk.goals.getGoalsAbout(personUid, { status: 'active' });
+```
+
+- `set` is one script; never retry an uncertain one blindly. A subject
+  Submit refuses drops only the subject: the script runs again without it
+  (`subjectLinked: false`, `subjectError`). Anything else refused throws.
+- `fulfill` / `abandon` / `reactivate` invoke `requalify` on the intention,
+  which skips an invalid value without a word, so they throw when it wrote
+  nothing.
+- `get(goalUid)` answers neither the status nor the subjects; use `getGoal`.
+- **The intention's values and the relation are dev allocations** (active
+  1000006809, intended being in state 1000006900 on the local database), not
+  dictionary UIDs. The SDK finds them by name, once per SDK instance, as the
+  platform's own content checks do. Don't hardcode them. The platform's
+  stored methods use the relation's UID from their own database.
+
 ### Search and Collections
 
 - `sdk.search(query, opts)` → `GET /generalSearch/hybrid`.

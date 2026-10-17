@@ -59,6 +59,7 @@ import {
   RoleOperations,
   RelationOperations,
   InformationOperations,
+  GoalOperations,
   FactOperations,
   MethodOperations,
   CollectionOperations,
@@ -438,6 +439,8 @@ export interface IBackendSDK {
   readonly roles: RoleOperations;
   readonly relations: RelationOperations;
   readonly information: InformationOperations;
+  /** Goals: wanted states with their intention (#204) */
+  readonly goals: GoalOperations;
   readonly facts: FactOperations;
   readonly scales: ScaleOperations;
   /** Dry runs and scripts on the method runtime */
@@ -528,6 +531,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private _roles?: RoleOperations;
   private _relations?: RelationOperations;
   private _information?: InformationOperations;
+  private _goals?: GoalOperations;
   private _facts?: FactOperations;
   private _scales?: ScaleOperations;
   private _methods?: MethodOperations;
@@ -623,6 +627,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       this._information = new InformationOperations(this);
     }
     return this._information;
+  }
+
+  /**
+   * Goal domain operations
+   * Lazily initialized with SDK instance and current user token
+   */
+  get goals(): GoalOperations {
+    if (!this._goals) {
+      this._goals = new GoalOperations(this);
+    }
+    return this._goals;
   }
 
   /**
