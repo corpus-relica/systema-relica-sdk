@@ -11,6 +11,7 @@
  */
 
 import {
+  CreateKindInput,
   EntityData,
   QuintessentialTypes,
   IS_SPECIALIZATION_OF,
@@ -72,56 +73,21 @@ export class RelationOperations extends DomainOperations {
   }
 
   /**
-   * Create a new Relation kind (subtype of RELATION).
-   *
-   * Dispatches `createKind` on RELATION (2850) via the archivist method
-   * runtime. The new kind becomes a specialization of RELATION; its UID
-   * is readable back via `getKinds()` / `searchKinds()` afterwards.
+   * Create a new relation kind: `new > 1146 > supertype`, through `createKind`
+   * on RELATION (2850).
    *
    * @param data.name - Name of the new kind (required, non-empty)
-   * @param data.description - Optional description
-   * @returns Created Relation kind entity
+   * @param data.supertypeUid - The kind to put it under: relation itself or a
+   *   kind under it. Defaults to relation (2850).
+   * @param data.description - Optional discriminator clause ("that …")
+   * @returns The created kind, read back through the resolution layer
+   * @throws Error if the name is empty, or the supertype isn't a kind of
+   *   relation (refused before anything is written)
    *
    * @example
-   * const connectedToKind = await sdk.relations.createKind({
-   *   name: "is connected to",
-   *   description: "Structural connection between physical objects",
-   * });
+   * const boltedTo = await sdk.relations.createKind({ name: 'is bolted to', supertypeUid: CONNECTED_TO });
    */
-  async createKind(data: { name: string; description?: string }): Promise<EntityData> {
-    if (!data.name || data.name.trim() === '') {
-      throw new Error('Name is required');
-    }
-
-    const { token, collectionUid } = this.getMethodInvocationContext();
-    const params: Record<string, unknown> = {
-      name: data.name,
-      supertypeUid: QuintessentialTypes.RELATION,
-    };
-    if (data.description) params.description = data.description;
-
-    const response = await this.portal.invokeMethod(
-      token,
-      QuintessentialTypes.RELATION,
-      'createKind',
-      params,
-      undefined,
-      { collectionUid }
-    );
-
-    const newKindUid = response.entityUid;
-    if (!newKindUid) {
-      throw new Error('Failed to create kind — no entityUid in response');
-    }
-
-    await this.sdk.invalidateCache(QuintessentialTypes.RELATION);
-
-    const token2 = this.sdk._resolveAuthContext().token;
-    const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
-    const created = readback.entities?.[0];
-    if (!created) {
-      throw new Error('Failed to retrieve created kind');
-    }
-    return mapResolvedToEntityData(created);
+  async createKind(data: CreateKindInput): Promise<EntityData> {
+    return this.createKindIn({ uid: QuintessentialTypes.RELATION, name: 'relation' }, data);
   }
 }

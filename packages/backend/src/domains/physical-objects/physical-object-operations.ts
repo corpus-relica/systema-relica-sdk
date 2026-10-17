@@ -6,13 +6,16 @@
  */
 
 import {
+  CreateKindInput,
+  CreateWithNewKindInput,
+  CreateWithNewKindResult,
   EntityData,
   QuintessentialTypes,
   RemoveResult,
   ResolvedFact,
   IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
-import { DomainOperations } from '../base/domain-operations';
+import { DomainOperations, committedValueOf, scriptLiteral } from '../base/domain-operations';
 import { extractResolvedEntities, extractSingleResolvedEntity, mapResolvedToEntityData } from '../../utils/resolved-mapper';
 
 // Import remaining standalone operations
@@ -187,61 +190,22 @@ export class PhysicalObjectOperations extends DomainOperations {
   }
 
   /**
-   * Create a new Physical Object kind (specialization)
+   * Create a new physical object kind: `new > 1146 > supertype`, through `createKind`
+   * on PHYSICAL_OBJECT (730044).
    *
-   * Creates a new kind as a subtype of PHYSICAL_OBJECT using the specializeKind primitive.
-   * Uses a single atomic fact submission instead of scaffold + relate.
-   *
-   * @param data - Kind creation data
-   * @param data.name - Name of the new kind
-   * @param data.description - Optional description (stored as partial_definition)
-   * @returns Created Physical Object kind entity with full data
+   * @param data.name - Name of the new kind (required, non-empty)
+   * @param data.supertypeUid - The kind to put it under: physical object itself or a
+   *   kind under it. Defaults to physical object (730044).
+   * @param data.description - Optional discriminator clause ("that …")
+   * @returns The created kind, read back through the resolution layer
+   * @throws Error if the name is empty, or the supertype isn't a kind of
+   *   physical object (refused before anything is written)
    *
    * @example
-   * const newKind = await sdk.physicalObjects.createKind({
-   *   name: "Centrifugal Pump",
-   *   description: "A pump using centrifugal force"
-   * });
-   * console.log(newKind._uid); // 456
+   * const officeKind = await sdk.physicalObjectOps.createKind({ name: 'office', supertypeUid: AREA }  // area 730020);
    */
-  async createKind(data: { name: string; description?: string }): Promise<EntityData> {
-    // Validate required fields
-    if (!data.name || data.name.trim() === '') {
-      throw new Error('Name is required');
-    }
-
-    const { token, collectionUid } = this.getMethodInvocationContext();
-    const params: Record<string, unknown> = {
-      name: data.name,
-      supertypeUid: QuintessentialTypes.PHYSICAL_OBJECT,
-    };
-    if (data.description) params.description = data.description;
-
-    const response = await this.portal.invokeMethod(
-      token,
-      QuintessentialTypes.PHYSICAL_OBJECT,
-      'createKind',
-      params,
-      undefined,
-      { collectionUid }
-    );
-
-    const newKindUid = response.entityUid;
-    if (!newKindUid) {
-      throw new Error('Failed to create kind — no entityUid in response');
-    }
-
-    // Invalidate cache for the supertype (its subtypes list changed)
-    await this.sdk.invalidateCache(QuintessentialTypes.PHYSICAL_OBJECT);
-
-    // Read back created kind via resolution layer
-    const token2 = this.sdk._resolveAuthContext().token;
-    const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
-    const created = readback.entities?.[0];
-    if (!created) {
-      throw new Error('Failed to retrieve created kind');
-    }
-    return mapResolvedToEntityData(created);
+  async createKind(data: CreateKindInput): Promise<EntityData> {
+    return this.createKindIn({ uid: QuintessentialTypes.PHYSICAL_OBJECT, name: 'physical object' }, data);
   }
 
   /**
@@ -339,6 +303,59 @@ export class PhysicalObjectOperations extends DomainOperations {
     }
 
     return mapResolvedToEntityData(created);
+  }
+
+  /**
+   * Create an individual physical object of a new kind, all or nothing:
+   * `createKind` (`kind > 1146 > supertype`) then `create` (`thing > 1225 >
+   * kind`), run as one script. Use it when the thing's kind doesn't exist
+   * yet, so a refused `create` can't leave a kind behind.
+   *
+   * @param input.kind - The new kind: its name, its supertype (a kind of
+   *   physical object; defaults to 730044) and an optional description
+   * @returns `{ kindUid, uid }`: the new kind and the new individual
+   * @throws Error if a name is empty or the supertype isn't a kind of
+   *   physical object (before anything is written)
+   * @throws ScriptRefusedError when nothing was written
+   * @throws ScriptUncertainError when the commit may have been written.
+   *   **Don't retry blindly**: a retry makes a second kind and individual.
+   *
+   * @example
+   * const { kindUid, uid } = await sdk.physicalObjectOps.createWithNewKind({
+   *   name: 'my office',
+   *   kind: { name: 'office', supertypeUid: AREA }, // area 730020
+   * });
+   */
+  async createWithNewKind(input: CreateWithNewKindInput): Promise<CreateWithNewKindResult> {
+    if (!input.name || input.name.trim() === '') {
+      throw new Error('Name is required');
+    }
+    if (!input.kind?.name || input.kind.name.trim() === '') {
+      throw new Error('Kind name is required');
+    }
+    const category = { uid: QuintessentialTypes.PHYSICAL_OBJECT, name: 'physical object' };
+    const supertypeUid = input.kind.supertypeUid ?? category.uid;
+    await this.assertSupertypeIn(category, supertypeUid);
+
+    const kindArgs: Record<string, unknown> = { name: scriptLiteral(input.kind.name), supertypeUid };
+    if (input.kind.description) kindArgs.description = scriptLiteral(input.kind.description);
+    const createArgs: Record<string, unknown> = { name: scriptLiteral(input.name), kindUid: '$kind' };
+    if (input.description) createArgs.description = scriptLiteral(input.description);
+
+    const committed = await this.runScript(
+      [
+        { let: 'kind', target: category.uid, method: 'createKind', args: kindArgs },
+        { let: 'thing', target: '$kind', method: 'create', args: createArgs },
+      ],
+      [category.uid, supertypeUid]
+    );
+
+    const kindUid = committedValueOf(committed[0], 'newKind');
+    const uid = committedValueOf(committed[1], 'newEntity');
+    if (kindUid == null || uid == null) {
+      throw new Error('createWithNewKind: the commit answered no kind or individual UID');
+    }
+    return { kindUid, uid };
   }
 
   /**

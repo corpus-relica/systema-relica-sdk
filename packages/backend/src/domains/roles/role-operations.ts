@@ -4,20 +4,37 @@
  * Provides domain-specific methods for Role operations.
  * Roles are participation types in relationships (quintessential type 160170).
  *
- * Kind-discovery and kind-creation only today; other role operations
- * (e.g., role bindings) land per-consumer-need. Per PROJECT_LORE
- * invariant, new SDK runtime methods land backend-first and wait for
- * UX evidence.
+ * Kind discovery, kind creation and the kinds that can play a role (#202);
+ * other role operations (e.g., role bindings) land per-consumer-need. Per
+ * PROJECT_LORE invariant, new SDK runtime methods land backend-first and
+ * wait for UX evidence.
  */
 
 import {
+  CreateKindInput,
   EntityData,
+  GetPossiblePlayersOptions,
+  MethodInvokeError,
   QuintessentialTypes,
+  ResolvedEntity,
+  RolePlayer,
+  CAN_HAVE_A_ROLE_AS_A,
   IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
 import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
+
+/** A hydrated kind (`{ uid, quintType, model }`) as a player found through `roleUid`. */
+function playerOf(entity: ResolvedEntity, roleUid: number): RolePlayer {
+  const name = entity.model?.name;
+  return {
+    uid: Number(entity.uid),
+    name: typeof name === 'string' ? name : (name?.value ?? ''),
+    category: entity.quintType,
+    roleUid,
+  };
+}
 
 /**
  * Role domain operation class
@@ -72,56 +89,94 @@ export class RoleOperations extends DomainOperations {
   }
 
   /**
-   * Create a new Role kind (subtype of ROLE).
-   *
-   * Dispatches `createKind` on ROLE (160170) via the archivist method runtime.
-   * The new kind becomes a specialization of ROLE; its UID is readable back
-   * via `getKinds()` / `searchKinds()` afterwards.
+   * Create a new role kind: `new > 1146 > supertype`, through `createKind`
+   * on ROLE (160170).
    *
    * @param data.name - Name of the new kind (required, non-empty)
-   * @param data.description - Optional description
-   * @returns Created Role kind entity
+   * @param data.supertypeUid - The kind to put it under: role itself or a
+   *   kind under it. Defaults to role (160170).
+   * @param data.description - Optional discriminator clause ("that …")
+   * @returns The created kind, read back through the resolution layer
+   * @throws Error if the name is empty, or the supertype isn't a kind of
+   *   role (refused before anything is written)
    *
    * @example
-   * const operatorKind = await sdk.roles.createKind({
-   *   name: "operator",
-   *   description: "Entity that performs an operation",
-   * });
+   * const homeOffice = await sdk.roles.createKind({ name: 'home office', supertypeUid: PLACE }  // place 551215);
    */
-  async createKind(data: { name: string; description?: string }): Promise<EntityData> {
-    if (!data.name || data.name.trim() === '') {
-      throw new Error('Name is required');
-    }
+  async createKind(data: CreateKindInput): Promise<EntityData> {
+    return this.createKindIn({ uid: QuintessentialTypes.ROLE, name: 'role' }, data);
+  }
 
-    const { token, collectionUid } = this.getMethodInvocationContext();
-    const params: Record<string, unknown> = {
-      name: data.name,
-      supertypeUid: QuintessentialTypes.ROLE,
+  /**
+   * The kinds that can play a role (`kind > 4714 > role`), each once, as
+   * `{ uid, name, category, roleUid }`.
+   *
+   * Without options it answers the platform's `getPossiblePlayers`: the
+   * players of the role and of its subtype roles. With
+   * `includeSupertypeRoles` it then adds the players declared on each role
+   * above it, nearest first, up to role 160170 (`? > 4714 > =ancestor`;
+   * not the ancestors' other subtypes, which would answer nearly every
+   * kind). Place answers geographical area, then material through
+   * reference location; `roleUid` says which role each came through.
+   * Kinds above every category (individual object, anything) are left
+   * out, as the platform method leaves them out.
+   *
+   * @throws MethodInvokeError when `roleUid` isn't a role
+   *
+   * @example
+   * const players = await sdk.roles.getPossiblePlayers(PLACE, { includeSupertypeRoles: true });
+   * // [{ uid: 700073, name: 'geographical area', category: 'physicalObject', roleUid: 551215 },
+   * //  { uid: 160177, name: 'material', category: 'physicalObject', roleUid: 5137 }, …]
+   */
+  async getPossiblePlayers(roleUid: number, options: GetPossiblePlayersOptions = {}): Promise<RolePlayer[]> {
+    const token = this.userToken;
+    const players: RolePlayer[] = [];
+    const add = (entity: ResolvedEntity, throughRole: number) => {
+      if (!players.some((p) => p.uid === Number(entity.uid))) players.push(playerOf(entity, throughRole));
     };
-    if (data.description) params.description = data.description;
 
-    const response = await this.portal.invokeMethod(
-      token,
-      QuintessentialTypes.ROLE,
-      'createKind',
-      params,
-      undefined,
-      { collectionUid }
-    );
-
-    const newKindUid = response.entityUid;
-    if (!newKindUid) {
-      throw new Error('Failed to create kind — no entityUid in response');
+    const own = await this.portal.invokeMethod(token, roleUid, 'getPossiblePlayers', {});
+    const listed = own.returnMap?.players;
+    for (const entity of (Array.isArray(listed) ? listed : listed ? [listed] : []) as ResolvedEntity[]) {
+      if (entity && typeof entity === 'object' && 'model' in entity) add(entity, roleUid);
     }
+    if (!options.includeSupertypeRoles) return players;
 
-    await this.sdk.invalidateCache(QuintessentialTypes.ROLE);
-
-    const token2 = this.sdk._resolveAuthContext().token;
-    const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
-    const created = readback.entities?.[0];
-    if (!created) {
-      throw new Error('Failed to retrieve created kind');
+    const role = (await this.portal.invokeMethod(token, roleUid, 'getEntity', {})).entities?.[0];
+    const taxonomy: number[] = Array.isArray(role?.model?._taxonomy) ? role!.model._taxonomy.map(Number) : [];
+    const top = taxonomy.indexOf(QuintessentialTypes.ROLE);
+    if (top < 0) {
+      throw new Error(`${roleUid} is not a role`);
     }
-    return mapResolvedToEntityData(created);
+    for (const ancestor of taxonomy.slice(taxonomy.indexOf(roleUid) + 1, top + 1)) {
+      const response = await this.portal.queryExecute(token, `? > ${CAN_HAVE_A_ROLE_AS_A} > =${ancestor}`, {
+        page: 1,
+        pageSize: 500,
+      });
+      if (!response.success) {
+        throw new Error(`getPossiblePlayers(${roleUid}): ${response.error}`);
+      }
+      for (const fact of response.data?.facts ?? []) {
+        const uid = Number(fact.lh_object_uid);
+        if (players.some((p) => p.uid === uid)) continue;
+        const player = await this.categorizedKind(uid);
+        if (player) add(player, ancestor);
+      }
+    }
+    return players;
+  }
+
+  /**
+   * A kind hydrated with its category, or `undefined` for a kind above every
+   * category (individual object 730067 answers no entity, anything 730000 a
+   * 422). The platform's `getPossiblePlayers` leaves those out too.
+   */
+  private async categorizedKind(uid: number): Promise<ResolvedEntity | undefined> {
+    try {
+      return (await this.portal.invokeMethod(this.userToken, uid, 'getEntity', {})).entities?.[0];
+    } catch (error) {
+      if (error instanceof MethodInvokeError && error.statusCode === 422) return undefined;
+      throw error;
+    }
   }
 }

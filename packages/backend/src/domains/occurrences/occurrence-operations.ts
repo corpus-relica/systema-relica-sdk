@@ -6,6 +6,7 @@
  */
 
 import {
+  CreateKindInput,
   EntityData,
   QuintessentialTypes,
   INVOLVEMENT_AS_PARTICIPANT,
@@ -486,58 +487,22 @@ export class OccurrenceOperations extends DomainOperations {
   }
 
   /**
-   * Create a new Occurrence kind (specialization)
+   * Create a new occurrence kind: `new > 1146 > supertype`, through `createKind`
+   * on OCCURRENCE (193671).
    *
-   * Creates a new kind as a subtype of OCCURRENCE using the specializeKind primitive.
-   *
-   * @param data - Kind creation data
-   * @param data.name - Name of the new kind
-   * @param data.description - Optional description
-   * @returns Created Occurrence kind entity
+   * @param data.name - Name of the new kind (required, non-empty)
+   * @param data.supertypeUid - The kind to put it under: occurrence itself or a
+   *   kind under it. Defaults to occurrence (193671).
+   * @param data.description - Optional discriminator clause ("that …")
+   * @returns The created kind, read back through the resolution layer
+   * @throws Error if the name is empty, or the supertype isn't a kind of
+   *   occurrence (refused before anything is written)
    *
    * @example
-   * const workshopKind = await sdk.occurrences.createKind({
-   *   name: "Workshop",
-   *   description: "Educational session or training event"
-   * });
+   * const pumpRepair = await sdk.occurrences.createKind({ name: 'pump repair', supertypeUid: REPAIR });
    */
-  async createKind(data: { name: string; description?: string }): Promise<EntityData> {
-    if (!data.name || data.name.trim() === '') {
-      throw new Error('Name is required');
-    }
-
-    const { token, collectionUid } = this.getMethodInvocationContext();
-    const params: Record<string, unknown> = {
-      name: data.name,
-      supertypeUid: QuintessentialTypes.OCCURRENCE,
-    };
-    if (data.description) params.description = data.description;
-
-    const response = await this.portal.invokeMethod(
-      token,
-      QuintessentialTypes.OCCURRENCE,
-      'createKind',
-      params,
-      undefined,
-      { collectionUid }
-    );
-
-    const newKindUid = response.entityUid;
-    if (!newKindUid) {
-      throw new Error('Failed to create kind \u2014 no entityUid in response');
-    }
-
-    // Invalidate cache for the supertype (its subtypes list changed)
-    await this.sdk.invalidateCache(QuintessentialTypes.OCCURRENCE);
-
-    // Read back created kind via resolution layer
-    const token2 = this.sdk._resolveAuthContext().token;
-    const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
-    const created = readback.entities?.[0];
-    if (!created) {
-      throw new Error('Failed to retrieve created kind');
-    }
-    return mapResolvedToEntityData(created);
+  async createKind(data: CreateKindInput): Promise<EntityData> {
+    return this.createKindIn({ uid: QuintessentialTypes.OCCURRENCE, name: 'occurrence' }, data);
   }
 
   /**

@@ -5,12 +5,17 @@
  * All domain classes extend this to ensure consistent architecture.
  */
 
-import type {
-  EntityData,
-  MethodInvokeResult,
-  RemoveResult,
-  ResolvedEntity,
-  ResolvedFact,
+import {
+  ScriptRefusedError,
+  ScriptUncertainError,
+  type CommittedStep,
+  type CreateKindInput,
+  type EntityData,
+  type MethodInvokeResult,
+  type RemoveResult,
+  type ResolvedEntity,
+  type ResolvedFact,
+  type ScriptStep,
 } from '@corpus-relica/sdk-protocol';
 import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
 import type { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
@@ -56,6 +61,26 @@ export function returnedEntitiesOf(result: MethodInvokeResult, key: string): Ent
     if (v && typeof v === 'object' && 'model' in v) return [mapResolvedToEntityData(v as ResolvedEntity)];
     return [];
   });
+}
+
+/**
+ * A string a script passes as is. A value starting with `$` is a reference
+ * to an earlier step, so a literal one is written `$$…`.
+ */
+export function scriptLiteral(value: string): string {
+  return value.startsWith('$') ? `$${value}` : value;
+}
+
+/** The UID a committed step answered under `key`: a UID, or the first of a list. */
+export function committedValueOf(step: CommittedStep | undefined, key: string): number | undefined {
+  const value = step?.values?.[key];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** A category whose `createKind` a domain wraps: its top kind. */
+export interface KindCategory {
+  uid: number;
+  name: string;
 }
 
 /** What a write method made: the UIDs of the facts it created. */
@@ -137,6 +162,107 @@ export abstract class DomainOperations {
       await this.sdk.invalidateCache(uid);
     }
     return result;
+  }
+
+  /**
+   * Run `steps` as one script in the caller's default collection: dry run,
+   * then commit with the dry run's key, all or nothing. Invalidates the
+   * caches of `touched` once the commit is written or may have been.
+   *
+   * @returns the committed steps, whose `values` hold what each answered
+   * @throws ScriptRefusedError when nothing was written: the dry run failed
+   *   (`reason: 'dry-run'`, `failedStep`), Submit's check refused it
+   *   (`'invalid'`), or the commit was refused (its `reason`)
+   * @throws ScriptUncertainError when the commit may have been written.
+   *   Don't retry it blindly: every new thing would be made twice.
+   */
+  protected async runScript(steps: ScriptStep[], touched: number[]): Promise<CommittedStep[]> {
+    const { token, collectionUid } = this.getMethodInvocationContext();
+    const options = { collectionUid };
+
+    const run = await this.portal.dryRunScript(token, steps, undefined, options);
+    if (!run.ok || !run.key) {
+      throw new ScriptRefusedError(
+        run.failedStep?.message ?? 'The dry run failed',
+        'dry-run',
+        run.failedStep,
+        run.validation
+      );
+    }
+    if (run.validation && !run.validation.valid) {
+      throw new ScriptRefusedError(
+        run.validation.message ?? "Submit's check refused what it would write",
+        'invalid',
+        undefined,
+        run.validation
+      );
+    }
+
+    const commit = await this.portal.commitScript(token, steps, run.key, undefined, options);
+    if (commit.outcome === 'refused') {
+      throw new ScriptRefusedError(commit.message, commit.reason, commit.failedStep, commit.validation);
+    }
+
+    // Written, or maybe written: either way the touched things may have changed
+    for (const uid of touched) {
+      await this.sdk.invalidateCache(uid);
+    }
+    if (commit.outcome === 'uncertain') {
+      throw new ScriptUncertainError(commit.message);
+    }
+    return commit.steps;
+  }
+
+  /**
+   * Refuse a supertype that isn't `category`'s top kind or a kind under it.
+   * `createKind` itself doesn't check yet (systema-relica#1362).
+   */
+  protected async assertSupertypeIn(category: KindCategory, supertypeUid: number): Promise<void> {
+    if (supertypeUid === category.uid) return;
+
+    const response = await this.portal.invokeMethod(this.userToken, supertypeUid, 'getEntity', {});
+    const supertype = response.entities?.[0];
+    if (!supertype) {
+      throw new Error(`Supertype ${supertypeUid} not found`);
+    }
+    const taxonomy: unknown = supertype.model?._taxonomy;
+    if (!Array.isArray(taxonomy) || !taxonomy.map(Number).includes(category.uid)) {
+      const name = supertype.model?.name?.value ?? supertype.model?.name;
+      const label = typeof name === 'string' ? `'${name}' (${supertypeUid})` : `${supertypeUid}`;
+      throw new Error(`${label} is not a kind of ${category.name} (${category.uid})`);
+    }
+  }
+
+  /**
+   * Make a kind in `category`: `new > 1146 > supertype`, the supertype
+   * defaulting to the category's top kind. `createKind` is invoked on the
+   * top kind, so a supertype outside the category can't pick another
+   * category's method; it's refused before anything is written.
+   *
+   * @returns the new kind, read back through the resolution layer
+   */
+  protected async createKindIn(category: KindCategory, data: CreateKindInput): Promise<EntityData> {
+    if (!data.name || data.name.trim() === '') {
+      throw new Error('Name is required');
+    }
+    const supertypeUid = data.supertypeUid ?? category.uid;
+    await this.assertSupertypeIn(category, supertypeUid);
+
+    const params: Record<string, unknown> = { name: data.name, supertypeUid };
+    if (data.description) params.description = data.description;
+
+    const response = await this.invokeWrite(category.uid, 'createKind', params, [supertypeUid]);
+    const newKindUid = response.entityUid ?? returnedUidOf(response, 'newKind');
+    if (!newKindUid) {
+      throw new Error('Failed to create kind — no entityUid in response');
+    }
+
+    const readback = await this.portal.invokeMethod(this.userToken, newKindUid, 'getEntity', {});
+    const created = readback.entities?.[0];
+    if (!created) {
+      throw new Error('Failed to retrieve created kind');
+    }
+    return mapResolvedToEntityData(created);
   }
 
   /**

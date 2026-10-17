@@ -2,6 +2,36 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 6.2.0 (unreleased)
+
+### Added (#202)
+
+**`sdk.roles.getPossiblePlayers(roleUid, { includeSupertypeRoles? })`**
+answers the kinds that can play a role (`kind > 4714 > role`), each once, as
+`{ uid, name, category, roleUid }`.
+- By default: the platform's players of the role and its subtype roles.
+- `includeSupertypeRoles` then adds the players declared on each role above
+  it, nearest first, up to role 160170, but not the other subtypes of those
+  roles. Place answers geographical area, then material through reference
+  location. Kinds above every category (individual object, anything) are
+  left out, as the platform method leaves them out.
+
+**`createKind({ name, supertypeUid?, description? })`** on all six category
+operations (`physicalObjectOps`, `aspects`, `occurrences`, `states`, `roles`,
+`relations`) puts the new kind under `supertypeUid`. Without it the kind goes
+directly under the category's top kind, as before. A supertype that isn't a
+kind of the category is refused before anything is written; the platform
+method doesn't check yet (systema-relica#1362).
+
+**`physicalObjectOps.createWithNewKind({ name, description?, kind })`** makes
+a new kind and an individual of it as one script, all or nothing, and
+answers `{ kindUid, uid }`. It throws `ScriptRefusedError` or
+`ScriptUncertainError` like `information.record`.
+
+**Protocol:** `CreateKindInput`, `CreateWithNewKindInput`,
+`CreateWithNewKindResult`, `RolePlayer`, `GetPossiblePlayersOptions` and
+`CAN_HAVE_A_ROLE_AS_A` (4714).
+
 ## 6.1.0 — 2026-10-16
 
 ### Added (#200)

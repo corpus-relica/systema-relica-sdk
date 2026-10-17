@@ -12,6 +12,7 @@
  */
 
 import {
+  CreateKindInput,
   EntityData,
   QuintessentialTypes,
   IS_SPECIALIZATION_OF,
@@ -104,57 +105,22 @@ export class StateOperations extends DomainOperations {
   }
 
   /**
-   * Create a new State kind (subtype of STATE).
-   *
-   * Dispatches `createKind` on STATE (790123) via the archivist method runtime.
-   * The new kind becomes a specialization of STATE; its UID is readable back
-   * via `getKinds()` / `searchKinds()` afterwards.
+   * Create a new state kind: `new > 1146 > supertype`, through `createKind`
+   * on STATE (790123).
    *
    * @param data.name - Name of the new kind (required, non-empty)
-   * @param data.description - Optional description
-   * @returns Created State kind entity
+   * @param data.supertypeUid - The kind to put it under: state itself or a
+   *   kind under it. Defaults to state (790123).
+   * @param data.description - Optional discriminator clause ("that …")
+   * @returns The created kind, read back through the resolution layer
+   * @throws Error if the name is empty, or the supertype isn't a kind of
+   *   state (refused before anything is written)
    *
    * @example
-   * const runningKind = await sdk.states.createKind({
-   *   name: "running",
-   *   description: "Operational state — actively processing",
-   * });
+   * const idling = await sdk.states.createKind({ name: 'idling', supertypeUid: RUNNING });
    */
-  async createKind(data: { name: string; description?: string }): Promise<EntityData> {
-    if (!data.name || data.name.trim() === '') {
-      throw new Error('Name is required');
-    }
-
-    const { token, collectionUid } = this.getMethodInvocationContext();
-    const params: Record<string, unknown> = {
-      name: data.name,
-      supertypeUid: QuintessentialTypes.STATE,
-    };
-    if (data.description) params.description = data.description;
-
-    const response = await this.portal.invokeMethod(
-      token,
-      QuintessentialTypes.STATE,
-      'createKind',
-      params,
-      undefined,
-      { collectionUid }
-    );
-
-    const newKindUid = response.entityUid;
-    if (!newKindUid) {
-      throw new Error('Failed to create kind — no entityUid in response');
-    }
-
-    await this.sdk.invalidateCache(QuintessentialTypes.STATE);
-
-    const token2 = this.sdk._resolveAuthContext().token;
-    const readback = await this.portal.invokeMethod(token2, newKindUid, 'getEntity', {});
-    const created = readback.entities?.[0];
-    if (!created) {
-      throw new Error('Failed to retrieve created kind');
-    }
-    return mapResolvedToEntityData(created);
+  async createKind(data: CreateKindInput): Promise<EntityData> {
+    return this.createKindIn({ uid: QuintessentialTypes.STATE, name: 'state' }, data);
   }
 
   /**
