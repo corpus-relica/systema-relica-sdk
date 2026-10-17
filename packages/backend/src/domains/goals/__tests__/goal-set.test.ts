@@ -148,8 +148,7 @@ describe('GoalOperations — set()', () => {
   });
 
   it("makes the goal without a subject Submit refuses, and says why", async () => {
-    const { portal, sdk } = setup({ dryRunScriptResult: DRY_RUN_OK, commitScriptResult: committed(false) });
-    const dryRun = jest.spyOn(portal, 'dryRunScript').mockResolvedValueOnce(subjectRefused(SUBJECT));
+    const { portal, sdk } = setup({ dryRunScriptResult: [subjectRefused(SUBJECT), DRY_RUN_OK], commitScriptResult: committed(false) });
 
     const result = await sdk.goals.set({ name: 'Be debt-free', stateKindUid: STATE_KIND, subjectUid: SUBJECT });
 
@@ -160,20 +159,23 @@ describe('GoalOperations — set()', () => {
       subjectLinked: false,
       subjectError: "(x) can't play role1 (adopter of state) of relation (intended being in state)",
     });
-    expect(dryRun.mock.calls.map((args) => args[1])).toEqual([[...GOAL_STEPS(STATE_KIND), SUBJECT_STEP], GOAL_STEPS(STATE_KIND)]);
+    expect(portal.getCallsTo('dryRunScript').map((c) => c.args[1])).toEqual([[...GOAL_STEPS(STATE_KIND), SUBJECT_STEP], GOAL_STEPS(STATE_KIND)]);
     const commits = portal.getCallsTo('commitScript');
     expect(commits).toHaveLength(1);
     expect(commits[0].args[1]).toEqual(GOAL_STEPS(STATE_KIND));
   });
 
   it('makes the goal without the subject when the subject step itself fails', async () => {
-    const { portal, sdk } = setup({ dryRunScriptResult: DRY_RUN_OK, commitScriptResult: committed(false) });
     const failedStep = { index: 2, target: '$goal', method: 'setIntendedSubject', message: 'No entity 42' };
-    jest.spyOn(portal, 'dryRunScript').mockResolvedValueOnce({ ok: false, steps: [], wouldCreate: [], wouldDelete: [], failedStep });
+    const { portal, sdk } = setup({
+      dryRunScriptResult: [{ ok: false, steps: [], wouldCreate: [], wouldDelete: [], failedStep }, DRY_RUN_OK],
+      commitScriptResult: committed(false),
+    });
 
     const result = await sdk.goals.set({ name: 'Be debt-free', stateKindUid: STATE_KIND, subjectUid: SUBJECT });
 
     expect(result).toMatchObject({ subjectLinked: false, subjectError: 'No entity 42' });
+    expect(portal.getCallsTo('dryRunScript')[1].args[1]).toEqual(GOAL_STEPS(STATE_KIND));
     expect(portal.getCallsTo('commitScript')).toHaveLength(1);
   });
 

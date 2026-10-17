@@ -95,11 +95,17 @@ export interface MockPortalConfig {
   /** Mock answers for queryExecute(), by the exact GEL query. Others answer no facts. */
   queryExecuteResults?: Record<string, MockQueryAnswer>;
 
-  /** Mock answer for dryRunScript(). An `Error` is thrown instead. */
-  dryRunScriptResult?: DryRunScriptResult | Error;
+  /**
+   * Mock answer for dryRunScript(), or one per call in order (the last
+   * repeats). An `Error` is thrown instead.
+   */
+  dryRunScriptResult?: MockScriptAnswers<DryRunScriptResult>;
 
-  /** Mock answer for commitScript(). An `Error` is thrown instead (a lost answer). */
-  commitScriptResult?: CommitScriptResult | Error;
+  /**
+   * Mock answer for commitScript(), or one per call in order (the last
+   * repeats). An `Error` is thrown instead (a lost answer).
+   */
+  commitScriptResult?: MockScriptAnswers<CommitScriptResult>;
 
   /** Track method calls for assertions */
   trackCalls?: boolean;
@@ -110,6 +116,9 @@ export interface MockPortalConfig {
   authLogoutResponse?: any;
   authSwitchEnvironmentResponse?: any;
 }
+
+/** One answer for every call, or one per call in order, the last repeating. */
+export type MockScriptAnswers<T> = T | Error | Array<T | Error>;
 
 export interface MockCallRecord {
   method: string;
@@ -126,12 +135,20 @@ export interface MockCallRecord {
 export class MockPortalAPIClient implements PortalAPIClient {
   private config: MockPortalConfig;
   public calls: MockCallRecord[] = [];
+  private scriptCallCounts: Record<string, number> = {};
 
   constructor(config: MockPortalConfig = {}) {
     this.config = {
       trackCalls: true,
       ...config,
     };
+  }
+
+  /** The configured answer for this call of a script method. */
+  private nextScriptAnswer<T>(method: string, answers: MockScriptAnswers<T> | undefined): T | Error | undefined {
+    if (!Array.isArray(answers)) return answers;
+    const call = (this.scriptCallCounts[method] = (this.scriptCallCounts[method] ?? 0) + 1);
+    return answers[Math.min(call, answers.length) - 1];
   }
 
   private recordCall(method: string, args: any[]) {
@@ -515,7 +532,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
     options?: MethodInvokeOptions
   ): Promise<DryRunScriptResult> {
     this.recordCall('dryRunScript', [userToken, steps, requestContext, options]);
-    const configured = this.config.dryRunScriptResult;
+    const configured = this.nextScriptAnswer('dryRunScript', this.config.dryRunScriptResult);
     if (configured instanceof Error) throw configured;
     if (configured) return configured;
     return { ok: true, steps: [], wouldCreate: [], wouldDelete: [], key: 'mock-key' };
@@ -529,7 +546,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
     options?: MethodInvokeOptions
   ): Promise<CommitScriptResult> {
     this.recordCall('commitScript', [userToken, steps, key, requestContext, options]);
-    const configured = this.config.commitScriptResult;
+    const configured = this.nextScriptAnswer('commitScript', this.config.commitScriptResult);
     if (configured instanceof Error) throw configured;
     if (configured) return configured;
     return {
