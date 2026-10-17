@@ -278,6 +278,11 @@ export interface CommittedStep {
   created: FactRow[];
   /** The UIDs of the facts it deleted. */
   deleted: number[];
+  /**
+   * Return values as real UIDs, by the method's declared `returns` key: a
+   * thing the step made is here (e.g. `values.information` for
+   * `recordInformation`), not in `created`.
+   */
   values?: Record<string, number | number[]>;
   returnMap?: Record<string, unknown>;
 }
