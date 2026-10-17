@@ -56,9 +56,13 @@ import {
   PortalAPIClient,
   PortalRequestContext,
 } from '../../core/backend-sdk';
+import type { PortalResponse } from '../portal-client';
 
 /** What the mock's invokeMethod() answers, or throws when it's an `Error` */
 export type MockInvokeAnswer = MethodInvokeResult | Error;
+
+/** What the mock's queryExecute() answers for a query, in PortalClient's shape */
+export type MockQueryAnswer = PortalResponse<{ facts?: Fact[]; totalCount?: number }>;
 
 export interface MockPortalConfig {
   /** Mock data to return from classified() queries - facts with lh_object_uid */
@@ -87,6 +91,15 @@ export interface MockPortalConfig {
 
   /** Mock answers per method name for invokeMethod(), taking precedence over `invokeMethodResult` */
   invokeMethodResults?: Record<string, MockInvokeAnswer>;
+
+  /** Mock answers for queryExecute(), by the exact GEL query. Others answer no facts. */
+  queryExecuteResults?: Record<string, MockQueryAnswer>;
+
+  /** Mock answer for dryRunScript(). An `Error` is thrown instead. */
+  dryRunScriptResult?: DryRunScriptResult | Error;
+
+  /** Mock answer for commitScript(). An `Error` is thrown instead (a lost answer). */
+  commitScriptResult?: CommitScriptResult | Error;
 
   /** Track method calls for assertions */
   trackCalls?: boolean;
@@ -386,6 +399,9 @@ export class MockPortalAPIClient implements PortalAPIClient {
   ): Promise<{ success: boolean; data?: { facts?: Fact[] } }> {
     this.recordCall('queryExecute', [userToken, query, options, requestContext]);
 
+    const configured = this.config.queryExecuteResults?.[query];
+    if (configured) return configured;
+
     // Default: no facts, in the shape PortalClient answers once it has
     // unwrapped Portal's envelope
     return {
@@ -499,6 +515,9 @@ export class MockPortalAPIClient implements PortalAPIClient {
     options?: MethodInvokeOptions
   ): Promise<DryRunScriptResult> {
     this.recordCall('dryRunScript', [userToken, steps, requestContext, options]);
+    const configured = this.config.dryRunScriptResult;
+    if (configured instanceof Error) throw configured;
+    if (configured) return configured;
     return { ok: true, steps: [], wouldCreate: [], wouldDelete: [], key: 'mock-key' };
   }
 
@@ -510,6 +529,9 @@ export class MockPortalAPIClient implements PortalAPIClient {
     options?: MethodInvokeOptions
   ): Promise<CommitScriptResult> {
     this.recordCall('commitScript', [userToken, steps, key, requestContext, options]);
+    const configured = this.config.commitScriptResult;
+    if (configured instanceof Error) throw configured;
+    if (configured) return configured;
     return {
       outcome: 'committed',
       steps: [],

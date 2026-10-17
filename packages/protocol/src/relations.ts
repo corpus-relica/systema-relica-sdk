@@ -331,3 +331,49 @@ export const HAS_AS_NAME = 5526 as const;
  * "meeting-101" HAS_AS_DESCRIPTION "Weekly team sync and planning session"
  */
 export const HAS_AS_DESCRIPTION = 5191 as const;
+
+// ============================================================================
+// INFORMATION RELATIONS
+// ============================================================================
+
+/**
+ * IS_QUALIFICATION_OF (1726)
+ *
+ * Makes a value of a kind. A piece of information is a value of an
+ * information kind, with its text in the fact's definition columns
+ * (systema-relica#1121).
+ *
+ * @example
+ * "Kitchen leak note" IS_QUALIFICATION_OF "note"
+ */
+export const IS_QUALIFICATION_OF = 1726 as const;
+
+/**
+ * INFORMATION_ABOUT (1273)
+ *
+ * The cone of ways a piece of information is about an individual thing.
+ * Written subject first: `subject > 1273-cone > information`. Its subtypes
+ * include IS_DESCRIBED_IN (5046) and, under that, "is depicted in".
+ */
+export const INFORMATION_ABOUT = 1273 as const;
+
+/**
+ * IS_DESCRIBED_IN (5046)
+ *
+ * The default way a piece of information is about something, subject first.
+ *
+ * @example
+ * "kitchen faucet" IS_DESCRIBED_IN "Kitchen leak note"
+ */
+export const IS_DESCRIBED_IN = 5046 as const;
+
+/**
+ * IS_PRESENTER_OF (4996)
+ *
+ * A carrier (an individual physical object) presents a piece of
+ * information. Written carrier first.
+ *
+ * @example
+ * "whiteboard-3" IS_PRESENTER_OF "Kitchen leak note"
+ */
+export const IS_PRESENTER_OF = 4996 as const;

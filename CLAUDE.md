@@ -464,6 +464,49 @@ one. A failing step is data (`ok: false`, `failedStep`), not an error.
 a retry makes every new thing twice. The same goes for
 `sdk.modelling.submit`.
 
+### Recording a Piece of Information
+
+A piece of information (a note, a report, a requirement) is a **value** of
+an information kind, not an individual: `info > 1726 > kind`, with its text
+as that fact's definition (systema-relica#1121). What it is about is written
+subject first, `subject > 5046 > info` by default (any relation in the 1273
+cone), and what presents it carrier first, `carrier > 4996 > info`. The old
+way, `create` on note 490217 then `describes`, is refused since
+systema-relica#1338.
+
+```typescript
+const { informationUid } = await sdk.information.record({
+  name: 'Kitchen leak note',
+  kindUid: NOTE,                       // any kind of information
+  text: 'Dripping under the sink since Tuesday.',
+  about: [faucetUid],                  // or { subjectUid, relationUid }
+  carriers: [whiteboardUid],
+});
+
+await sdk.information.describe(informationUid, sinkUid);       // { factUids }
+const piece = await sdk.information.getPiece(informationUid);  // name, text, kinds, subjects, carriers
+const notes = await sdk.information.getAbout(faucetUid);       // [{ uid, name, relationUid, relation }]
+```
+
+- `record` is one script (dry run, then commit with its key), so the piece,
+  its subjects and its carriers are written all or nothing. It's the only
+  domain op that writes through a script.
+  - Nothing written throws `ScriptRefusedError`: `reason` is `dry-run` (see
+    `failedStep.message`), or a commit refusal such as `changed`.
+  - A maybe-written commit throws `ScriptUncertainError`. `record` always
+    makes a new piece of information, so **never retry it blindly**.
+- `describe` (the piece's `describes`) and `presentOn` write nothing when
+  the fact exists and answer `factUids: []`. `describe` with another
+  `relationUid` uses `relateTo` on the subject, which refuses an existing
+  fact.
+- One kind per piece: `relateTo` refuses 1726, so a second kind can't be
+  added.
+- `getPiece` reads `get(uid)`, which answers this model for a piece of
+  information (systema-relica#1360).
+- `getAbout` is one GEL query whose last statement is its result:
+  `?1.info > 1726 > ?2` then `subject > 1273 > ?1.info`. The 1726 statement
+  drops "is depicted in" files, which sit under 5046 but are individuals.
+
 ### Search and Collections
 
 - `sdk.search(query, opts)` → `GET /generalSearch/hybrid`.

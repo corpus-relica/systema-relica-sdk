@@ -2,6 +2,40 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 6.1.0 (unreleased)
+
+### Added (#200)
+
+**`sdk.information` records and reads pieces of information.** A piece of
+information (a note, a report) is a value of an information kind, `info >
+1726 > kind` with its text as the definition, not an individual
+(systema-relica#1121). The old way, `create` on note then `describes`, is
+refused since systema-relica#1338.
+- `record({ name, kindUid, text?, about?, carriers? })` answers
+  `{ informationUid }`. It writes the piece, `subject > 5046 > info` per
+  subject (or the subject's own relation from the 1273 cone) and `carrier >
+  4996 > info` per carrier, all or nothing: one script, dry run then commit.
+  It always makes a new one.
+- `describe(infoUid, subjectUid, { relationUid? })` and
+  `presentOn(infoUid, carrierUid)` add to an existing piece. Each answers
+  `{ factUids }`, `[]` when the fact existed.
+- `getPiece(uid)` answers `{ uid, name, text, kinds, subjects, carriers }`,
+  flattened from `get(uid)` (systema-relica#1360).
+- `getAbout(subjectUid, { page?, pageSize? })` answers the pieces of
+  information about a thing, each with its relation. Files "depicted in"
+  aren't included.
+
+**`ScriptRefusedError` and `ScriptUncertainError`** (protocol): what an
+operation that writes through a script throws when nothing was written
+(`reason`, `failedStep`, `validation`), or when it may have been. Never
+retry an uncertain write blindly.
+
+**Relation constants** `IS_QUALIFICATION_OF` (1726), `INFORMATION_ABOUT`
+(1273), `IS_DESCRIBED_IN` (5046) and `IS_PRESENTER_OF` (4996).
+
+**The mock Portal adapter** takes `dryRunScriptResult`, `commitScriptResult`
+(an `Error` is thrown) and `queryExecuteResults` (by the exact query).
+
 ## 6.0.0 — 2026-10-15
 
 ### Breaking (#195)
