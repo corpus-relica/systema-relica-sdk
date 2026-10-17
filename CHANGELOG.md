@@ -2,7 +2,7 @@
 
 All notable changes to the Systema Relica SDK packages.
 
-## 6.3.0 — Unreleased
+## 6.3.0 — 2026-10-16
 
 ### Added (#204)
 
