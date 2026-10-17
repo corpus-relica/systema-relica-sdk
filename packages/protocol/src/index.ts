@@ -51,3 +51,6 @@ export * from './kinds';
 
 // Roles
 export * from './roles';
+
+// Goals
+export * from './goals';

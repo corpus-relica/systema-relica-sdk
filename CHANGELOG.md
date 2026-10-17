@@ -2,6 +2,39 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 6.3.0 — Unreleased
+
+### Added (#204)
+
+**`sdk.goals`**: a goal is a wanted state. It's a state that nothing is in,
+with an intention aspect (790700) whose value is its status, and optionally
+the things it is about (`subject > intended being in state > goal`).
+
+- **`set({ name, description?, stateKindUid | newStateKind, subjectUid? })`**
+  answers `{ goalUid, stateKindUid, intentionUid, subjectLinked }`. It is one
+  script, all or nothing: `createKind` on state (with `newStateKind`, under
+  its `supertypeUid` or state 790123), `createState` (systema-relica#1363),
+  `addQualifiedAspect` (intention, active) and `setIntendedSubject`. It
+  throws `ScriptRefusedError` or `ScriptUncertainError` like
+  `information.record`. A subject Submit refuses (e.g. one that can't be
+  "adopter of state") doesn't refuse the goal: the goal is made without it,
+  with `subjectLinked: false` and `subjectError`.
+- **`fulfill`, `abandon` and `reactivate`** requalify the goal's intention
+  from any status and answer `{ goalUid, status, changed }`. A goal that
+  already has the status is left as it is (`changed: false`). They throw
+  when `requalify` wrote nothing, which it otherwise does without a word.
+- **`getGoal(uid)`** answers name, description, state kind, intention,
+  status and subjects. **`getGoalsAbout(subjectUid, { status? })`** answers
+  the goals about a thing with their statuses.
+
+The intention's values (active, fulfilled, abandoned) and the relation
+"intended being in state" are dev allocations, not dictionary UIDs. The SDK
+finds them by name, once per SDK instance, and throws if they're missing.
+
+**Protocol:** `INTENTION` (790700), `GoalStatus`, `SetGoalInput`,
+`SetGoalResult`, `Goal`, `GoalRef`, `GoalSummary`, `GetGoalsAboutOptions`
+and `GoalStatusChange`.
+
 ## 6.2.0 — 2026-10-16
 
 ### Added (#202)
