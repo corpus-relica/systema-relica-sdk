@@ -1,3 +1,5 @@
+import type { DryRunValidation, ScriptCommitRefusal, ScriptFailedStep } from './methods';
+
 /**
  * Authentication error thrown when a user token is required but not provided.
  *
@@ -156,5 +158,48 @@ export class MethodInvokeError extends Error {
     this.duplicates = duplicated.duplicates;
     this.refusalsNotShown = refused.more + duplicated.more;
     Object.setPrototypeOf(this, MethodInvokeError.prototype);
+  }
+}
+
+/**
+ * Why a script wrote nothing: a commit's refusal reason, or `dry-run` when
+ * a step failed in the dry run, before any commit.
+ */
+export type ScriptRefusalReason = ScriptCommitRefusal | 'dry-run';
+
+/**
+ * Thrown by an operation that writes through a script (dry run, then
+ * commit) when nothing was written: a step failed (`failedStep`, whose
+ * `message` is the method's or Submit's reason), the dry run's key went
+ * stale (`changed`), Submit's check refused it (`validation`), or the
+ * commit timed out or was busy.
+ */
+export class ScriptRefusedError extends Error {
+  readonly code = 'SCRIPT_REFUSED';
+
+  constructor(
+    message: string,
+    public readonly reason: ScriptRefusalReason,
+    public readonly failedStep?: ScriptFailedStep,
+    public readonly validation?: DryRunValidation,
+  ) {
+    super(message);
+    this.name = 'ScriptRefusedError';
+    Object.setPrototypeOf(this, ScriptRefusedError.prototype);
+  }
+}
+
+/**
+ * Thrown when a script's commit may or may not have been written (the
+ * answer was lost, e.g. a timeout in transit). Look at the graph before
+ * trying again: a blind retry makes every new thing twice.
+ */
+export class ScriptUncertainError extends Error {
+  readonly code = 'SCRIPT_UNCERTAIN';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'ScriptUncertainError';
+    Object.setPrototypeOf(this, ScriptUncertainError.prototype);
   }
 }

@@ -42,3 +42,6 @@ export * from './collections';
 
 // Modelling payloads
 export * from './modelling';
+
+// Pieces of information
+export * from './information';
