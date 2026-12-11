@@ -1,0 +1,260 @@
+{
+ "source": "systema-relica-public packages/types/src/uid-edge-cases.ts (#27, #28), copied for #36",
+ "cases": [
+  {
+   "uid": "0",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "007",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": " 5",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "5 ",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "5.0",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "-5",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "logic:1",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "#",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "#007",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "#-0",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "#-0E-1",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "#1E+6",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "#3E-01",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "#34E-0",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "#34E-100",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "#3.4",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "#34e-1",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "9007199254740992",
+   "isUid": false,
+   "temp": false
+  },
+  {
+   "uid": "1",
+   "isUid": true,
+   "temp": true
+  },
+  {
+   "uid": "99",
+   "isUid": true,
+   "temp": true
+  },
+  {
+   "uid": "100",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "#5",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "#0",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "#-101",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "#34E-1",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "#340E-2",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "#-5E-1",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "#0E-1",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "#1E-99",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "#1000000",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "730000",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "999999999",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "1000000000",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "1999999999",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "2000000000",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "2999999999",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "3000000000",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "9007199254740991",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "14999999",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "15000000",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "15000101",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "20261001",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "20261340",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "20260100",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "20260000",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "20240229",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "20230229",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "29991231",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "29999999",
+   "isUid": true,
+   "temp": false
+  },
+  {
+   "uid": "30000000",
+   "isUid": true,
+   "temp": false
+  }
+ ]
+}
