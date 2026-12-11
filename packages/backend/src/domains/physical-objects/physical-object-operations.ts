@@ -84,7 +84,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @throws Error if instance not found or not a Physical Object
    *
    * @example
-   * const pump = await sdk.physicalObjectOps.get(12345);
+   * const pump = await sdk.physicalObjectOps.get('12345');
    * console.log(pump.name); // { value: "Pump #1" }
    */
   async get(uid: Uid): Promise<EntityData> {
@@ -175,7 +175,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @throws Error if kind not found or not a Physical Object subtype
    *
    * @example
-   * const pumpKind = await sdk.physicalObjects.getKind(123);
+   * const pumpKind = await sdk.physicalObjects.getKind('123');
    * console.log(pumpKind.name); // "Pump"
    */
   async getKind(kindUid: Uid): Promise<EntityData> {
@@ -203,7 +203,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *   physical object (refused before anything is written)
    *
    * @example
-   * const officeKind = await sdk.physicalObjectOps.createKind({ name: 'office', supertypeUid: AREA }  // area 730020);
+   * const officeKind = await sdk.physicalObjectOps.createKind({ name: 'office', supertypeUid: AREA }  // area '730020');
    */
   async createKind(data: CreateKindInput): Promise<EntityData> {
     return this.createKindIn({ uid: QuintessentialTypes.PHYSICAL_OBJECT, name: 'physical object' }, data);
@@ -226,7 +226,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * // With pagination
    * const firstPage = await sdk.physicalObjects.getByKind(PUMP_KIND_UID, { limit: 10 });
-   * const secondPage = await sdk.physicalObjects.getByKind(PUMP_KIND_UID, { limit: 10, offset: 10 });
+   * const secondPage = await sdk.physicalObjects.getByKind(PUMP_KIND_UID, { limit: '10', offset: 10 });
    */
   async getByKind(
     kindUid: Uid,
@@ -999,9 +999,9 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Add width aspect with value and unit
-   * const result = await sdk.physicalObjects.addAspect(tableUid, 550464, {
+   * const result = await sdk.physicalObjects.addAspect(tableUid, '550464', {
    *   value: 120,
-   *   unit: 920245, // cm
+   *   unit: '920245', // cm
    * });
    * console.log(result.aspectUid, result.factUid);
    */

@@ -63,7 +63,7 @@ export class AspectOperations extends DomainOperations {
    *
    * @example
    * ```typescript
-   * const temperatureKind = await sdk.aspects.getKind(12345);
+   * const temperatureKind = await sdk.aspects.getKind('12345');
    * console.log(temperatureKind.name); // 'temperature'
    * ```
    */

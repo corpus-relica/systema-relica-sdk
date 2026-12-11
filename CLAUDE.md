@@ -449,7 +449,7 @@ commit it with the dry run's `key`:
 ```typescript
 const steps = [
   { let: 'task', target: TASK_KIND, method: 'create', args: { name: 'Fix pump', kindUid: TASK_KIND } },
-  { target: '$task', method: 'relateTo', args: { relationUid: 4767, targetUid: pumpUid } },
+  { target: '$task', method: 'relateTo', args: { relationUid: '4767', targetUid: pumpUid } },
 ];
 const run = await sdk.methods.dryRunScript(steps);       // nothing written
 if (run.ok && run.key) {
@@ -534,21 +534,26 @@ When someone names a role as a thing's kind ("a place called my office"),
 
 ```typescript
 const players = await sdk.roles.getPossiblePlayers(PLACE, { includeSupertypeRoles: true });
-// [{ uid: 700073, name: 'geographical area', category: 'physicalObject', roleUid: 551215 },
-//  { uid: 160177, name: 'material', category: 'physicalObject', roleUid: 5137 }]
+// [{ uid: '700073', name: 'geographical area', category: 'physicalObject', roleUid: '551215' },
+//  { uid: '160177', name: 'material', category: 'physicalObject', roleUid: '5137' }]
 ```
 
 - Without options it answers the platform's `getPossiblePlayers` on the
   role, deduplicated: the players of the role and of its subtype roles.
-- `includeSupertypeRoles` adds the players declared **exactly** on each
-  role above it (`? > 4714 > =ancestor`), nearest first, up to role 160170.
+- `includeSupertypeRoles` adds the players granted **exactly** to each
+  role above it, nearest first, up to role 160170: Gellish 2020's grant is
+  5343 "can by definition possibly play a role as a" (2012's 4714 is only
+  its ancestor), which Relica writes player first and the library role
+  first ("is by definition a role of a"), so both `? > 5343 > =ancestor`
+  and `=ancestor > 5343 > ?` are read, and `playerOfGrant` tells the player
+  by the fact's phrase.
   Calling the platform method on an ancestor would answer the whole subtree
   (87 players for individual relator).
 - Kinds above every category are left out: `getEntity` can't type
   individual object (no entity) or anything (422), and the platform method
   leaves them out too.
-- In GEL, `? > 4714 > R` cones on the right-hand object as well as the
-  relation; `=R` makes the object exact, `=4714` only the relation.
+- In GEL, `? > 5343 > R` cones on the right-hand object as well as the
+  relation; `=R` makes the object exact, `=5343` only the relation.
 
 ### Goals: a Wanted State and Its Intention
 
@@ -631,7 +636,7 @@ import { RelicaBackendSDK, UnitOfMeasure } from '@corpus-relica/sdk-backend';
 // Get all UOMs (first call fetches from Portal)
 const uoms: UnitOfMeasure[] = await sdk.getUOMs();
 // Returns ~1400 UOMs like:
-// [{ uid: 920245, name: 'cm', description: 'centimeter' }, ...]
+// [{ uid: '920245', name: 'cm', description: 'centimeter' }, ...]
 
 // Subsequent calls return cached data (no Portal call)
 const uomsCached = await sdk.getUOMs();
@@ -646,7 +651,7 @@ const uomsDirect = await sdk.scales.getUOMs();
 **UnitOfMeasure Interface:**
 ```typescript
 interface UnitOfMeasure {
-  uid: number;       // Unique identifier
+  uid: Uid;       // Unique identifier
   name: string;      // Display name (e.g., "meter", "kilogram")
   description?: string; // Optional description/definition
 }
@@ -786,14 +791,14 @@ wrapper. This prevents cross-user token leakage between concurrent requests.
 ```typescript
 // NestJS controller pattern
 @Get('entities/:uid')
-async getEntity(@Param('uid') uid: number, @Req() req: AuthenticatedRequest) {
+async getEntity(@Param('uid') uid: Uid, @Req() req: AuthenticatedRequest) {
   const scoped = this.sdk.withToken(req.user.portalToken);
   return scoped.get(uid);
 }
 
 // Domain operations also work through the scoped instance
 @Get('entities/:uid/connections')
-async getConnections(@Param('uid') uid: number, @Req() req: AuthenticatedRequest) {
+async getConnections(@Param('uid') uid: Uid, @Req() req: AuthenticatedRequest) {
   const scoped = this.sdk.withToken(req.user.portalToken);
   return scoped.physicalObjectOps.getConnections(uid);
 }

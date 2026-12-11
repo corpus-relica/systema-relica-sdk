@@ -61,7 +61,7 @@ export const CommonRelations = {
   HAS_ON_SCALE_AS_VALUE: '5025',
 
   /** Synonym relation (alternative name) */
-  IS_A_SYNONYM_OF: '1983',
+  IS_A_SYNONYM_OF: '1981',
 
   /** Inverse synonym relation */
   IS_AN_INVERSE_SYNONYM_OF: '1986',

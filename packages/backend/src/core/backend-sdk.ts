@@ -1984,7 +1984,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    *
    * @example
    * // Create a new "state" entity
-   * const stateUid = await sdk.instantiateKind(790123, 'California');
+   * const stateUid = await sdk.instantiateKind('790123', 'California');
    *
    * // With description
    * const stateUid = await sdk.instantiateKind(

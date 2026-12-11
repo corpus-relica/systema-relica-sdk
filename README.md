@@ -177,8 +177,17 @@ const unsubscribe = sdk.onSessionContextChanged((next) => {
 await sdk.switchEnvironment('env-b');
 
 // Update active default collection in current SDK session context
-sdk.setDefaultCollectionId(101);
+sdk.setDefaultCollectionId('1000000007');
 ```
+
+### UIDs Are Text
+
+From 7.0.0 every UID is text (`Uid`): digits such as `"730044"`, or for a
+number `#` and its written value (`"#34E-1"` is 3.4). Pass UIDs as text,
+compare them with `===` and order them with `compareUids`; never turn one
+into a number. A number's UID follows from how it is written, so pass a
+number as the text you mean (`"3.40"` and `"3.4"` are different numbers).
+See CHANGELOG.md, 7.0.0, for moving from 6.x.
 
 ### Pull Specs (EntitySpec)
 

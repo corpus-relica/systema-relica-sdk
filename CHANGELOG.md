@@ -2,6 +2,80 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## 7.0.0 — 2026-12-11
+
+### Changed: UIDs are text (systema-relica-public#36)
+
+The platform holds every UID as text since systema-relica-public#26–#35,
+and Portal refuses a JSON number where a UID is wanted (#32). All three
+packages follow it, so this release works only against a text-UID platform
+(the Gellish 2020 install), and 6.x works only against the older one.
+
+A UID is digits as text (`"730044"`) or, for a number, `#` and its written
+value (`"#34E-1"` is 3.4, `"#340E-2"` is 3.40, a different number; MDR-003).
+
+**Protocol**
+
+- `Uid` (`type Uid = string`) is the type of every UID field and parameter.
+  `isUid`, `isDigitUid`, `isNumberUid`, `isTempUid` ("1"–"99"),
+  `compareUids`, `requireUid` and `pathUid` (for a UID in a URL path or
+  query) come with it, checked against the platform's own edge cases.
+- Every relation and kind constant is text: `IS_CLASSIFIED_AS` is
+  `'1225'`, `QuintessentialTypes.PHYSICAL_OBJECT` is `'730044'`.
+- `numberUidOf(text)`, `numberKindOf(text)` and `numberTextFor(value, kind)`
+  give a number's UID and kind from how it is written, as the platform
+  does.
+- `CAN_PLAY_A_ROLE_AS_A` (5343) is Gellish 2020's role grant.
+  `CAN_HAVE_A_ROLE_AS_A` (4714) is deprecated: on the 2020 library it is
+  only 5343's ancestor and nothing writes it.
+- `FactUidResult.factUid` and `CreatedAspectResult.factUid` are `Uid | null`:
+  null when a method answered no fact (it was 0).
+- `RelationTypes.IS_A_SYNONYM_OF` is 1981 "is a synonym of"; it was 1983,
+  which is "is a code for".
+
+**Backend**
+
+- Every UID in a request URL is encoded, so a `#` UID isn't cut off at the
+  fragment.
+- Session scope: the token's `defaultCollectionId` and `visibleCollections`
+  must be UID text; a number claim (from an older Portal) is refused.
+- `createAspect` gives a number its `#` UID and kind from its text, never
+  looks it up by name, and classifies it only when nobody has classified it
+  yet. Text written another way (`"+3"`, `".5"`, `"1,000"`, `"1e6"`) is
+  refused with how to write it. A JS number with a `scalarKind` is written
+  with that kind's decimals (10 as 928234 is `"10.00"`), and refused when
+  that would lose digits or the kind doesn't fit (`scalarKind` must be the
+  number's kind). A value that is no number, such as a displacement
+  `"30,0,20"`, is still written as a value named by its text.
+- `roles.getPossiblePlayers(…, { includeSupertypeRoles })` reads 5343
+  grants both ways round (Relica writes them player first, the library role
+  first) and tells the player by the fact's phrase (`playerOfGrant`).
+- `information.record` refuses a `kindUid` that isn't a UID.
+- Pull specs, push `_uid` and temp UIDs are sent as text.
+
+**Frontend**
+
+- Collection claims and login answers are read as UID text;
+  `setDefaultCollectionId` takes a UID.
+- An optimistic update's placeholder is negative text (`"-1"`), which no
+  UID can be; it never leaves the client.
+
+### Migrating
+
+A consumer such as Sightcone moves in one step with the platform:
+
+- Type every UID as `Uid` from `@corpus-relica/sdk-protocol` (`uid: number`
+  becomes `uid: Uid`), and pass UIDs as text: `sdk.get('730044')`.
+- Never `Number()` a UID, compare UIDs with `<` or `-`, or sort them as
+  numbers: use `===`, `compareUids` and `pathUid`. A `Map` or `Set` keyed
+  by number misses text keys with no error.
+- "No UID" is `null` or `undefined`, never `0`.
+- A number's UID is its written value: pass the number as text written the
+  way you mean it (`"3.40"`, not `3.4`), or a JS number with the
+  `scalarKind` whose decimals you mean.
+- Tokens from a 6.x-era Portal (number collection claims) are refused: sign
+  in again against the text-UID Portal.
+
 ## 6.3.0 — 2026-10-16
 
 ### Added (#204)

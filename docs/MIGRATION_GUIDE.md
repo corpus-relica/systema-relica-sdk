@@ -160,7 +160,7 @@ private transformEventToFacts(event: any): any[] {
   facts.push({
     lh_object_uid: eventUid,
     lh_object_name: event.name || event.title,
-    rel_type_uid: 1225,
+    rel_type_uid: '1225',
     rel_type_name: "is classified as",
     rh_object_uid: this.MEETING_KIND_UID,
     rh_object_name: "meeting",
@@ -172,7 +172,7 @@ private transformEventToFacts(event: any): any[] {
       facts.push({
         lh_object_uid: eventUid,
         lh_object_name: event.name,
-        rel_type_uid: 5644,
+        rel_type_uid: '5644',
         rel_type_name: "involvement as participant",
         rh_object_uid: participantUid,
         rh_object_name: "",
@@ -440,7 +440,7 @@ private transformEventToFacts(event: any): any[] {
   facts.push({
     lh_object_uid: eventUid,
     lh_object_name: event.name,
-    rel_type_uid: 1225,
+    rel_type_uid: '1225',
     // ... 30+ more lines
   });
 
@@ -494,7 +494,7 @@ event.getName();                   // From Anything
 Move method definitions into the graph itself:
 ```typescript
 // Define in graph:
-// Kind: Meeting (UID: 1000000022)
+// Kind: Meeting (UID: '1000000022')
 // Has Method: addParticipant
 // Implementation: { relationType: 5644, ... }
 

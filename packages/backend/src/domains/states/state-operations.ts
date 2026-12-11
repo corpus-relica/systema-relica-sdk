@@ -148,7 +148,7 @@ export class StateOperations extends DomainOperations {
    * // Quantitative temporal aspect: state has temperature 500°C
    * await sdk.states.addAspect(stateUid, temperatureKindUid, {
    *   value: 500,
-   *   unit: 920247, // celsius
+   *   unit: '920247', // celsius
    * });
    */
   async addAspect(

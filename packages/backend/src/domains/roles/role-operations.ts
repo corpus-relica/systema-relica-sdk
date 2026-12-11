@@ -102,7 +102,7 @@ export class RoleOperations extends DomainOperations {
    *   role (refused before anything is written)
    *
    * @example
-   * const homeOffice = await sdk.roles.createKind({ name: 'home office', supertypeUid: PLACE }  // place 551215);
+   * const homeOffice = await sdk.roles.createKind({ name: 'home office', supertypeUid: PLACE }); // place, '551215'
    */
   async createKind(data: CreateKindInput): Promise<EntityData> {
     return this.createKindIn({ uid: QuintessentialTypes.ROLE, name: 'role' }, data);

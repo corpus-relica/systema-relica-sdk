@@ -143,7 +143,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @example
    * const occUid = await sdk.occurrences.createOccurrence("meeting-42", MEETING_KIND_UID);
    * await sdk.occurrences.setOccurrencePeriod(occUid, startMs, endMs);
-   * await sdk.occurrences.addInvolvement(occUid, personUid, 5644);
+   * await sdk.occurrences.addInvolvement(occUid, personUid, '5644');
    */
   async createOccurrence(
     name: string,
@@ -472,7 +472,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @throws Error if kind not found or not an Occurrence subtype
    *
    * @example
-   * const meetingKind = await sdk.occurrences.getKind(1000000022);
+   * const meetingKind = await sdk.occurrences.getKind('1000000022');
    * console.log(meetingKind.name); // "Meeting"
    */
   async getKind(kindUid: Uid): Promise<EntityData> {

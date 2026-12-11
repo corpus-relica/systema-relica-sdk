@@ -38,10 +38,10 @@ All knowledge in Systema Relica is stored as **facts** - semantic triples with r
 ```typescript
 interface Fact {
   // === CORE TRIPLE (Required) ===
-  fact_uid: number;           // Unique identifier for this fact
-  lh_object_uid: number;      // Left-hand (subject) entity UID
-  rel_type_uid: number;       // Relation type (predicate) UID
-  rh_object_uid: number;      // Right-hand (object) entity UID
+  fact_uid: Uid;           // Unique identifier for this fact
+  lh_object_uid: Uid;      // Left-hand (subject) entity UID
+  rel_type_uid: Uid;       // Relation type (predicate) UID
+  rh_object_uid: Uid;      // Right-hand (object) entity UID
 
   // === DENORMALIZED NAMES ===
   lh_object_name?: string;    // Subject entity name
@@ -49,20 +49,20 @@ interface Fact {
   rh_object_name?: string;    // Object entity name
 
   // === CONTEXT & ROLES ===
-  lh_context_uid?: number;    // Context for left-hand entity
-  lh_role_uid?: number;       // Role the subject plays
-  rh_role_uid?: number;       // Role the object plays
+  lh_context_uid?: Uid;    // Context for left-hand entity
+  lh_role_uid?: Uid;       // Role the subject plays
+  rh_role_uid?: Uid;       // Role the object plays
 
   // === DEFINITIONS ===
   partial_definition?: string; // Short description
   full_definition?: string;    // Complete definition
 
   // === COLLECTION/DOMAIN ===
-  collection_uid?: number;     // Which collection this belongs to
+  collection_uid?: Uid;     // Which collection this belongs to
   collection_name?: string;
 
   // === MEASUREMENT ===
-  uom_uid?: number;            // Unit of Measure UID
+  uom_uid?: Uid;            // Unit of Measure UID
   uom_name?: string;
 
   // === METADATA ===
@@ -72,10 +72,10 @@ interface Fact {
   // === TEMPORAL ===
   effective_from?: string;     // When fact became effective
   latest_update?: string;      // Last modification
-  validity_context_uid?: number;
+  validity_context_uid?: Uid;
 
   // === LIFECYCLE ===
-  successor_uid?: number;      // If superseded, points to replacement
+  successor_uid?: Uid;      // If superseded, points to replacement
 }
 ```
 
@@ -87,21 +87,21 @@ const socket = io('ws://portal:2204');
 
 // Create a fact
 socket.emit('facts/submit-fact', {
-  lh_object_uid: 123,
-  rel_type_uid: 1146,
-  rh_object_uid: 456,
+  lh_object_uid: '123',
+  rel_type_uid: '1146',
+  rh_object_uid: '456',
   partial_definition: 'Pump is a specialization of Equipment'
 });
 
 // Delete a fact by triple
 socket.emit('fact:unrelateByTriple', {
-  lh_object_uid: 123,
-  rel_type_uid: 1146,
-  rh_object_uid: 456
+  lh_object_uid: '123',
+  rel_type_uid: '1146',
+  rh_object_uid: '456'
 });
 
 // Query hierarchy
-socket.emit('fact:getSubtypesCone', { uid: 730044 });
+socket.emit('fact:getSubtypesCone', { uid: '730044' });
 socket.emit('fact:getSpecializationHierarchy', { uid: entityUid });
 ```
 
@@ -111,11 +111,11 @@ socket.emit('fact:getSpecializationHierarchy', { uid: entityUid });
 // Create fact
 POST /fact/relate
 {
-  lh_object_uid: number,
-  rel_type_uid: number,
-  rh_object_uid: number,
+  lh_object_uid: Uid,
+  rel_type_uid: Uid,
+  rh_object_uid: Uid,
   partial_definition?: string,
-  collection_uid?: number,
+  collection_uid?: Uid,
   // ... other Fact fields
 }
 
@@ -129,7 +129,7 @@ POST /fact/submit-batch
 
 // Fetch shaped data (Pull)
 POST /model/pull
-{ rootUid: number, spec: PullSpec }
+{ rootUid: Uid, spec: PullSpec }
 
 // Transform object to facts (Push)
 POST /model/scaffold
@@ -165,27 +165,27 @@ These are **real, implemented** UIDs in Systema Relica:
 // packages/protocol/src/relations/core.ts
 export const CORE_RELATIONS = {
   // Hierarchy
-  IS_SPECIALIZATION_OF: 1146,    // Kind-to-Kind subtype
-  IS_CLASSIFIED_AS: 1225,        // Individual-to-Kind classification
-  ANYTHING: 730000,              // Root of all hierarchies
+  IS_SPECIALIZATION_OF: '1146',    // Kind-to-Kind subtype
+  IS_CLASSIFIED_AS: '1225',        // Individual-to-Kind classification
+  ANYTHING: '730000',              // Root of all hierarchies
 
   // Aspects
-  HAS_ASPECT: 1727,              // Individual possesses aspect
-  CONCEPTUAL_POSSESSION: 2069,   // Kind defines possible aspects
-  IS_ASPECT_OF: 2850,            // Aspect belongs to entity
-  IS_QUANTIFIED_AS: 2044,        // Numerical quantification
+  HAS_ASPECT: '1727',              // Individual possesses aspect
+  CONCEPTUAL_POSSESSION: '2069',   // Kind defines possible aspects
+  IS_ASPECT_OF: '2850',            // Aspect belongs to entity
+  IS_QUANTIFIED_AS: '2044',        // Numerical quantification
 
   // Roles
-  REQUIRES_ROLE_1: 4731,         // First role in relation
-  REQUIRES_ROLE_2: 4733,         // Second role in relation
-  CAN_HAVE_ROLE_AS: 4714,        // Entity capable of playing role
+  REQUIRES_ROLE_1: '5944',         // First role in relation (Gellish 2020; 4731 on 2012)
+  REQUIRES_ROLE_2: '5945',         // Second role in relation (Gellish 2020; 4733 on 2012)
+  CAN_HAVE_ROLE_AS: '5343',        // Kind can by definition play a role (Gellish 2020; 4714 on 2012)
 
   // Occurrences
-  IS_INVOLVED_IN: 4767,          // Participation in occurrence
+  IS_INVOLVED_IN: '4767',          // Participation in occurrence
 
   // General
-  IS_RELATED_TO: 5052,           // General hierarchical relation
-  HAS_QUALIFICATION: 4703,       // Qualification relationship
+  IS_RELATED_TO: '5052',           // General hierarchical relation
+  HAS_QUALIFICATION: '4703',       // Qualification relationship
 } as const;
 ```
 
@@ -207,8 +207,8 @@ export const PHYSICAL_OBJECT_RELATIONS = {
   IS_LOCATED_IN: /* lookup from dictionary */,
 
   // Core relations (known UIDs)
-  IS_CLASSIFIED_AS: 1225,
-  IS_SPECIALIZATION_OF: 1146,
+  IS_CLASSIFIED_AS: '1225',
+  IS_SPECIALIZATION_OF: '1146',
 } as const;
 ```
 
@@ -240,7 +240,7 @@ socket.emit('facts/submit-batch', {
   facts: [
     {
       lh_object_uid: <new-uid>,
-      rel_type_uid: 1146,  // IS_SPECIALIZATION_OF
+      rel_type_uid: '1146',  // IS_SPECIALIZATION_OF
       rh_object_uid: PHYSICAL_OBJECT_KIND,
       lh_object_name: "pump",
       partial_definition: "A device for moving fluids"
@@ -253,7 +253,7 @@ POST /fact/submit-batch
 {
   facts: [{
     lh_object_uid: <new-uid>,
-    rel_type_uid: 1146,
+    rel_type_uid: '1146',
     rh_object_uid: PHYSICAL_OBJECT_KIND,
     lh_object_name: "pump",
     partial_definition: "A device for moving fluids"
@@ -298,7 +298,7 @@ entity.taxonomy    // array of kind UIDs
 // WebSocket
 socket.emit('facts/submit-fact', {
   lh_object_uid: <new-uid>,
-  rel_type_uid: 1225,  // IS_CLASSIFIED_AS
+  rel_type_uid: '1225',  // IS_CLASSIFIED_AS
   rh_object_uid: kindUid,
   lh_object_name: "Pump P-101",
   partial_definition: "Main feed pump"
@@ -308,7 +308,7 @@ socket.emit('facts/submit-fact', {
 POST /fact/relate
 {
   lh_object_uid: <new-uid>,
-  rel_type_uid: 1225,
+  rel_type_uid: '1225',
   rh_object_uid: <kindUid>,
   lh_object_name: "Pump P-101",
   partial_definition: "Main feed pump"
@@ -326,7 +326,7 @@ Connections are symmetric relationships between physical objects. When A is conn
 ```typescript
 // Queries
 const isConnected = await sdk.physicalObjects.areConnected(aUid, bUid);
-// Returns: { connected: boolean, factUids?: number[] }
+// Returns: { connected: boolean, factUids?: Uid[] }
 
 const connections = await sdk.physicalObjects.getConnections(uid, {
   depth?: 1,        // 1 = direct only, n = traverse n hops
@@ -432,7 +432,7 @@ Composition is asymmetric: parts belong to wholes. A part can belong to multiple
 ```typescript
 // Queries
 const isPartOf = await sdk.physicalObjects.isPartOf(partUid, wholeUid);
-// Returns: { isPartOf: boolean, factUids?: number[] }
+// Returns: { isPartOf: boolean, factUids?: Uid[] }
 
 const parts = await sdk.physicalObjects.getParts(wholeUid, {
   depth?: 1,        // 1 = direct parts, n = recursive to n levels, -1 = full tree
@@ -522,7 +522,7 @@ Containment is spatial enclosure. Unlike composition, containment is typically e
 ```typescript
 // Queries
 const contains = await sdk.physicalObjects.contains(containerUid, itemUid);
-// Returns: { contains: boolean, factUids?: number[] }
+// Returns: { contains: boolean, factUids?: Uid[] }
 
 const contents = await sdk.physicalObjects.getContents(containerUid, {
   depth?: 1,
@@ -587,7 +587,7 @@ Location establishes a spatial reference relationship. An object is located "in"
 ```typescript
 // Queries
 const isLocatedIn = await sdk.physicalObjects.isLocatedIn(objectUid, locatorUid);
-// Returns: { located: boolean, factUids?: number[] }
+// Returns: { located: boolean, factUids?: Uid[] }
 
 const location = await sdk.physicalObjects.getLocation(objectUid);
 // Returns: PhysicalObjectData | null (the locator)
@@ -639,10 +639,10 @@ Aspects are individual things possessed by physical objects or states. The funda
 ```typescript
 // packages/protocol/src/relations/aspect.ts
 export const ASPECT_RELATIONS = {
-  HAS_ASPECT: 1727,              // Individual possesses aspect
-  CONCEPTUAL_POSSESSION: 2069,   // Kind defines possible aspects
-  IS_ASPECT_OF: 2850,            // Aspect belongs to entity
-  IS_QUANTIFIED_AS: 2044,        // Numerical quantification
+  HAS_ASPECT: '1727',              // Individual possesses aspect
+  CONCEPTUAL_POSSESSION: '2069',   // Kind defines possible aspects
+  IS_ASPECT_OF: '2850',            // Aspect belongs to entity
+  IS_QUANTIFIED_AS: '2044',        // Numerical quantification
   // These may need lookup from dictionary:
   IS_QUALIFIED_AS: /* lookup */,
   ON_SCALE: /* lookup */,
@@ -681,7 +681,7 @@ const qualityKind = await sdk.aspects.createQualityKind({
 ```typescript
 socket.emit('facts/submit-fact', {
   lh_object_uid: <new-uid>,
-  rel_type_uid: 1146,  // IS_SPECIALIZATION_OF
+  rel_type_uid: '1146',  // IS_SPECIALIZATION_OF
   rh_object_uid: PROPERTY_KIND,  // or QUALITY_KIND
   lh_object_name: "diameter",
   partial_definition: "The width of a circular cross-section"
@@ -841,20 +841,20 @@ POST /fact/submit-batch
     // 1. Object possesses the aspect instance
     {
       lh_object_uid: objectUid,
-      rel_type_uid: 1727,  // HAS_ASPECT
+      rel_type_uid: '1727',  // HAS_ASPECT
       rh_object_uid: <new-aspect-uid>
     },
     // 2. Aspect instance is classified as the property kind
     {
       lh_object_uid: <new-aspect-uid>,
-      rel_type_uid: 1225,  // IS_CLASSIFIED_AS
+      rel_type_uid: '1225',  // IS_CLASSIFIED_AS
       rh_object_uid: propertyKindUid
     },
     // 3. Aspect is quantified with value and UOM
     {
       lh_object_uid: <new-aspect-uid>,
-      rel_type_uid: 2044,  // IS_QUANTIFIED_AS
-      rh_object_uid: 100,  // or use rh_object_name for the value
+      rel_type_uid: '2044',  // IS_QUANTIFIED_AS
+      rh_object_uid: '100',  // or use rh_object_name for the value
       uom_uid: MILLIMETER_UID,
       uom_name: "mm"
     }
@@ -874,9 +874,9 @@ In Gellish Formal English, every relation type defines required roles by definit
 
 ```typescript
 export const ROLE_RELATIONS = {
-  REQUIRES_ROLE_1: 4731,         // First role in relation
-  REQUIRES_ROLE_2: 4733,         // Second role in relation
-  CAN_HAVE_ROLE_AS: 4714,        // Entity capable of playing role
+  REQUIRES_ROLE_1: '5944',         // First role in relation (Gellish 2020; 4731 on 2012)
+  REQUIRES_ROLE_2: '5945',         // Second role in relation (Gellish 2020; 4733 on 2012)
+  CAN_HAVE_ROLE_AS: '5343',        // Kind can by definition play a role (Gellish 2020; 4714 on 2012)
 } as const;
 ```
 
@@ -1140,7 +1140,7 @@ POST /fact/submit-batch
     },
     {
       lh_object_uid: <new-state-uid>,
-      rel_type_uid: 1225,  // IS_CLASSIFIED_AS
+      rel_type_uid: '1225',  // IS_CLASSIFIED_AS
       rh_object_uid: stateKindUid
     }
   ]
@@ -1160,7 +1160,7 @@ Occurrences are subtypes of states, so everything valid for states applies. The 
 ```typescript
 // packages/protocol/src/relations/occurrence.ts
 export const OCCURRENCE_RELATIONS = {
-  IS_INVOLVED_IN: 4767,          // Participation in occurrence (known UID)
+  IS_INVOLVED_IN: '4767',          // Participation in occurrence (known UID)
   // These need lookup from dictionary:
   PLAYS_ROLE_IN: /* lookup */,
   CAUSES_BEGIN_OF: /* lookup */,
@@ -1297,19 +1297,19 @@ POST /fact/submit-batch
   facts: [
     {
       lh_object_uid: <new-occ-uid>,
-      rel_type_uid: 1225,  // IS_CLASSIFIED_AS
+      rel_type_uid: '1225',  // IS_CLASSIFIED_AS
       rh_object_uid: occurrenceKindUid,
       effective_from: "2024-01-15T09:00:00",
       latest_update: "2024-01-15T10:00:00"
     },
     {
       lh_object_uid: participant1Uid,
-      rel_type_uid: 4767,  // IS_INVOLVED_IN
+      rel_type_uid: '4767',  // IS_INVOLVED_IN
       rh_object_uid: <new-occ-uid>
     },
     {
       lh_object_uid: participant2Uid,
-      rel_type_uid: 4767,  // IS_INVOLVED_IN
+      rel_type_uid: '4767',  // IS_INVOLVED_IN
       rh_object_uid: <new-occ-uid>
     }
   ]
@@ -1328,7 +1328,7 @@ MVP time is simple: Use ISO 8601 strings and the fact's temporal fields.
 interface TemporalFields {
   effective_from?: string;     // ISO 8601 - when fact became effective
   latest_update?: string;      // ISO 8601 - last modification
-  validity_context_uid?: number;   // Context where fact is valid
+  validity_context_uid?: Uid;   // Context where fact is valid
 }
 ```
 
@@ -1442,11 +1442,11 @@ export class PortalClient {
     return this.emit('facts/submit-fact', fact);
   }
 
-  async deleteFact(triple: { lh_object_uid: number; rel_type_uid: number; rh_object_uid: number }): Promise<void> {
+  async deleteFact(triple: { lh_object_uid: Uid; rel_type_uid: Uid; rh_object_uid: Uid }): Promise<void> {
     return this.emit('fact:unrelateByTriple', triple);
   }
 
-  async pull(rootUid: number, spec: PullSpec): Promise<any> {
+  async pull(rootUid: Uid, spec: PullSpec): Promise<any> {
     return this.post('/model/pull', { rootUid, spec });
   }
 }
@@ -1471,7 +1471,7 @@ behaviorRegistry.register(OCCURRENCE, occurrenceBehaviors);
 export class PhysicalObjectOperations {
   constructor(private portal: PortalClient) {}
 
-  async connect(aUid: number, bUid: number, options?: { effectiveFrom?: string }): Promise<{ factUid: number }> {
+  async connect(aUid: Uid, bUid: Uid, options?: { effectiveFrom?: string }): Promise<{ factUid: Uid }> {
     // SDK knows the semantic meaning: construct the correct fact
     const fact = await this.portal.createFact({
       lh_object_uid: aUid,
@@ -1483,7 +1483,7 @@ export class PhysicalObjectOperations {
     return { factUid: fact.fact_uid };
   }
 
-  async disconnect(aUid: number, bUid: number): Promise<void> {
+  async disconnect(aUid: Uid, bUid: Uid): Promise<void> {
     await this.portal.deleteFact({
       lh_object_uid: aUid,
       rel_type_uid: PHYSICAL_OBJECT_RELATIONS.CONNECTED_TO,

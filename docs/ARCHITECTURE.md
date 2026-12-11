@@ -99,7 +99,7 @@ The shared contract between backend and frontend.
  * Raw entity data from Portal Pull API
  */
 export interface EntityData {
-  _uid: number;
+  _uid: Uid;
   _taxonomy: number[];
   name?: FactValue<string>;
   [key: string]: any; // Pull spec fields
@@ -109,7 +109,7 @@ export interface EntityData {
  * Fact value wrapper from Pull API V2
  */
 export interface FactValue<T = any> {
-  _factUid?: number;
+  _factUid?: Uid;
   value: T;
 }
 
@@ -135,7 +135,7 @@ export interface SpecRelation {
  */
 export interface EntityCommand {
   type: EntityCommandType;
-  entityUid: number;
+  entityUid: Uid;
   args: Record<string, any>;
   metadata?: {
     userId?: number;
@@ -166,7 +166,7 @@ export enum EntityCommandType {
  */
 export interface EntityEvent {
   type: EntityEventType;
-  entityUid: number;
+  entityUid: Uid;
   data?: any;
   metadata: {
     userId?: number;
@@ -186,7 +186,7 @@ export enum EntityEventType {
  * Query for entities by kind
  */
 export interface EntityQuery {
-  kindUid: number;
+  kindUid: Uid;
   spec?: EntitySpec;
   filters?: Record<string, any>;
   limit?: number;
@@ -198,19 +198,19 @@ export interface EntityQuery {
  */
 export interface EntityProducer {
   // Query operations
-  get(uid: number, spec?: EntitySpec): Promise<EntityData>;
+  get(uid: Uid, spec?: EntitySpec): Promise<EntityData>;
   getByKind(query: EntityQuery): Promise<EntityData[]>;
 
   // Write operations
-  create(kindUid: number, data: any, spec?: EntitySpec): Promise<EntityData>;
-  delete(uid: number | number[]): Promise<void>;
+  create(kindUid: Uid, data: any, spec?: EntitySpec): Promise<EntityData>;
+  delete(uid: Uid | number[]): Promise<void>;
 
   // Command execution
   execute(command: EntityCommand): Promise<void>;
 
   // Real-time subscriptions
-  subscribe(entityUid: number, callback: (event: EntityEvent) => void): () => void;
-  subscribeToKind(kindUid: number, callback: (event: EntityEvent) => void): () => void;
+  subscribe(entityUid: Uid, callback: (event: EntityEvent) => void): () => void;
+  subscribeToKind(kindUid: Uid, callback: (event: EntityEvent) => void): () => void;
 }
 
 /**
@@ -218,12 +218,12 @@ export interface EntityProducer {
  */
 export interface EntityConsumer {
   // Get rich entity objects
-  get(uid: number, spec?: EntitySpec): Promise<SemanticEntity>;
-  getByKind(kindUid: number, spec?: EntitySpec): Promise<SemanticEntity[]>;
+  get(uid: Uid, spec?: EntitySpec): Promise<SemanticEntity>;
+  getByKind(kindUid: Uid, spec?: EntitySpec): Promise<SemanticEntity[]>;
 
   // Create/delete
-  create(kindUid: number, data: any, spec?: EntitySpec): Promise<SemanticEntity>;
-  delete(uid: number | number[]): Promise<void>;
+  create(kindUid: Uid, data: any, spec?: EntitySpec): Promise<SemanticEntity>;
+  delete(uid: Uid | number[]): Promise<void>;
 
   // Real-time updates
   onEntityUpdate(callback: (entity: SemanticEntity) => void): () => void;
@@ -271,7 +271,7 @@ export class RelicaBackendSDK implements EntityProducer {
   /**
    * Get entity data (with caching)
    */
-  async get(uid: number, spec?: EntitySpec): Promise<EntityData> {
+  async get(uid: Uid, spec?: EntitySpec): Promise<EntityData> {
     // Check cache first
     const cacheKey = this.getCacheKey(uid, spec);
     const cached = await this.cache.get(cacheKey);
@@ -345,7 +345,7 @@ export class RelicaBackendSDK implements EntityProducer {
         return [{
           type: 'relate',
           lhUid: command.entityUid,
-          relTypeUid: 5644, // INVOLVEMENT_AS_PARTICIPANT
+          relTypeUid: '5644', // INVOLVEMENT_AS_PARTICIPANT
           rhUid: command.args.participantUid
         }];
 
@@ -371,7 +371,7 @@ export class RelicaBackendSDK implements EntityProducer {
   /**
    * Subscribe to entity changes
    */
-  subscribe(entityUid: number, callback: (event: EntityEvent) => void): () => void {
+  subscribe(entityUid: Uid, callback: (event: EntityEvent) => void): () => void {
     const channel = `entity:${entityUid}`;
     return this.pubsub.subscribe(channel, callback);
   }
@@ -379,7 +379,7 @@ export class RelicaBackendSDK implements EntityProducer {
   /**
    * Subscribe to all entities of a kind
    */
-  subscribeToKind(kindUid: number, callback: (event: EntityEvent) => void): () => void {
+  subscribeToKind(kindUid: Uid, callback: (event: EntityEvent) => void): () => void {
     // Subscribe to all entity changes, filter by kind
     return this.pubsub.subscribe('entity:all', async (event) => {
       // Fetch entity to check kind
@@ -398,7 +398,7 @@ export class RelicaBackendSDK implements EntityProducer {
 export interface CacheAdapter {
   get(key: string): Promise<EntityData | null>;
   set(key: string, value: EntityData, ttl?: number): Promise<void>;
-  invalidate(entityUid: number): Promise<void>;
+  invalidate(entityUid: Uid): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -417,7 +417,7 @@ export class RedisCacheAdapter implements CacheAdapter {
     await this.redis.setex(key, ttl, JSON.stringify(value));
   }
 
-  async invalidate(entityUid: number): Promise<void> {
+  async invalidate(entityUid: Uid): Promise<void> {
     // Find all cache keys for this entity
     const pattern = `entity:${entityUid}:*`;
     const keys = await this.redis.keys(pattern);
@@ -450,7 +450,7 @@ export class InMemoryCacheAdapter implements CacheAdapter {
     });
   }
 
-  async invalidate(entityUid: number): Promise<void> {
+  async invalidate(entityUid: Uid): Promise<void> {
     const pattern = new RegExp(`^entity:${entityUid}:`);
     for (const key of this.cache.keys()) {
       if (pattern.test(key)) {
@@ -618,7 +618,7 @@ export class EntitiesController {
   ) {}
 
   @Get(':uid')
-  async getEntity(@Param('uid') uid: number, @Query('spec') spec?: string) {
+  async getEntity(@Param('uid') uid: Uid, @Query('spec') spec?: string) {
     const entitySpec = spec ? JSON.parse(spec) : undefined;
     return this.sdk.get(uid, entitySpec);
   }
@@ -638,7 +638,7 @@ export class EntitiesGateway {
   ) {}
 
   @SubscribeMessage('subscribe')
-  handleSubscribe(client: Socket, payload: { entityUid: number }) {
+  handleSubscribe(client: Socket, payload: { entityUid: Uid }) {
     const unsubscribe = this.sdk.subscribe(payload.entityUid, (event) => {
       client.emit('entity:updated', event);
     });
@@ -690,7 +690,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Get rich semantic entity
    */
-  async get(uid: number, spec?: EntitySpec): Promise<SemanticEntity> {
+  async get(uid: Uid, spec?: EntitySpec): Promise<SemanticEntity> {
     // Check local cache first
     if (this.cache.has(uid)) {
       const cached = this.cache.get(uid)!;
@@ -724,7 +724,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Query entities by kind
    */
-  async getByKind(kindUid: number, spec?: EntitySpec): Promise<SemanticEntity[]> {
+  async getByKind(kindUid: Uid, spec?: EntitySpec): Promise<SemanticEntity[]> {
     const response = await fetch(
       `${this.backendUrl}/entities?kindUid=${kindUid}${spec ? '&spec=' + JSON.stringify(spec) : ''}`,
       { headers: this.getHeaders() }
@@ -743,7 +743,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Create new entity
    */
-  async create(kindUid: number, data: any, spec?: EntitySpec): Promise<SemanticEntity> {
+  async create(kindUid: Uid, data: any, spec?: EntitySpec): Promise<SemanticEntity> {
     const response = await fetch(`${this.backendUrl}/entities`, {
       method: 'POST',
       headers: this.getHeaders(),
@@ -762,7 +762,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Delete entity
    */
-  async delete(uid: number | number[]): Promise<void> {
+  async delete(uid: Uid | number[]): Promise<void> {
     const uids = Array.isArray(uid) ? uid : [uid];
 
     await fetch(`${this.backendUrl}/entities`, {
@@ -832,7 +832,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Subscribe to entity updates via WebSocket
    */
-  private subscribeToEntity(uid: number) {
+  private subscribeToEntity(uid: Uid) {
     this.wsClient.send({
       type: 'subscribe',
       entityUid: uid
@@ -956,7 +956,7 @@ export class SemanticEntity {
     return Array.from(methods).sort();
   }
 
-  isKindOf(kindUid: number): boolean {
+  isKindOf(kindUid: Uid): boolean {
     return this._data._taxonomy?.includes(kindUid) || false;
   }
 
@@ -1013,7 +1013,7 @@ export const BehaviorRegistry: Record<number, Record<string, Function>> = {
    * OCCURRENCE - Event methods
    */
   [QuintessentialTypes.OCCURRENCE]: {
-    async addParticipant(this: SemanticEntity, participantUid: number, roleUid?: number) {
+    async addParticipant(this: SemanticEntity, participantUid: Uid, roleUid?: Uid) {
       const command: EntityCommand = {
         type: EntityCommandType.ADD_PARTICIPANT,
         entityUid: this.getUid(),
@@ -1023,7 +1023,7 @@ export const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
-    async removeParticipant(this: SemanticEntity, participantUid: number) {
+    async removeParticipant(this: SemanticEntity, participantUid: Uid) {
       const command: EntityCommand = {
         type: EntityCommandType.REMOVE_PARTICIPANT,
         entityUid: this.getUid(),
@@ -1068,7 +1068,7 @@ export const BehaviorRegistry: Record<number, Record<string, Function>> = {
    * PHYSICAL_OBJECT - Physical entity methods
    */
   [QuintessentialTypes.PHYSICAL_OBJECT]: {
-    async setLocation(this: SemanticEntity, locationUid: number) {
+    async setLocation(this: SemanticEntity, locationUid: Uid) {
       const command: EntityCommand = {
         type: EntityCommandType.SET_LOCATION,
         entityUid: this.getUid(),
@@ -1078,7 +1078,7 @@ export const BehaviorRegistry: Record<number, Record<string, Function>> = {
       await this._sdk.executeCommand(command);
     },
 
-    async addPart(this: SemanticEntity, partUid: number) {
+    async addPart(this: SemanticEntity, partUid: Uid) {
       const command: EntityCommand = {
         type: EntityCommandType.ADD_PART,
         entityUid: this.getUid(),
@@ -1146,7 +1146,7 @@ import { useState, useEffect } from 'react';
 import { useSDK } from './RelicaSDKContext';
 import type { SemanticEntity } from '@relica/sdk-frontend';
 
-export function useEntity(uid: number, spec?: any) {
+export function useEntity(uid: Uid, spec?: any) {
   const sdk = useSDK();
   const [entity, setEntity] = useState<SemanticEntity | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1192,7 +1192,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSDK } from './RelicaSDKContext';
 import type { SemanticEntity } from '@relica/sdk-frontend';
 
-export function useEntities(kindUid: number, spec?: any) {
+export function useEntities(kindUid: Uid, spec?: any) {
   const sdk = useSDK();
   const [entities, setEntities] = useState<SemanticEntity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1234,7 +1234,7 @@ export function useEntities(kindUid: number, spec?: any) {
     return entity;
   }, [sdk, kindUid, spec]);
 
-  const deleteEntity = useCallback(async (uid: number) => {
+  const deleteEntity = useCallback(async (uid: Uid) => {
     await sdk.delete(uid);
     setEntities(prev => prev.filter(e => e.getUid() !== uid));
   }, [sdk]);
@@ -1254,8 +1254,8 @@ interface EntityStore {
   entities: Map<number, SemanticEntity>;
   add: (entity: SemanticEntity) => void;
   update: (entity: SemanticEntity) => void;
-  remove: (uid: number) => void;
-  get: (uid: number) => SemanticEntity | undefined;
+  remove: (uid: Uid) => void;
+  get: (uid: Uid) => SemanticEntity | undefined;
 }
 
 export const useEntityStore = create<EntityStore>((set, get) => ({
@@ -1293,7 +1293,7 @@ export const useEntityStore = create<EntityStore>((set, get) => ({
 
 ```typescript
 // Frontend
-async function addParticipant(event: SemanticEntity, personUid: number) {
+async function addParticipant(event: SemanticEntity, personUid: Uid) {
   try {
     // Command sent to backend
     await event.addParticipant(personUid);
@@ -1407,7 +1407,7 @@ useEffect(() => {
 
 ```typescript
 // Frontend
-async function bulkAddParticipant(eventIds: number[], personUid: number) {
+async function bulkAddParticipant(eventIds: number[], personUid: Uid) {
   // Fetch all events
   const events = await Promise.all(
     eventIds.map(id => sdk.get(id))
@@ -1650,7 +1650,7 @@ async function bulkAddParticipant(eventIds: number[], personUid: number) {
 // EventCard.tsx
 import { useEntity } from '@/hooks/useEntity';
 
-export function EventCard({ eventUid }: { eventUid: number }) {
+export function EventCard({ eventUid }: { eventUid: Uid }) {
   const { entity: event, loading, error } = useEntity(eventUid, EVENT_SPEC);
 
   if (loading) return <Spinner />;
@@ -1680,8 +1680,8 @@ export function AddParticipantButton({
   eventUid,
   personUid
 }: {
-  eventUid: number;
-  personUid: number;
+  eventUid: Uid;
+  personUid: Uid;
 }) {
   const { entity: event } = useEntity(eventUid);
   const [adding, setAdding] = useState(false);
@@ -1763,7 +1763,7 @@ export function EventsList() {
 import { useEntity } from '@/hooks/useEntity';
 import { useEffect, useState } from 'react';
 
-export function CollaborativeEventEditor({ eventUid }: { eventUid: number }) {
+export function CollaborativeEventEditor({ eventUid }: { eventUid: Uid }) {
   const { entity: event } = useEntity(eventUid);
   const [title, setTitle] = useState('');
   const [activeUsers, setActiveUsers] = useState<number[]>([]);
@@ -1842,7 +1842,7 @@ export class CustomCommandsService {
     });
   }
 
-  private async sendParticipantNotification(eventUid: number, personUid: number) {
+  private async sendParticipantNotification(eventUid: Uid, personUid: Uid) {
     // Send email, push notification, etc.
   }
 }
@@ -1961,7 +1961,7 @@ export class EntitiesGateway implements OnGatewayConnection {
   }
 
   @SubscribeMessage('subscribe')
-  async handleSubscribe(client: Socket, payload: { entityUid: number }) {
+  async handleSubscribe(client: Socket, payload: { entityUid: Uid }) {
     const user = client.data.user;
 
     // Check if user can view this entity
@@ -2029,7 +2029,7 @@ class TieredCacheAdapter implements CacheAdapter {
 class RelicaFrontendSDK {
   private cache: Map<number, CacheEntry> = new Map();
 
-  async get(uid: number, spec?: EntitySpec): Promise<SemanticEntity> {
+  async get(uid: Uid, spec?: EntitySpec): Promise<SemanticEntity> {
     const entry = this.cache.get(uid);
 
     // Return cached if fresh
@@ -2047,7 +2047,7 @@ class RelicaFrontendSDK {
     return this.fetchFresh(uid, spec);
   }
 
-  private async revalidateInBackground(uid: number, spec?: EntitySpec) {
+  private async revalidateInBackground(uid: Uid, spec?: EntitySpec) {
     try {
       const fresh = await this.fetchFresh(uid, spec);
       this.cache.set(uid, {
@@ -2087,7 +2087,7 @@ class RelicaBackendSDK {
     if (type === EntityCommandType.ADD_PARTICIPANT) {
       const facts = commands.map(cmd => ({
         lh_object_uid: cmd.entityUid,
-        rel_type_uid: 5644,
+        rel_type_uid: '5644',
         rh_object_uid: cmd.args.participantUid
       }));
 
