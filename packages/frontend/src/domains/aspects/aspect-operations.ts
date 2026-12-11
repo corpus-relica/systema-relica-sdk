@@ -6,6 +6,8 @@
  */
 
 import { Qualification } from '@corpus-relica/sdk-protocol';
+import { pathUid } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * Frontend aspect operations class
@@ -33,16 +35,16 @@ export class FrontendAspectOperations {
    * ```typescript
    * // Qualified aspect (color)
    * const colors = await sdk.aspects.getQualificationsForKind(colorKindUid);
-   * // [{ uid: 123, name: 'red' }, { uid: 456, name: 'blue' }, ...]
+   * // [{ uid: '123', name: 'red' }, { uid: '456', name: 'blue' }, ...]
    *
    * // Quantified aspect (mass)
    * const massQualifications = await sdk.aspects.getQualificationsForKind(massKindUid);
    * // [] (empty - mass uses numeric values with UOMs)
    * ```
    */
-  async getQualificationsForKind(aspectKindUid: number): Promise<Qualification[]> {
+  async getQualificationsForKind(aspectKindUid: Uid): Promise<Qualification[]> {
     const response = await (this.authFetch || fetch)(
-      `${this.backendUrl}/aspects/kinds/${aspectKindUid}/qualifications`,
+      `${this.backendUrl}/aspects/kinds/${pathUid(aspectKindUid)}/qualifications`,
       { headers: this.getHeaders() }
     );
 
@@ -71,7 +73,7 @@ export class FrontendAspectOperations {
    * // false
    * ```
    */
-  async isQualifiedAspect(aspectKindUid: number): Promise<boolean> {
+  async isQualifiedAspect(aspectKindUid: Uid): Promise<boolean> {
     const qualifications = await this.getQualificationsForKind(aspectKindUid);
     return qualifications.length > 0;
   }

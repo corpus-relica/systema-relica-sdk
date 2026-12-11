@@ -1,4 +1,5 @@
 import { RelicaFrontendSDK } from '../core/frontend-sdk';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 function createResponse(status: number, body: any = {}) {
   return {
@@ -54,7 +55,7 @@ describe('Frontend Token Refresh Lifecycle', () => {
         return createResponse(401);
       }
       return createResponse(200, {
-        _uid: 1,
+        _uid: '1',
         _taxonomy: [],
         name: { value: 'entity-1' },
       });
@@ -63,9 +64,9 @@ describe('Frontend Token Refresh Lifecycle', () => {
     const onTokenRefreshed = jest.fn();
     sdk.onTokenRefreshed(onTokenRefreshed);
 
-    const entity = await sdk.get(1);
+    const entity = await sdk.get('1');
 
-    expect(entity.getUid()).toBe(1);
+    expect(entity.getUid()).toBe('1');
     expect(refreshToken).toHaveBeenCalledTimes(1);
     expect(onTokenRefreshed).toHaveBeenCalledWith('new-token');
     expect(seenAuthHeaders[0]).toBe('Bearer stale-token');
@@ -85,7 +86,7 @@ describe('Frontend Token Refresh Lifecycle', () => {
 
     (global as any).fetch = jest.fn(async (url: string, init?: RequestInit) => {
       const headers = headersToObject(init?.headers);
-      const uid = Number(url.split('/').pop()?.split('?')[0] || 0);
+      const uid = decodeURIComponent(url.split('/').pop()?.split('?')[0] ?? '');
 
       if (headers.Authorization === 'Bearer stale-token') {
         return createResponse(401);
@@ -98,10 +99,10 @@ describe('Frontend Token Refresh Lifecycle', () => {
       });
     });
 
-    const [entityA, entityB] = await Promise.all([sdk.get(2), sdk.get(3)]);
+    const [entityA, entityB] = await Promise.all([sdk.get('2'), sdk.get('3')]);
 
-    expect(entityA.getUid()).toBe(2);
-    expect(entityB.getUid()).toBe(3);
+    expect(entityA.getUid()).toBe('2');
+    expect(entityB.getUid()).toBe('3');
     expect(refreshToken).toHaveBeenCalledTimes(1);
     expect((global as any).fetch).toHaveBeenCalledTimes(4);
   });
@@ -121,7 +122,7 @@ describe('Frontend Token Refresh Lifecycle', () => {
     const onAuthError = jest.fn();
     sdk.onAuthError(onAuthError);
 
-    await expect(sdk.get(4)).rejects.toThrow('Failed to fetch entity 4');
+    await expect(sdk.get('4')).rejects.toThrow('Failed to fetch entity 4');
     expect(onAuthError).toHaveBeenCalledTimes(1);
     expect(onAuthError.mock.calls[0][0].message).toBe('refresh failed');
   });
@@ -130,8 +131,8 @@ describe('Frontend Token Refresh Lifecycle', () => {
     const refreshedToken = createScopedToken({
       sub: 'user-a',
       userId: 'user-a',
-      defaultCollectionId: 22,
-      visibleCollections: [22, 23],
+      defaultCollectionId: '22',
+      visibleCollections: ['22', '23'],
       environmentId: 'env-b',
     });
     const refreshToken = jest.fn(async () => refreshedToken);
@@ -150,18 +151,18 @@ describe('Frontend Token Refresh Lifecycle', () => {
         return createResponse(401);
       }
       return createResponse(200, {
-        _uid: 8,
+        _uid: '8',
         _taxonomy: [],
         name: { value: 'entity-8' },
       });
     });
 
-    await sdk.get(8);
+    await sdk.get('8');
 
     expect(refreshToken).toHaveBeenCalledTimes(1);
     expect(sdk.getSessionContext()).toEqual({
       userId: 'user-a',
-      collectionContext: { visibleCollections: [22, 23], defaultCollectionId: 22 },
+      collectionContext: { visibleCollections: ['22', '23'], defaultCollectionId: '22' },
       environmentId: 'env-b',
     });
     expect(onSessionContextChanged).toHaveBeenCalledTimes(1);
@@ -171,15 +172,15 @@ describe('Frontend Token Refresh Lifecycle', () => {
     const staleToken = createScopedToken({
       sub: 'user-a',
       userId: 'user-a',
-      defaultCollectionId: 11,
-      visibleCollections: [11, 12],
+      defaultCollectionId: '11',
+      visibleCollections: ['11', '12'],
       environmentId: 'env-a',
     });
     const refreshedToken = createScopedToken({
       sub: 'user-a',
       userId: 'user-a',
-      defaultCollectionId: 22,
-      visibleCollections: [22, 23],
+      defaultCollectionId: '22',
+      visibleCollections: ['22', '23'],
       environmentId: 'env-b',
     });
     const refreshToken = jest.fn(async () => refreshedToken);
@@ -205,8 +206,8 @@ describe('Frontend Token Refresh Lifecycle', () => {
       });
     });
 
-    await sdk.get(8);
-    await sdk.get(9);
+    await sdk.get('8');
+    await sdk.get('9');
 
     expect(seenHeaders[0].Authorization).toBe(`Bearer ${staleToken}`);
     expect(seenHeaders[0]['x-environment-id']).toBe('env-a');
@@ -220,15 +221,15 @@ describe('Frontend Token Refresh Lifecycle', () => {
     const staleToken = createScopedToken({
       sub: 'user-a',
       userId: 'user-a',
-      defaultCollectionId: 11,
-      visibleCollections: [11, 12],
+      defaultCollectionId: '11',
+      visibleCollections: ['11', '12'],
       environmentId: 'env-a',
     });
     const refreshedToken = createScopedToken({
       sub: 'user-a',
       userId: 'user-a',
-      defaultCollectionId: 22,
-      visibleCollections: [22, 23],
+      defaultCollectionId: '22',
+      visibleCollections: ['22', '23'],
       environmentId: 'env-b',
     });
     const refreshToken = jest.fn(async () => refreshedToken);
@@ -237,17 +238,17 @@ describe('Frontend Token Refresh Lifecycle', () => {
       refreshToken,
     });
 
-    const uidHeaders = new Map<number, Record<string, string>[]>();
+    const uidHeaders = new Map<string, Record<string, string>[]>();
     let firstUid2Attempt = true;
     (global as any).fetch = jest.fn(async (url: string, init?: RequestInit) => {
-      const uid = Number(url.split('/').pop()?.split('?')[0] || 0);
+      const uid = decodeURIComponent(url.split('/').pop()?.split('?')[0] ?? '');
       const headers = headersToObject(init?.headers);
       if (!uidHeaders.has(uid)) {
         uidHeaders.set(uid, []);
       }
       uidHeaders.get(uid)!.push(headers);
 
-      if (uid === 2 && firstUid2Attempt) {
+      if (uid === '2' && firstUid2Attempt) {
         firstUid2Attempt = false;
         return createResponse(401);
       }
@@ -259,21 +260,21 @@ describe('Frontend Token Refresh Lifecycle', () => {
       });
     });
 
-    await sdk.get(1); // cached under env-a/default 11
-    await sdk.get(2); // triggers refresh to env-b/default 22
-    await sdk.get(1); // must fetch again under new scope
+    await sdk.get('1'); // cached under env-a/default 11
+    await sdk.get('2'); // triggers refresh to env-b/default 22
+    await sdk.get('1'); // must fetch again under new scope
 
-    expect(uidHeaders.get(1)).toHaveLength(2);
-    expect(uidHeaders.get(1)?.[0]['x-environment-id']).toBe('env-a');
-    expect(uidHeaders.get(1)?.[1]['x-environment-id']).toBe('env-b');
+    expect(uidHeaders.get('1')).toHaveLength(2);
+    expect(uidHeaders.get('1')?.[0]['x-environment-id']).toBe('env-a');
+    expect(uidHeaders.get('1')?.[1]['x-environment-id']).toBe('env-b');
   });
 
   it('should re-auth websocket after refresh and apply ack session context', async () => {
     const startingToken = createScopedToken({
       sub: '123',
       userId: '123',
-      defaultCollectionId: 1,
-      visibleCollections: [1],
+      defaultCollectionId: '1',
+      visibleCollections: ['1'],
       environmentId: 'env-a',
     });
     const refreshToken = jest.fn(async () => 'new-token');
@@ -286,7 +287,7 @@ describe('Frontend Token Refresh Lifecycle', () => {
       send: jest.fn(),
       reauthenticate: jest.fn(async () => ({
         success: true,
-        collectionContext: { visibleCollections: [2, 3], defaultCollectionId: 2 },
+        collectionContext: { visibleCollections: ['2', '3'], defaultCollectionId: '2' },
         environmentId: 'env-b',
       })),
       reconnect: jest.fn(async () => undefined),
@@ -300,13 +301,13 @@ describe('Frontend Token Refresh Lifecycle', () => {
         return createResponse(401);
       }
       return createResponse(200, {
-        _uid: 5,
+        _uid: '5',
         _taxonomy: [],
         name: { value: 'entity-5' },
       });
     });
 
-    await sdk.get(5);
+    await sdk.get('5');
 
     expect(wsClient.reauthenticate).toHaveBeenCalledTimes(1);
     expect(wsClient.reauthenticate).toHaveBeenCalledWith(expect.objectContaining({
@@ -316,7 +317,7 @@ describe('Frontend Token Refresh Lifecycle', () => {
     expect(wsClient.reconnect).not.toHaveBeenCalled();
     expect(sdk.getSessionContext()).toEqual({
       userId: '123',
-      collectionContext: { visibleCollections: [2, 3], defaultCollectionId: 2 },
+      collectionContext: { visibleCollections: ['2', '3'], defaultCollectionId: '2' },
       environmentId: 'env-b',
     });
   });
@@ -344,13 +345,13 @@ describe('Frontend Token Refresh Lifecycle', () => {
         return createResponse(401);
       }
       return createResponse(200, {
-        _uid: 6,
+        _uid: '6',
         _taxonomy: [],
         name: { value: 'entity-6' },
       });
     });
 
-    await sdk.get(6);
+    await sdk.get('6');
 
     expect(wsClient.reauthenticate).toHaveBeenCalledTimes(1);
     expect(wsClient.reconnect).toHaveBeenCalledTimes(1);
@@ -384,13 +385,13 @@ describe('Frontend Token Refresh Lifecycle', () => {
         return createResponse(401);
       }
       return createResponse(200, {
-        _uid: 7,
+        _uid: '7',
         _taxonomy: [],
         name: { value: 'entity-7' },
       });
     });
 
-    await sdk.get(7);
+    await sdk.get('7');
 
     expect(wsClient.reauthenticate).toHaveBeenCalledTimes(1);
     expect(wsClient.reconnect).toHaveBeenCalledTimes(1);
@@ -401,15 +402,15 @@ describe('Frontend Token Refresh Lifecycle', () => {
     const startingToken = createScopedToken({
       sub: '123',
       userId: '123',
-      defaultCollectionId: 100,
-      visibleCollections: [100, 101],
+      defaultCollectionId: '100',
+      visibleCollections: ['100', '101'],
       environmentId: 'env-a',
     });
     const switchedToken = createScopedToken({
       sub: '123',
       userId: '123',
-      defaultCollectionId: 200,
-      visibleCollections: [200, 201],
+      defaultCollectionId: '200',
+      visibleCollections: ['200', '201'],
       environmentId: 'env-b',
     });
 
@@ -431,8 +432,8 @@ describe('Frontend Token Refresh Lifecycle', () => {
     (global as any).fetch = jest.fn(async () => createResponse(200, {
       success: true,
       access_token: switchedToken,
-      defaultCollectionId: 200,
-      visibleCollections: [200, 201],
+      defaultCollectionId: '200',
+      visibleCollections: ['200', '201'],
       environmentId: 'env-b',
       user: { id: 123 },
     }));
@@ -448,7 +449,7 @@ describe('Frontend Token Refresh Lifecycle', () => {
     expect(onSessionContextChanged).toHaveBeenCalledTimes(1);
     expect(sdk.getSessionContext()).toEqual({
       userId: '123',
-      collectionContext: { visibleCollections: [200, 201], defaultCollectionId: 200 },
+      collectionContext: { visibleCollections: ['200', '201'], defaultCollectionId: '200' },
       environmentId: 'env-b',
     });
   });
@@ -457,15 +458,15 @@ describe('Frontend Token Refresh Lifecycle', () => {
     const startingToken = createScopedToken({
       sub: '123',
       userId: '123',
-      defaultCollectionId: 100,
-      visibleCollections: [100, 101],
+      defaultCollectionId: '100',
+      visibleCollections: ['100', '101'],
       environmentId: 'env-a',
     });
     const invalidSwitchedToken = createScopedToken({
       sub: '123',
       userId: '123',
-      defaultCollectionId: 200,
-      visibleCollections: [200, 201],
+      defaultCollectionId: '200',
+      visibleCollections: ['200', '201'],
     });
 
     const sdk = new RelicaFrontendSDK('http://mock-backend', {
@@ -475,14 +476,14 @@ describe('Frontend Token Refresh Lifecycle', () => {
     (global as any).fetch = jest.fn(async () => createResponse(200, {
       success: true,
       access_token: invalidSwitchedToken,
-      defaultCollectionId: 200,
-      visibleCollections: [200, 201],
+      defaultCollectionId: '200',
+      visibleCollections: ['200', '201'],
     }));
 
     await expect(sdk.switchEnvironment('env-b')).rejects.toThrow('environmentId');
     expect(sdk.getSessionContext()).toEqual({
       userId: '123',
-      collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
+      collectionContext: { visibleCollections: ['100', '101'], defaultCollectionId: '100' },
       environmentId: 'env-a',
     });
   });
@@ -491,8 +492,8 @@ describe('Frontend Token Refresh Lifecycle', () => {
     const startingToken = createScopedToken({
       sub: '123',
       userId: '123',
-      defaultCollectionId: 100,
-      visibleCollections: [100, 101],
+      defaultCollectionId: '100',
+      visibleCollections: ['100', '101'],
       environmentId: 'env-a',
     });
 
@@ -523,7 +524,7 @@ describe('Frontend Token Refresh Lifecycle', () => {
     expect(onSessionContextChanged).not.toHaveBeenCalled();
     expect(sdk.getSessionContext()).toEqual({
       userId: '123',
-      collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
+      collectionContext: { visibleCollections: ['100', '101'], defaultCollectionId: '100' },
       environmentId: 'env-a',
     });
   });
@@ -532,18 +533,18 @@ describe('Frontend Token Refresh Lifecycle', () => {
     const token = createScopedToken({
       sub: '123',
       userId: '123',
-      defaultCollectionId: 100,
-      visibleCollections: [100, 101],
+      defaultCollectionId: '100',
+      visibleCollections: ['100', '101'],
       environmentId: 'env-a',
     });
     const sdk = new RelicaFrontendSDK('http://mock-backend', { token });
     const onSessionContextChanged = jest.fn();
     sdk.onSessionContextChanged(onSessionContextChanged);
 
-    const updated = sdk.setDefaultCollectionId(101);
+    const updated = sdk.setDefaultCollectionId('101');
 
-    expect(updated.collectionContext?.defaultCollectionId).toBe(101);
-    expect(sdk.getDefaultCollectionId()).toBe(101);
+    expect(updated.collectionContext?.defaultCollectionId).toBe('101');
+    expect(sdk.getDefaultCollectionId()).toBe('101');
     expect(onSessionContextChanged).toHaveBeenCalledTimes(1);
   });
 
@@ -568,33 +569,33 @@ describe('Frontend Token Refresh Lifecycle', () => {
 
     (global as any).fetch = jest.fn(async (url: string, init?: RequestInit) => {
       const headers = headersToObject(init?.headers);
-      const uid = Number(url.split('/').pop()?.split('?')[0] || 0);
+      const uid = decodeURIComponent(url.split('/').pop()?.split('?')[0] ?? '');
 
-      if (uid === 1) {
+      if (uid === '1') {
         return createResponse(200, {
-          _uid: 1,
+          _uid: '1',
           _taxonomy: [],
           name: { value: 'entity-1' },
         });
       }
 
-      if (uid === 2 && headers.Authorization === 'Bearer stale-token') {
+      if (uid === '2' && headers.Authorization === 'Bearer stale-token') {
         return createResponse(401);
       }
 
       return createResponse(200, {
-        _uid: 2,
+        _uid: '2',
         _taxonomy: [],
         name: { value: 'entity-2' },
       });
     });
 
-    await sdk.get(1);
-    await sdk.get(2);
+    await sdk.get('1');
+    await sdk.get('2');
 
     const entity1SubscribeCalls = wsClient.send.mock.calls.filter(
-      ([event, payload]: [string, { entityUid?: number }]) =>
-        event === 'subscribe' && payload?.entityUid === 1
+      ([event, payload]: [string, { entityUid?: Uid }]) =>
+        event === 'subscribe' && payload?.entityUid === '1'
     );
 
     expect(wsClient.reauthenticate).toHaveBeenCalledTimes(1);

@@ -25,7 +25,7 @@ describe('Frontend Occurrence Behaviors', () => {
 
   const createOccurrence = (overrides: Record<string, any> = {}) =>
     sdk._createEntity({
-      _uid: 44001,
+      _uid: '44001',
       name: { value: 'Closing Event' },
       _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.OCCURRENCE],
       ...overrides,
@@ -34,13 +34,13 @@ describe('Frontend Occurrence Behaviors', () => {
   describe('occurrence.setBegin()', () => {
     it('should send SET_OCCURRENCE_BEGIN with atMs', async () => {
       const occ = createOccurrence();
-      mockBackend.mockResponse({ factUids: [77001] }, EntityCommandType.SET_OCCURRENCE_BEGIN);
+      mockBackend.mockResponse({ factUids: ['77001'] }, EntityCommandType.SET_OCCURRENCE_BEGIN);
 
       await (occ as any).setBegin(1700000000000);
 
       expect(mockBackend.sentCommands).toContainEqual({
         type: EntityCommandType.SET_OCCURRENCE_BEGIN,
-        entityUid: 44001,
+        entityUid: '44001',
         args: { atMs: 1700000000000 },
       });
     });
@@ -49,13 +49,13 @@ describe('Frontend Occurrence Behaviors', () => {
   describe('occurrence.setEnd()', () => {
     it('should send SET_OCCURRENCE_END with atMs', async () => {
       const occ = createOccurrence();
-      mockBackend.mockResponse({ factUids: [77002] }, EntityCommandType.SET_OCCURRENCE_END);
+      mockBackend.mockResponse({ factUids: ['77002'] }, EntityCommandType.SET_OCCURRENCE_END);
 
       await (occ as any).setEnd(1700000003600);
 
       expect(mockBackend.sentCommands).toContainEqual({
         type: EntityCommandType.SET_OCCURRENCE_END,
-        entityUid: 44001,
+        entityUid: '44001',
         args: { atMs: 1700000003600 },
       });
     });
@@ -65,14 +65,14 @@ describe('Frontend Occurrence Behaviors', () => {
     // The SET_PERIOD and SET_POINT_IN_TIME aliases are gone (#193)
     it('setPeriod sends SET_OCCURRENCE_PERIOD with beginMs and endMs', async () => {
       const occ = createOccurrence();
-      mockBackend.mockResponse({ factUids: [77003] }, EntityCommandType.SET_OCCURRENCE_PERIOD);
+      mockBackend.mockResponse({ factUids: ['77003'] }, EntityCommandType.SET_OCCURRENCE_PERIOD);
 
       await (occ as any).setPeriod(1700000000000, 1700000003600);
 
       expect(mockBackend.sentCommands).toEqual([
         {
           type: EntityCommandType.SET_OCCURRENCE_PERIOD,
-          entityUid: 44001,
+          entityUid: '44001',
           args: { beginMs: 1700000000000, endMs: 1700000003600 },
         },
       ]);
@@ -80,12 +80,12 @@ describe('Frontend Occurrence Behaviors', () => {
 
     it('setPointInTime sends SET_OCCURRENCE_POINT with atMs', async () => {
       const occ = createOccurrence();
-      mockBackend.mockResponse({ factUids: [77004] }, EntityCommandType.SET_OCCURRENCE_POINT);
+      mockBackend.mockResponse({ factUids: ['77004'] }, EntityCommandType.SET_OCCURRENCE_POINT);
 
       await (occ as any).setPointInTime(1700000000000);
 
       expect(mockBackend.sentCommands).toEqual([
-        { type: EntityCommandType.SET_OCCURRENCE_POINT, entityUid: 44001, args: { atMs: 1700000000000 } },
+        { type: EntityCommandType.SET_OCCURRENCE_POINT, entityUid: '44001', args: { atMs: 1700000000000 } },
       ]);
     });
   });
@@ -93,12 +93,12 @@ describe('Frontend Occurrence Behaviors', () => {
   describe('occurrence.addParticipant()', () => {
     it('sends ADD_PARTICIPANT with only participantUid', async () => {
       const occ = createOccurrence();
-      mockBackend.mockResponse({ factUids: [77005] }, EntityCommandType.ADD_PARTICIPANT);
+      mockBackend.mockResponse({ factUids: ['77005'] }, EntityCommandType.ADD_PARTICIPANT);
 
-      await (occ as any).addParticipant(50002);
+      await (occ as any).addParticipant('50002');
 
       expect(mockBackend.sentCommands).toEqual([
-        { type: EntityCommandType.ADD_PARTICIPANT, entityUid: 44001, args: { participantUid: 50002 } },
+        { type: EntityCommandType.ADD_PARTICIPANT, entityUid: '44001', args: { participantUid: '50002' } },
       ]);
     });
   });
@@ -106,7 +106,7 @@ describe('Frontend Occurrence Behaviors', () => {
   describe('method availability', () => {
     it('should not expose setBegin / setEnd on non-occurrence entities', () => {
       const block = sdk._createEntity({
-        _uid: 73,
+        _uid: '73',
         name: { value: 'Block A' },
         _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.PHYSICAL_OBJECT],
       });

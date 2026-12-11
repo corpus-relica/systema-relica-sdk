@@ -22,6 +22,8 @@ import {
 import { SemanticEntity } from './semantic-entity.js';
 import { FrontendAspectOperations } from '../domains/aspects/index.js';
 import { io } from 'socket.io-client';
+import { compareUids, isUid, pathUid } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 export interface FrontendSDKConfig {
   token: string;
@@ -46,8 +48,8 @@ export class RelicaFrontendSDK implements EntityConsumer {
   private tokenRefreshedHandlers: Set<(token: string) => void> = new Set();
   private authErrorHandlers: Set<(error: Error) => void> = new Set();
   private sessionContextHandlers: Set<(context: SessionContext) => void> = new Set();
-  private subscribedEntityUids: Set<number> = new Set();
-  private subscribedKindUids: Set<number> = new Set();
+  private subscribedEntityUids: Set<Uid> = new Set();
+  private subscribedKindUids: Set<Uid> = new Set();
   private refreshInFlight: Promise<string> | null = null;
   private wsClient: WebSocketClient | null = null;
   private tempUidCounter: number = 1;
@@ -133,14 +135,14 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Returns visible collection IDs from the current session context.
    */
-  getVisibleCollections(): number[] {
+  getVisibleCollections(): Uid[] {
     return [...this.getSessionContext().collectionContext.visibleCollections];
   }
 
   /**
    * Returns the default collection ID from the current session context.
    */
-  getDefaultCollectionId(): number {
+  getDefaultCollectionId(): Uid {
     return this.getSessionContext().collectionContext.defaultCollectionId;
   }
 
@@ -154,9 +156,9 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Update active default collection within the current SDK session context.
    */
-  setDefaultCollectionId(defaultCollectionId: number): SessionContext {
-    if (!Number.isInteger(defaultCollectionId) || defaultCollectionId <= 0) {
-      throw new Error('defaultCollectionId must be a positive integer');
+  setDefaultCollectionId(defaultCollectionId: Uid): SessionContext {
+    if (!isUid(defaultCollectionId)) {
+      throw new Error('defaultCollectionId must be a UID as text, such as "1000000007"');
     }
 
     const currentContext = this.getSessionContext().collectionContext;
@@ -287,7 +289,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
    * doing so preemptively would conflict with the project invariant that
    * new SDK runtime read/write methods land on backend first.
    */
-  async get(uid: number): Promise<SemanticEntity> {
+  async get(uid: Uid): Promise<SemanticEntity> {
     const cacheKey = this.getScopedCacheKey(uid);
 
     // Check local cache first
@@ -305,7 +307,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
 
     this.debug('Fetching entity from backend:', uid);
 
-    const response = await this.authFetch(`${this.backendUrl}/entities/${uid}`, {
+    const response = await this.authFetch(`${this.backendUrl}/entities/${pathUid(uid)}`, {
       headers: this.getHeaders()
     });
 
@@ -330,11 +332,11 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Query entities by kind.
    */
-  async getByKind(kindUid: number): Promise<SemanticEntity[]> {
+  async getByKind(kindUid: Uid): Promise<SemanticEntity[]> {
     this.debug('Querying entities of kind:', kindUid);
 
     const response = await this.authFetch(
-      `${this.backendUrl}/entities?kindUid=${kindUid}`,
+      `${this.backendUrl}/entities?kindUid=${pathUid(kindUid)}`,
       { headers: this.getHeaders() }
     );
 
@@ -356,39 +358,39 @@ export class RelicaFrontendSDK implements EntityConsumer {
   }
 
   /** Typed alias for `get(uid)`; shape determined by resolution layer. */
-  async getPhysicalObject(uid: number): Promise<SemanticEntity> {
+  async getPhysicalObject(uid: Uid): Promise<SemanticEntity> {
     return this.get(uid);
   }
 
   /** Typed alias for `get(uid)`; shape determined by resolution layer. */
-  async getOccurrence(uid: number): Promise<SemanticEntity> {
+  async getOccurrence(uid: Uid): Promise<SemanticEntity> {
     return this.get(uid);
   }
 
   /** Typed alias for `get(uid)`; shape determined by resolution layer. */
-  async getAspect(uid: number): Promise<SemanticEntity> {
+  async getAspect(uid: Uid): Promise<SemanticEntity> {
     return this.get(uid);
   }
 
   /** Typed alias for `get(uid)`; shape determined by resolution layer. */
-  async getRole(uid: number): Promise<SemanticEntity> {
+  async getRole(uid: Uid): Promise<SemanticEntity> {
     return this.get(uid);
   }
 
   /** Typed alias for `get(uid)`; shape determined by resolution layer. */
-  async getRelation(uid: number): Promise<SemanticEntity> {
+  async getRelation(uid: Uid): Promise<SemanticEntity> {
     return this.get(uid);
   }
 
   /** Typed alias for `get(uid)`; shape determined by resolution layer. */
-  async getState(uid: number): Promise<SemanticEntity> {
+  async getState(uid: Uid): Promise<SemanticEntity> {
     return this.get(uid);
   }
 
   /**
    * Create new entity
    */
-  async create(kindUid: number, data: any): Promise<SemanticEntity> {
+  async create(kindUid: Uid, data: any): Promise<SemanticEntity> {
     this.debug('Creating entity of kind:', kindUid);
 
     const response = await this.authFetch(`${this.backendUrl}/entities`, {
@@ -413,7 +415,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Delete entity
    */
-  async delete(uid: number | number[]): Promise<void> {
+  async delete(uid: Uid | Uid[]): Promise<void> {
     const uids = Array.isArray(uid) ? uid : [uid];
 
     this.debug('Deleting entities:', uids);
@@ -475,11 +477,12 @@ export class RelicaFrontendSDK implements EntityConsumer {
   }
 
   /**
-   * Generate temporary UID for optimistic updates
-   * Uses simple counter (1, 2, 3, ...)
+   * A placeholder for an optimistic update, until the platform answers the
+   * real UID: negative text ("-1", "-2", …), which no UID can be, so it never
+   * meets a real thing. It never leaves the client.
    */
-  generateTempUid(): number {
-    return this.tempUidCounter++;
+  generateTempUid(): Uid {
+    return `-${this.tempUidCounter++}`;
   }
 
   /**
@@ -699,7 +702,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Subscribe to entity updates via WebSocket
    */
-  private subscribeToEntity(uid: number) {
+  private subscribeToEntity(uid: Uid) {
     this.subscribedEntityUids.add(uid);
     if (this.wsClient) {
       this.wsClient.send('subscribe', { entityUid: uid });
@@ -709,7 +712,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   /**
    * Subscribe to kind updates via WebSocket
    */
-  private subscribeToKind(kindUid: number) {
+  private subscribeToKind(kindUid: Uid) {
     this.subscribedKindUids.add(kindUid);
     console.log('[RelicaFrontendSDK] subscribeToKind called for kind:', kindUid);
     if (this.wsClient) {
@@ -784,12 +787,12 @@ export class RelicaFrontendSDK implements EntityConsumer {
       return 'collection:none';
     }
 
-    if (typeof sessionContext.collectionContext.defaultCollectionId === 'number') {
+    if (isUid(sessionContext.collectionContext.defaultCollectionId)) {
       return `collection:default:${sessionContext.collectionContext.defaultCollectionId}`;
     }
 
     const normalizedVisibleCollections = [...sessionContext.collectionContext.visibleCollections]
-      .sort((a, b) => a - b)
+      .sort(compareUids)
       .join(',');
     return `collection:visible:${this.hashValue(normalizedVisibleCollections)}`;
   }
@@ -810,7 +813,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
     ].join(':');
   }
 
-  private getScopedCacheKey(uid: number): string {
+  private getScopedCacheKey(uid: Uid): string {
     return `${this.getCurrentScopePrefix()}:entity:${uid}`;
   }
 
@@ -883,7 +886,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
       || Object.prototype.hasOwnProperty.call(payload, 'environmentId')
     );
 
-    const defaultCollectionId = this.parsePositiveInteger(payload.defaultCollectionId);
+    const defaultCollectionId = this.parseCollectionUid(payload.defaultCollectionId);
     const visibleCollections = this.parseVisibleCollections(payload.visibleCollections);
     const environmentId = this.parseOptionalStringClaim(payload.environmentId);
     const hasValidCollectionScope = (
@@ -937,22 +940,19 @@ export class RelicaFrontendSDK implements EntityConsumer {
     throw new Error('No base64 decoder available');
   }
 
-  private parsePositiveInteger(value: unknown): number | undefined {
-    const numericValue = typeof value === 'string' ? Number(value) : value;
-    if (!Number.isInteger(numericValue) || (numericValue as number) <= 0) {
-      return undefined;
-    }
-    return numericValue as number;
+  /** A collection UID from a token claim or a login answer: UID text, else nothing. */
+  private parseCollectionUid(value: unknown): Uid | undefined {
+    return isUid(value) ? value : undefined;
   }
 
-  private parseVisibleCollections(value: unknown): number[] | undefined {
+  private parseVisibleCollections(value: unknown): Uid[] | undefined {
     if (!Array.isArray(value) || value.length === 0) {
       return undefined;
     }
 
     const parsed = value
-      .map(item => this.parsePositiveInteger(item))
-      .filter((item): item is number => typeof item === 'number');
+      .map(item => this.parseCollectionUid(item))
+      .filter((item): item is Uid => item !== undefined);
     if (parsed.length === 0) {
       return undefined;
     }
@@ -977,7 +977,7 @@ export class RelicaFrontendSDK implements EntityConsumer {
   }
 
   private extractCollectionContextFromAuthResponse(responseBody: any): CollectionContext | undefined {
-    const defaultCollectionId = this.parsePositiveInteger(responseBody?.defaultCollectionId);
+    const defaultCollectionId = this.parseCollectionUid(responseBody?.defaultCollectionId);
     const visibleCollections = this.parseVisibleCollections(responseBody?.visibleCollections);
     if (defaultCollectionId == null || !visibleCollections || !visibleCollections.includes(defaultCollectionId)) {
       return undefined;
@@ -1031,8 +1031,8 @@ export class RelicaFrontendSDK implements EntityConsumer {
       return false;
     }
 
-    const aVisible = [...a.visibleCollections].sort((x, y) => x - y);
-    const bVisible = [...b.visibleCollections].sort((x, y) => x - y);
+    const aVisible = [...a.visibleCollections].sort(compareUids);
+    const bVisible = [...b.visibleCollections].sort(compareUids);
     if (aVisible.length !== bVisible.length) {
       return false;
     }

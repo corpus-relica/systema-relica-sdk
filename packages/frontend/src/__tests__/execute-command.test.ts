@@ -10,8 +10,8 @@ function createResponse(status: number, body: any = {}) {
   };
 }
 
-const PUMP_UID = 73;
-const IMPELLER_UID = 74;
+const PUMP_UID = '73';
+const IMPELLER_UID = '74';
 
 const pumpData = () => ({
   _uid: PUMP_UID,
@@ -77,9 +77,9 @@ describe('Frontend executeCommand', () => {
   });
 
   it('answers a body that is not a CommandResult as is', async () => {
-    commandAnswer = { status: 200, body: { stateUid: 5 } };
+    commandAnswer = { status: 200, body: { stateUid: '5' } };
 
-    await expect(sdk.executeCommand(command)).resolves.toEqual({ stateUid: 5 });
+    await expect(sdk.executeCommand(command)).resolves.toEqual({ stateUid: '5' });
   });
 
   describe('through behaviors', () => {
@@ -99,10 +99,10 @@ describe('Frontend executeCommand', () => {
     });
 
     it('enterState answers the stateUid inside data', async () => {
-      commandAnswer = { status: 201, body: { success: true, data: { stateUid: 87001, factUids: [1, 2] } } };
+      commandAnswer = { status: 201, body: { success: true, data: { stateUid: '87001', factUids: ['1', '2'] } } };
       const pump: any = await sdk.get(PUMP_UID);
 
-      await expect(pump.enterState(5000)).resolves.toBe(87001);
+      await expect(pump.enterState('5000')).resolves.toBe('87001');
     });
   });
 });

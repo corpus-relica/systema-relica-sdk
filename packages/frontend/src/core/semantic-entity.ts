@@ -13,6 +13,7 @@ import {
   RelationDirection,
 } from '@corpus-relica/sdk-protocol';
 import type { RelicaFrontendSDK } from './frontend-sdk.js';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * Behavior registry for frontend
@@ -30,7 +31,7 @@ function extractPullValue(data: any): any {
   return data;
 }
 
-const BehaviorRegistry: Record<number, Record<string, Function>> = {
+const BehaviorRegistry: Record<Uid, Record<string, Function>> = {
   /**
    * ANYTHING - Universal methods
    */
@@ -50,7 +51,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
    * OCCURRENCE - Event methods
    */
   [QuintessentialTypes.OCCURRENCE]: {
-    async addParticipant(this: SemanticEntity, participantUid: number) {
+    async addParticipant(this: SemanticEntity, participantUid: Uid) {
       const command: EntityCommand<EntityCommandType.ADD_PARTICIPANT> = {
         type: EntityCommandType.ADD_PARTICIPANT,
         entityUid: this.getUid(),
@@ -67,7 +68,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      * `(participantUid)` to match archivist #702 query-based removal. Pass
      * the participant entity UID, not the participation fact UID.
      */
-    async removeParticipant(this: SemanticEntity, participantUid: number) {
+    async removeParticipant(this: SemanticEntity, participantUid: Uid) {
       const command: EntityCommand<EntityCommandType.REMOVE_PARTICIPANT> = {
         type: EntityCommandType.REMOVE_PARTICIPANT,
         entityUid: this.getUid(),
@@ -333,7 +334,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       return [];
     },
 
-    async setLocation(this: SemanticEntity, locationUid: number) {
+    async setLocation(this: SemanticEntity, locationUid: Uid) {
       const command: EntityCommand<EntityCommandType.SET_LOCATION> = {
         type: EntityCommandType.SET_LOCATION,
         entityUid: this.getUid(),
@@ -352,7 +353,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    async addPart(this: SemanticEntity, partUid: number) {
+    async addPart(this: SemanticEntity, partUid: Uid) {
       const command: EntityCommand<EntityCommandType.ADD_PART> = {
         type: EntityCommandType.ADD_PART,
         entityUid: this.getUid(),
@@ -367,7 +368,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      *
      * @param partUid - UID of the part that is no longer part of this whole
      */
-    async removePart(this: SemanticEntity, partUid: number) {
+    async removePart(this: SemanticEntity, partUid: Uid) {
       const command: EntityCommand<EntityCommandType.REMOVE_PART> = {
         type: EntityCommandType.REMOVE_PART,
         entityUid: this.getUid(),
@@ -394,7 +395,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      *
      * @param targetUid - UID of the physical object this assembly connects to
      */
-    async connect(this: SemanticEntity, targetUid: number) {
+    async connect(this: SemanticEntity, targetUid: Uid) {
       const command: EntityCommand<EntityCommandType.CONNECT> = {
         type: EntityCommandType.CONNECT,
         entityUid: this.getUid(),
@@ -473,7 +474,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      *
      * @param targetUid - UID of the thing at the other end of the connection
      */
-    async disconnect(this: SemanticEntity, targetUid: number) {
+    async disconnect(this: SemanticEntity, targetUid: Uid) {
       const command: EntityCommand<EntityCommandType.DISCONNECT> = {
         type: EntityCommandType.DISCONNECT,
         entityUid: this.getUid(),
@@ -552,7 +553,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       return data.states || [];
     },
 
-    async putIn(this: SemanticEntity, itemUid: number) {
+    async putIn(this: SemanticEntity, itemUid: Uid) {
       const containerUid = this.getUid();
       const command: EntityCommand<EntityCommandType.PUT_IN> = {
         type: EntityCommandType.PUT_IN,
@@ -576,7 +577,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      *
      * @param itemUid - UID of the item taken out
      */
-    async takeOut(this: SemanticEntity, itemUid: number) {
+    async takeOut(this: SemanticEntity, itemUid: Uid) {
       const containerUid = this.getUid();
       const command: EntityCommand<EntityCommandType.TAKE_OUT> = {
         type: EntityCommandType.TAKE_OUT,
@@ -595,7 +596,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    async putInto(this: SemanticEntity, containerUid: number) {
+    async putInto(this: SemanticEntity, containerUid: Uid) {
       const itemUid = this.getUid();
       const command: EntityCommand<EntityCommandType.PUT_IN> = {
         type: EntityCommandType.PUT_IN,
@@ -619,7 +620,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      *
      * @param containerUid - UID of the container it is taken out of
      */
-    async removeFrom(this: SemanticEntity, containerUid: number) {
+    async removeFrom(this: SemanticEntity, containerUid: Uid) {
       const itemUid = this.getUid();
       const command: EntityCommand<EntityCommandType.TAKE_OUT> = {
         type: EntityCommandType.TAKE_OUT,
@@ -656,7 +657,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
       }
     },
 
-    async removeFromLocation(this: SemanticEntity, locationUid: number) {
+    async removeFromLocation(this: SemanticEntity, locationUid: Uid) {
       const command: EntityCommand<EntityCommandType.REMOVE_FROM_LOCATION> = {
         type: EntityCommandType.REMOVE_FROM_LOCATION,
         entityUid: this.getUid(),
@@ -676,12 +677,12 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
 
     async addAspect(
       this: SemanticEntity,
-      aspectKindUid: number,
+      aspectKindUid: Uid,
       data: {
         value?: any;
-        unit?: number;
+        unit?: Uid;
         unitName?: string;
-        qualification?: number;
+        qualification?: Uid;
       }
     ) {
       const command: EntityCommand<EntityCommandType.ADD_ASPECT> = {
@@ -698,7 +699,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      *
      * @param aspectUid - UID of the aspect to remove
      */
-    async removeAspect(this: SemanticEntity, aspectUid: number) {
+    async removeAspect(this: SemanticEntity, aspectUid: Uid) {
       const command: EntityCommand<EntityCommandType.REMOVE_ASPECT> = {
         type: EntityCommandType.REMOVE_ASPECT,
         entityUid: this.getUid(),
@@ -722,7 +723,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      *
      * @returns UID of newly created state
      */
-    async createState(this: SemanticEntity): Promise<number> {
+    async createState(this: SemanticEntity): Promise<Uid> {
       const command: EntityCommand<EntityCommandType.CREATE_STATE> = {
         type: EntityCommandType.CREATE_STATE,
         entityUid: this.getUid(),
@@ -761,9 +762,9 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      */
     async enterState(
       this: SemanticEntity,
-      stateKindUid: number,
+      stateKindUid: Uid,
       options?: { beginAtMs?: number }
-    ): Promise<number> {
+    ): Promise<Uid> {
       const command: EntityCommand<EntityCommandType.ENTER_STATE> = {
         type: EntityCommandType.ENTER_STATE,
         entityUid: this.getUid(),
@@ -797,7 +798,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      *
      * @param aspectUid - UID of aspect to add
      */
-    async addAspect(this: SemanticEntity, aspectUid: number): Promise<void> {
+    async addAspect(this: SemanticEntity, aspectUid: Uid): Promise<void> {
       const command: EntityCommand<EntityCommandType.ADD_ASPECT_TO_ENTITY> = {
         type: EntityCommandType.ADD_ASPECT_TO_ENTITY,
         entityUid: this.getUid(),
@@ -816,7 +817,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      *
      * @param newStateUid - UID of successor state
      */
-    async succeedWith(this: SemanticEntity, newStateUid: number): Promise<void> {
+    async succeedWith(this: SemanticEntity, newStateUid: Uid): Promise<void> {
       const command: EntityCommand<EntityCommandType.SUCCEED_STATE> = {
         type: EntityCommandType.SUCCEED_STATE,
         entityUid: this.getUid(),
@@ -851,12 +852,12 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      */
     async addAspectKind(
       this: SemanticEntity,
-      aspectKindUid: number,
+      aspectKindUid: Uid,
       data: {
         value?: any;
-        unit?: number;
+        unit?: Uid;
         unitName?: string;
-        qualification?: number;
+        qualification?: Uid;
       }
     ): Promise<void> {
       const command: EntityCommand<EntityCommandType.STATE_ADD_ASPECT_KIND> = {
@@ -876,7 +877,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      *
      * @param aspectUid - UID of the aspect to remove
      */
-    async removeAspect(this: SemanticEntity, aspectUid: number): Promise<void> {
+    async removeAspect(this: SemanticEntity, aspectUid: Uid): Promise<void> {
       const command: EntityCommand<EntityCommandType.STATE_REMOVE_ASPECT> = {
         type: EntityCommandType.STATE_REMOVE_ASPECT,
         entityUid: this.getUid(),
@@ -922,8 +923,8 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      */
     async transitionTo(
       this: SemanticEntity,
-      toStateUid: number,
-      viaOccurrenceUid: number,
+      toStateUid: Uid,
+      viaOccurrenceUid: Uid,
       options?: { atMs?: number }
     ): Promise<void> {
       const command: EntityCommand<EntityCommandType.TRANSITION_STATE> = {
@@ -958,7 +959,7 @@ const BehaviorRegistry: Record<number, Record<string, Function>> = {
      */
     async exit(
       this: SemanticEntity,
-      options?: { atMs?: number; viaOccurrenceUid?: number }
+      options?: { atMs?: number; viaOccurrenceUid?: Uid }
     ): Promise<void> {
       const command: EntityCommand<EntityCommandType.EXIT_STATE> = {
         type: EntityCommandType.EXIT_STATE,
@@ -1070,7 +1071,7 @@ export class SemanticEntity {
 
   // ============ Built-in Methods ============
 
-  getUid(): number {
+  getUid(): Uid {
     return this._data._uid;
   }
 
@@ -1085,11 +1086,11 @@ export class SemanticEntity {
   }
 
   // Legacy property aliases for backward compatibility
-  get id(): number {
+  get id(): Uid {
     return this._data._uid;
   }
 
-  get uid(): number {
+  get uid(): Uid {
     return this._data._uid;
   }
 
@@ -1101,7 +1102,7 @@ export class SemanticEntity {
     return this._data.name;
   }
 
-  getTaxonomy(): number[] {
+  getTaxonomy(): Uid[] {
     return this._data._taxonomy || [];
   }
 
@@ -1130,7 +1131,7 @@ export class SemanticEntity {
     return Array.from(methods).sort();
   }
 
-  isKindOf(kindUid: number): boolean {
+  isKindOf(kindUid: Uid): boolean {
     return this._data._taxonomy?.includes(kindUid) || false;
   }
 
@@ -1151,11 +1152,11 @@ export class SemanticEntity {
     return data[key];
   }
 
-  _findByUid(items: any[], uid: number): any | undefined {
+  _findByUid(items: any[], uid: Uid): any | undefined {
     return items.find((item: any) => (item?._uid ?? item?.uid) === uid);
   }
 
-  _optimisticallyAddToArray(key: string, uid: number): () => void {
+  _optimisticallyAddToArray(key: string, uid: Uid): () => void {
     const items = this._ensureArray(key);
     const existing = this._findByUid(items, uid);
 
@@ -1179,7 +1180,7 @@ export class SemanticEntity {
     };
   }
 
-  _confirmOptimisticAdd(key: string, uid: number): void {
+  _confirmOptimisticAdd(key: string, uid: Uid): void {
     const items = this._ensureArray(key);
     const existing = this._findByUid(items, uid);
     if (existing) {
@@ -1188,7 +1189,7 @@ export class SemanticEntity {
     this._optimistic = false;
   }
 
-  _optimisticallyRemoveFromArray(key: string, uid: number): () => void {
+  _optimisticallyRemoveFromArray(key: string, uid: Uid): () => void {
     const items = this._ensureArray(key);
     this._optimisticSnapshots.set(key, items.slice());
     (this._data as any)[key] = items.filter(
@@ -1227,7 +1228,7 @@ export class SemanticEntity {
     };
   }
 
-  _optimisticallyReplaceArray(key: string, uid: number): () => void {
+  _optimisticallyReplaceArray(key: string, uid: Uid): () => void {
     const items = this._ensureArray(key);
     this._optimisticSnapshots.set(key, items.slice());
     (this._data as any)[key] = [{ _uid: uid, _optimistic: true }];
@@ -1243,7 +1244,7 @@ export class SemanticEntity {
     };
   }
 
-  _confirmOptimisticReplace(key: string, uid: number): void {
+  _confirmOptimisticReplace(key: string, uid: Uid): void {
     const items = this._ensureArray(key);
     const existing = this._findByUid(items, uid);
     if (existing) {
@@ -1262,7 +1263,7 @@ export class SemanticEntity {
    * Optimistically add state to entity data
    * Used by createState() for immediate UI feedback
    */
-  _optimisticallyAddState(tempStateUid: number): void {
+  _optimisticallyAddState(tempStateUid: Uid): void {
     const data = this._data as any;
     if (!data.states) data.states = [];
     data.states.push({ uid: tempStateUid, _temp: true });
@@ -1272,7 +1273,7 @@ export class SemanticEntity {
   /**
    * Confirm optimistic state with real UID from backend
    */
-  _confirmOptimisticState(tempUid: number, realUid: number): void {
+  _confirmOptimisticState(tempUid: Uid, realUid: Uid): void {
     const data = this._data as any;
     const state = data.states?.find((s: any) => s.uid === tempUid);
     if (state) {
@@ -1285,7 +1286,7 @@ export class SemanticEntity {
   /**
    * Rollback optimistic state addition on failure
    */
-  _rollbackState(tempStateUid: number): void {
+  _rollbackState(tempStateUid: Uid): void {
     const data = this._data as any;
     data.states = data.states?.filter((s: any) => s.uid !== tempStateUid);
     this._optimistic = false;
@@ -1294,7 +1295,7 @@ export class SemanticEntity {
   /**
    * Optimistically set successor for state succession
    */
-  _optimisticallySetSuccessor(newStateUid: number): void {
+  _optimisticallySetSuccessor(newStateUid: Uid): void {
     const data = this._data as any;
     data._oldSuccessor = data.successor;
     data.successor = { uid: newStateUid };
