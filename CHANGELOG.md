@@ -60,6 +60,15 @@ value (`"#34E-1"` is 3.4, `"#340E-2"` is 3.40, a different number; MDR-003).
 - An optimistic update's placeholder is negative text (`"-1"`), which no
   UID can be; it never leaves the client.
 
+### Fixed
+
+- `deleteEntities` posts to Portal's `/entities/delete`. It posted to
+  `/concept/entities/delete`, which Portal doesn't have, so every delete
+  answered 404.
+- `closePeriod`'s docs: a period that already ends is refused (the call
+  throws, "… already ends at <time>. reanchorEnd moves an end."), as the
+  platform has done since #1349; they said it was left as it was.
+
 ### Migrating
 
 A consumer such as Sightcone moves in one step with the platform:
