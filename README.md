@@ -220,6 +220,12 @@ yarn clean
 - `docs/SEMANTIC_API.md` - Portal primitives and domain operations
 - `docs/SEMANTIC_API_EPIC.md` - Domain roadmap and phase status
 
+## Contributing
+
+Issues and discussion are welcome. Pull requests require a CLA — see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
-UNLICENSED - Private use only
+[Apache License 2.0](LICENSE) © Ad Specmentis Foundation. See [NOTICE](NOTICE).
+
+The Systema Relica platform itself is licensed under the [AGPL-3.0](https://github.com/corpus-relica/systema-relica). This client is permissively licensed so you can build applications on Relica under whatever terms you choose.
