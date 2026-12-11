@@ -371,7 +371,7 @@ export class PortalClient {
 
   /**
    * Delete entities by UIDs
-   * Maps to POST /concept/entities/delete
+   * Maps to POST /entities/delete
    */
   async deleteEntities(
     userToken: string,
@@ -380,7 +380,7 @@ export class PortalClient {
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
       'POST',
-      '/concept/entities/delete',
+      '/entities/delete',
       { uids },
       userToken,
       true,
