@@ -21,6 +21,7 @@ import {
   IS_QUALIFIED_AS,
   IS_SPECIALIZATION_OF,
   QuintessentialTypes,
+  compareUids,
   ScriptRefusedError,
   type CommittedStep,
   type GetGoalsAboutOptions,
@@ -35,18 +36,26 @@ import {
   type SetGoalResult,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations, committedValueOf, scriptLiteral } from '../base/domain-operations';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 const STATE = { uid: QuintessentialTypes.STATE, name: 'state' };
 
 /** "binary relation between individual things", the parent of "intended being in state" */
-const BINARY_RELATION_BETWEEN_INDIVIDUALS = 4658;
+const BINARY_RELATION_BETWEEN_INDIVIDUALS = '4658';
 const INTENDED_BEING_IN_STATE = 'intended being in state';
 
 const STATUSES: GoalStatus[] = ['active', 'fulfilled', 'abandoned'];
 
-type Fact = Record<string, unknown>;
+/** A fact row as GEL answers it: UIDs as text (systema-relica-public#30). */
+type Fact = Record<string, unknown> & {
+  fact_uid: Uid;
+  lh_object_uid: Uid;
+  rh_object_uid: Uid;
+  lh_object_name?: string;
+  rh_object_name?: string;
+};
 
-function statusOf(goalUid: number, valueName: unknown): GoalStatus {
+function statusOf(goalUid: Uid, valueName: unknown): GoalStatus {
   const status = STATUSES.find((s) => s === valueName);
   if (!status) {
     throw new Error(`Goal ${goalUid}'s intention has the value '${String(valueName)}', not active, fulfilled or abandoned`);
@@ -56,12 +65,12 @@ function statusOf(goalUid: number, valueName: unknown): GoalStatus {
 
 function refOf(entity: ResolvedEntity): GoalRef {
   const name = entity.model?.name;
-  return { uid: Number(entity.uid), name: typeof name === 'string' ? name : (name?.value ?? '') };
+  return { uid: entity.uid, name: typeof name === 'string' ? name : (name?.value ?? '') };
 }
 
 /** Facts in the order they were written, so the first of a name is the oldest. */
 function byFactUid(facts: Fact[]): Fact[] {
-  return [...facts].sort((a, b) => Number(a.fact_uid) - Number(b.fact_uid));
+  return [...facts].sort((a, b) => compareUids(a.fact_uid, b.fact_uid));
 }
 
 /**
@@ -70,8 +79,8 @@ function byFactUid(facts: Fact[]): Fact[] {
  * Sets goals, changes their status, and reads them.
  */
 export class GoalOperations extends DomainOperations {
-  private qualificationsFound?: Promise<Record<GoalStatus, number>>;
-  private relationFound?: Promise<number>;
+  private qualificationsFound?: Promise<Record<GoalStatus, Uid>>;
+  private relationFound?: Promise<Uid>;
 
   /**
    * Set a goal: a new state of a state kind that nothing is in, its
@@ -131,7 +140,7 @@ export class GoalOperations extends DomainOperations {
       { let: 'intention', target: '$goal', method: 'addQualifiedAspect', args: { aspectKindUid: INTENTION, qualificationUid: active } }
     );
 
-    const touched = [STATE.uid, newKind ? supertypeUid : (input.stateKindUid as number)];
+    const touched = [STATE.uid, newKind ? supertypeUid : (input.stateKindUid as Uid)];
     const subjectUid = input.subjectUid;
     let subjectError: string | undefined;
     let committed: CommittedStep[];
@@ -162,12 +171,12 @@ export class GoalOperations extends DomainOperations {
   }
 
   /** Mark a goal fulfilled. See `reactivate` for what it answers and throws. */
-  async fulfill(goalUid: number): Promise<GoalStatusChange> {
+  async fulfill(goalUid: Uid): Promise<GoalStatusChange> {
     return this.changeStatus(goalUid, 'fulfilled');
   }
 
   /** Mark a goal abandoned. See `reactivate` for what it answers and throws. */
-  async abandon(goalUid: number): Promise<GoalStatusChange> {
+  async abandon(goalUid: Uid): Promise<GoalStatusChange> {
     return this.changeStatus(goalUid, 'abandoned');
   }
 
@@ -180,7 +189,7 @@ export class GoalOperations extends DomainOperations {
    *   `requalify` wrote nothing: it skips an invalid value without a word
    * @throws MethodInvokeError when the write is refused
    */
-  async reactivate(goalUid: number): Promise<GoalStatusChange> {
+  async reactivate(goalUid: Uid): Promise<GoalStatusChange> {
     return this.changeStatus(goalUid, 'active');
   }
 
@@ -191,7 +200,7 @@ export class GoalOperations extends DomainOperations {
    *
    * @throws Error when `uid` has no intention (not a goal)
    */
-  async getGoal(uid: number): Promise<Goal> {
+  async getGoal(uid: Uid): Promise<Goal> {
     const intention = await this.intentionOf(uid);
     const [entity, subjects] = await Promise.all([
       this.sdk.get(uid),
@@ -204,7 +213,7 @@ export class GoalOperations extends DomainOperations {
       uid,
       name: String(scalar(entity.name) ?? ''),
       description: String(scalar(entity.description) ?? ''),
-      stateKindUid: Number(entity._taxonomy?.[0]),
+      stateKindUid: entity._taxonomy?.[0],
       intentionUid: intention.intentionUid,
       status: intention.status,
       subjects: (Array.isArray(listed) ? (listed as ResolvedEntity[]) : []).map(refOf),
@@ -217,7 +226,7 @@ export class GoalOperations extends DomainOperations {
    *
    * @throws Error when a query is refused (not an empty list)
    */
-  async getGoalsAbout(subjectUid: number, options: GetGoalsAboutOptions = {}): Promise<GoalSummary[]> {
+  async getGoalsAbout(subjectUid: Uid, options: GetGoalsAboutOptions = {}): Promise<GoalSummary[]> {
     const relation = await this.intendedBeingInState();
     const about = `${subjectUid} > =${relation} > ?1.goal`;
     const [intentions, values] = await Promise.all([
@@ -229,12 +238,12 @@ export class GoalOperations extends DomainOperations {
       ),
     ]);
 
-    const valueOf = new Map(values.map((f) => [Number(f.lh_object_uid), f.rh_object_name]));
-    const seen = new Set<number>();
+    const valueOf = new Map(values.map((f) => [f.lh_object_uid, f.rh_object_name]));
+    const seen = new Set<Uid>();
     const goals: GoalSummary[] = [];
     for (const fact of byFactUid(intentions)) {
-      const uid = Number(fact.lh_object_uid);
-      const intentionUid = Number(fact.rh_object_uid);
+      const uid = fact.lh_object_uid;
+      const intentionUid = fact.rh_object_uid;
       if (seen.has(uid) || !valueOf.has(intentionUid)) continue;
       seen.add(uid);
       goals.push({ uid, name: String(fact.lh_object_name ?? ''), intentionUid, status: statusOf(uid, valueOf.get(intentionUid)) });
@@ -242,7 +251,7 @@ export class GoalOperations extends DomainOperations {
     return options.status ? goals.filter((g) => g.status === options.status) : goals;
   }
 
-  private async changeStatus(goalUid: number, status: GoalStatus): Promise<GoalStatusChange> {
+  private async changeStatus(goalUid: Uid, status: GoalStatus): Promise<GoalStatusChange> {
     const intention = await this.intentionOf(goalUid);
     if (intention.status === status) {
       return { goalUid, status, changed: false };
@@ -256,7 +265,7 @@ export class GoalOperations extends DomainOperations {
   }
 
   /** A goal's intention and its status: one GEL query answering the intention's 5020 fact. */
-  private async intentionOf(goalUid: number): Promise<{ intentionUid: number; status: GoalStatus }> {
+  private async intentionOf(goalUid: Uid): Promise<{ intentionUid: Uid; status: GoalStatus }> {
     const facts = await this.query(
       'goal',
       `?1.intention > ${IS_CLASSIFIED_AS} > ${INTENTION}\n${goalUid} > ${HAS_AS_ASPECT} > ?1.intention\n?1.intention > ${IS_QUALIFIED_AS} > ?2.value`,
@@ -266,7 +275,7 @@ export class GoalOperations extends DomainOperations {
     if (!fact) {
       throw new Error(`${goalUid} is not a goal: it has no intention (${INTENTION}) with a value`);
     }
-    return { intentionUid: Number(fact.lh_object_uid), status: statusOf(goalUid, fact.rh_object_name) };
+    return { intentionUid: fact.lh_object_uid, status: statusOf(goalUid, fact.rh_object_name) };
   }
 
   /**
@@ -274,31 +283,31 @@ export class GoalOperations extends DomainOperations {
    * was refused: a dry run whose only validation errors are on the
    * subject's fact, or a failure of the subject step itself.
    */
-  private subjectRefusal(error: unknown, subjectUid: number, subjectStep: number): string | undefined {
+  private subjectRefusal(error: unknown, subjectUid: Uid, subjectStep: number): string | undefined {
     if (!(error instanceof ScriptRefusedError)) return undefined;
     if (error.reason === 'dry-run') {
       return error.failedStep?.index === subjectStep ? error.failedStep.message : undefined;
     }
     const errors = error.validation?.validationErrors ?? [];
     if (error.reason !== 'invalid' || errors.length === 0) return undefined;
-    if (!errors.every((e) => Number(e.lh_object_uid) === subjectUid)) return undefined;
+    if (!errors.every((e) => e.lh_object_uid === subjectUid)) return undefined;
     return errors.map((e) => e.message).join('; ');
   }
 
   /** The intention's values, by name: `? > 1726 > =790700`, the oldest of each name. */
-  private qualifications(): Promise<Record<GoalStatus, number>> {
+  private qualifications(): Promise<Record<GoalStatus, Uid>> {
     this.qualificationsFound ??= (async () => {
       const facts = await this.query('goal statuses', `? > ${IS_QUALIFICATION_OF} > =${INTENTION}`, 100);
-      const found: Partial<Record<GoalStatus, number>> = {};
+      const found: Partial<Record<GoalStatus, Uid>> = {};
       for (const fact of byFactUid(facts)) {
         const status = STATUSES.find((s) => s === fact.lh_object_name);
-        if (status && found[status] == null) found[status] = Number(fact.lh_object_uid);
+        if (status && found[status] == null) found[status] = fact.lh_object_uid;
       }
       const missing = STATUSES.filter((s) => found[s] == null);
       if (missing.length > 0) {
         throw new Error(`Goals need the intention (${INTENTION}) values active, fulfilled and abandoned; missing: ${missing.join(', ')}`);
       }
-      return found as Record<GoalStatus, number>;
+      return found as Record<GoalStatus, Uid>;
     })().catch((error) => {
       this.qualificationsFound = undefined;
       throw error;
@@ -307,14 +316,14 @@ export class GoalOperations extends DomainOperations {
   }
 
   /** The relation "intended being in state", by name under 4658, the oldest if several. */
-  private intendedBeingInState(): Promise<number> {
+  private intendedBeingInState(): Promise<Uid> {
     this.relationFound ??= (async () => {
       const facts = await this.query('goal relation', `? > ${IS_SPECIALIZATION_OF} > ${BINARY_RELATION_BETWEEN_INDIVIDUALS}`, 50, INTENDED_BEING_IN_STATE);
       const fact = byFactUid(facts).find((f) => f.lh_object_name === INTENDED_BEING_IN_STATE);
       if (!fact) {
         throw new Error(`Goals need the relation '${INTENDED_BEING_IN_STATE}' under ${BINARY_RELATION_BETWEEN_INDIVIDUALS}; none found`);
       }
-      return Number(fact.lh_object_uid);
+      return fact.lh_object_uid;
     })().catch((error) => {
       this.relationFound = undefined;
       throw error;

@@ -1,3 +1,4 @@
+import type { Uid } from './uid';
 /**
  * Entity Events
  *
@@ -20,7 +21,7 @@ export enum EntityEventType {
  */
 export interface EntityEvent {
   type: EntityEventType;
-  entityUid: number;
+  entityUid: Uid;
   data?: any;
   metadata: EventMetadata;
 }
@@ -47,7 +48,7 @@ export interface EventSubscription {
  * Event filter
  */
 export interface EventFilter {
-  entityUid?: number;
-  kindUid?: number;
+  entityUid?: Uid;
+  kindUid?: Uid;
   eventTypes?: EntityEventType[];
 }

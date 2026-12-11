@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: occurrence ordering, causes and triggering (#185 §6)
  *
@@ -13,13 +14,14 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const CREATION_OR_TERMINATION = 1341;
+const CREATION_OR_TERMINATION = '1341';
 
 describe('Occurrence links integration (#185)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  const testEntityUids: number[] = [];
+  const testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -32,7 +34,7 @@ describe('Occurrence links integration (#185)', () => {
     await cleanupTestEntities(portalClient, testEntityUids);
   }, 30000);
 
-  async function occurrence(name: string, kindUid?: number): Promise<number> {
+  async function occurrence(name: string, kindUid?: Uid): Promise<Uid> {
     const uid = await sdk.occurrences.createOccurrence(`${name}-${Date.now()}`, kindUid);
     testEntityUids.push(uid);
     return uid;
@@ -82,11 +84,11 @@ describe('Occurrence links integration (#185)', () => {
     // The first time may also classify the date itself
     expect((await sdk.occurrences.setDate(occ, 2026, 10, 13)).factUids.length).toBeGreaterThan(0);
     expect((await sdk.occurrences.setDate(occ, 2026, 10, 13)).factUids).toEqual([]);
-    expect(await sdk.occurrences.findOrCreateDate(2026, 10, 13)).toBe(20261013);
+    expect(await sdk.occurrences.findOrCreateDate(2026, 10, 13)).toBe('20261013');
 
     const period = await sdk.occurrences.openPeriod(1791950000000);
     testEntityUids.push(period);
-    expect(period).toBeGreaterThan(0);
+    expect(isUid(period)).toBe(true);
     expect((await sdk.occurrences.closePeriod(period, 1791953600000)).factUids.length).toBeGreaterThan(0);
     expect((await sdk.occurrences.closePeriod(period, 1791957200000)).factUids).toEqual([]);
   }, 60000);
@@ -102,8 +104,8 @@ describe('Occurrence links integration (#185)', () => {
     testEntityUids.push(untimed.stateUid);
 
     const moved = await sdk.states.reanchorBegin(timed.stateUid, 1791946400000);
-    expect(moved.pointUid).toBeGreaterThan(0);
-    expect(moved.factUids.length).toBeGreaterThan(0);
+    expect(isUid(moved.pointUid)).toBe(true);
+    expect(isUid(moved.factUids.length)).toBe(true);
 
     const skipped = await sdk.states.reanchorBegin(untimed.stateUid, 1791946400000);
     expect(skipped).toEqual({ factUids: [], pointUid: undefined });

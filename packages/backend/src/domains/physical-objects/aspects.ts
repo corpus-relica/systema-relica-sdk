@@ -15,17 +15,19 @@ import {
   IS_CLASSIFIED_AS,
 } from '@corpus-relica/sdk-protocol';
 import { AspectOperationsContext } from '../shared/aspects';
+import { isUid } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 export { addAspect, AspectOperationsContext } from '../shared/aspects';
 
 /** Relation UID for "has as aspect" */
-const HAS_AS_ASPECT = 1727;
+const HAS_AS_ASPECT = '1727';
 
 /** Relation UID for "has on scale as value" */
-const HAS_ON_SCALE_AS_VALUE = 5025;
+const HAS_ON_SCALE_AS_VALUE = '5025';
 
 /** Relation UID for "is qualified as" */
-const IS_QUALIFIED_AS = 5020;
+const IS_QUALIFIED_AS = '5020';
 
 /**
  * Structured representation of an aspect for display and narration
@@ -36,9 +38,9 @@ const IS_QUALIFIED_AS = 5020;
  */
 export interface StructuredAspect {
   /** Aspect instance UID */
-  uid: number;
+  uid: Uid;
   /** Aspect kind UID (most specific ASPECT subtype in taxonomy) */
-  kindUid: number;
+  kindUid: Uid;
   /** Aspect kind name (e.g. "height", "color") */
   kindName: string;
   /** true = qualified (categorical), false = quantified (numeric) */
@@ -48,11 +50,11 @@ export interface StructuredAspect {
   /** Unit of measure name (quantified aspects only, e.g. "cm") */
   unitName?: string;
   /** Unit of measure UID (quantified aspects only) */
-  unitUid?: number;
+  unitUid?: Uid;
   /** Qualification name (qualified aspects only, e.g. "blue") */
   qualificationName?: string;
   /** Qualification UID (qualified aspects only) */
-  qualificationUid?: number;
+  qualificationUid?: Uid;
 }
 
 /**
@@ -69,14 +71,14 @@ export interface StructuredAspect {
  *
  * @example
  * const aspects = await getAspects(ctx, tableUid);
- * const widthAspects = await getAspects(ctx, tableUid, { kindUid: 550464 });
+ * const widthAspects = await getAspects(ctx, tableUid, { kindUid: '550464' });
  */
 /**
  * Well-known top-level UIDs to exclude when extracting aspect kind UID from taxonomy
  */
-const TOP_LEVEL_UIDS = new Set([
-  730000,  // ANYTHING
-  790229,  // ASPECT
+const TOP_LEVEL_UIDS = new Set<Uid>([
+  '730000',  // ANYTHING
+  '790229',  // ASPECT
 ]);
 
 /**
@@ -85,7 +87,7 @@ const TOP_LEVEL_UIDS = new Set([
  * Filters out well-known top-level UIDs (ANYTHING, ASPECT) and returns the
  * last remaining entry, which is typically the most specific kind.
  */
-function extractKindUid(taxonomy: number[]): number {
+function extractKindUid(taxonomy: Uid[]): Uid {
   const specific = taxonomy.filter((uid) => !TOP_LEVEL_UIDS.has(uid));
   return specific.length > 0
     ? specific[specific.length - 1]
@@ -118,7 +120,7 @@ function extractKindUid(taxonomy: number[]): number {
  */
 export async function getAspectsStructured(
   ctx: AspectOperationsContext,
-  objectUid: number
+  objectUid: Uid
 ): Promise<StructuredAspect[]> {
   const spec = {
     aspects: {
@@ -126,7 +128,7 @@ export async function getAspectsStructured(
       _array: true,
       name: { _field: 'rh_object_name' },
       kind: {
-        _via: IS_CLASSIFIED_AS as number,
+        _via: IS_CLASSIFIED_AS as Uid,
         name: { _field: 'rh_object_name' },
       },
       value: {
@@ -151,7 +153,7 @@ export async function getAspectsStructured(
   return aspects.map((aspect) => {
     // Kind info from IS_CLASSIFIED_AS traversal
     const kindData = aspect.kind as EntityData | undefined;
-    const kindUid = kindData?._uid as number ?? extractKindUid((aspect._taxonomy || []) as number[]);
+    const kindUid = kindData?._uid as Uid ?? extractKindUid((aspect._taxonomy || []) as Uid[]);
     const kindName = extractFieldValue(kindData?.name) || extractFieldValue(aspect.name) || '';
 
     const qualification = aspect.qualification as EntityData | undefined;
@@ -185,7 +187,7 @@ export async function getAspectsStructured(
       const rawUomUid = typeof valueData.uom_uid === 'object' && valueData.uom_uid !== null
         ? (valueData.uom_uid as any).value
         : valueData.uom_uid;
-      result.unitUid = typeof rawUomUid === 'number' ? rawUomUid : undefined;
+      result.unitUid = isUid(rawUomUid) ? rawUomUid : undefined;
     }
 
     return result;
@@ -196,7 +198,7 @@ export async function getAspectsStructured(
  * Extract a scalar value from a Portal Pull API V2 field.
  *
  * Fields come back as either:
- *   - `{ _factUid: number, value: string }` (standard Pull V2 wrapper)
+ *   - `{ _factUid: Uid, value: string }` (standard Pull V2 wrapper)
  *   - A plain string (in some contexts)
  *   - null/undefined
  */

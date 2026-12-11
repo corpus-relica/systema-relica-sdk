@@ -15,12 +15,12 @@ import {
 import { RelicaBackendSDK } from '../core/backend-sdk';
 import { TEST_USER_TOKEN } from './fixtures/entities';
 
-const OBJECT_UID = 770001;
+const OBJECT_UID = '770001';
 
 const SPEC: EntitySpec = {
   name: { _field: 'rh_object_name' },
   aspects: {
-    _via: 770002,
+    _via: '770002',
     _array: true,
     name: { _field: 'rh_object_name' },
   },
@@ -31,8 +31,8 @@ const ENTITY: EntityData = {
   _taxonomy: [],
   name: { value: 'TestPump' } as any,
   aspects: [
-    { _uid: 770010, name: { value: 'width' } as any } as any,
-    { _uid: 770011, name: { value: 'height' } as any } as any,
+    { _uid: '770010', name: { value: 'width' } as any } as any,
+    { _uid: '770011', name: { value: 'height' } as any } as any,
   ],
 } as any;
 
@@ -87,7 +87,7 @@ describe('RelicaBackendSDK.pull()', () => {
       createTestPubSubAdapter()
     ).withToken(TEST_USER_TOKEN);
 
-    await expect(sdk.pull(999999, SPEC)).rejects.toThrow(
+    await expect(sdk.pull('999999', SPEC)).rejects.toThrow(
       /Entity 999999 not found/
     );
   });

@@ -16,12 +16,13 @@ import {
 import { DomainOperations, WriteResult, returnedUidOf } from '../base/domain-operations';
 
 /** Date (550571): a calendar day; its individuals' UIDs are the day, 20261013. */
-const DATE_KIND = 550571;
+const DATE_KIND = '550571';
 
 /** Period in time (2064). */
-const PERIOD_IN_TIME_KIND = 2064;
+const PERIOD_IN_TIME_KIND = '2064';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
 import { extractResolvedEntities, mapResolvedToEntityData } from '../../utils/resolved-mapper';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * Occurrence domain operation class
@@ -35,7 +36,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @example
    * const kinds = await sdk.occurrences.getKinds();
-   * // [{ lh_object_uid: 200001, lh_object_name: 'startup event', ... }, ...]
+   * // [{ lh_object_uid: '200001', lh_object_name: 'startup event', ... }, ...]
    */
   async getKinds(): Promise<any[]> {
     const response = await this.portal.subtypes(
@@ -55,7 +56,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @example
    * const results = await sdk.occurrences.searchKinds('startup');
-   * // [{ lh_object_uid: 200001, lh_object_name: 'startup event', ... }]
+   * // [{ lh_object_uid: '200001', lh_object_name: 'startup event', ... }]
    */
   async searchKinds(term: string, options?: SearchKindsOptions): Promise<any[]> {
     const query = `?1 > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.OCCURRENCE}`;
@@ -86,7 +87,7 @@ export class OccurrenceOperations extends DomainOperations {
    * For richer shapes (participants, information), fetch the base entity and
    * follow up with domain methods like `sdk.occurrences.getParticipants(uid)`.
    */
-  async getEvent(uid: number): Promise<EntityData> {
+  async getEvent(uid: Uid): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
     const entity = response.entities?.[0];
@@ -104,7 +105,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @returns Occurrence entity data
    * @throws Error if occurrence not found or not an Occurrence instance
    */
-  async getOccurrence(uid: number): Promise<EntityData> {
+  async getOccurrence(uid: Uid): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
     const entity = response.entities?.[0];
@@ -146,8 +147,8 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async createOccurrence(
     name: string,
-    kindUid: number = QuintessentialTypes.OCCURRENCE
-  ): Promise<number> {
+    kindUid: Uid = QuintessentialTypes.OCCURRENCE
+  ): Promise<Uid> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { name, kindUid };
 
@@ -184,10 +185,10 @@ export class OccurrenceOperations extends DomainOperations {
    * @returns Object containing the created fact UIDs
    */
   async setOccurrencePeriod(
-    occurrenceUid: number,
+    occurrenceUid: Uid,
     beginMs: number,
     endMs: number
-  ): Promise<{ factUids: number[] }> {
+  ): Promise<{ factUids: Uid[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { beginMs, endMs };
 
@@ -217,9 +218,9 @@ export class OccurrenceOperations extends DomainOperations {
    * @returns Object containing the created fact UIDs
    */
   async setOccurrencePoint(
-    occurrenceUid: number,
+    occurrenceUid: Uid,
     atMs: number
-  ): Promise<{ factUids: number[] }> {
+  ): Promise<{ factUids: Uid[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
 
@@ -245,7 +246,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @param month - 1–12
    * @returns The created fact UID(s); none when it was already dated so
    */
-  async setDate(occurrenceUid: number, year: number, month: number, day: number): Promise<WriteResult> {
+  async setDate(occurrenceUid: Uid, year: number, month: number, day: number): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'setDate', { year, month, day });
     return { factUids: result.createdFacts ?? [] };
   }
@@ -256,7 +257,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @param month - 1–12
    */
-  async findOrCreateDate(year: number, month: number, day: number): Promise<number> {
+  async findOrCreateDate(year: number, month: number, day: number): Promise<Uid> {
     const result = await this.invokeWrite(DATE_KIND, 'findOrCreateDate', { year, month, day });
     const dateUid = returnedUidOf(result, 'date');
     if (dateUid == null) {
@@ -271,7 +272,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @returns The new period's UID
    */
-  async openPeriod(beginMs: number): Promise<number> {
+  async openPeriod(beginMs: number): Promise<Uid> {
     const result = await this.invokeWrite(PERIOD_IN_TIME_KIND, 'openPeriod', { beginMs });
     const periodUid = returnedUidOf(result, 'period');
     if (periodUid == null) {
@@ -286,7 +287,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @returns The created fact UID(s); none when it was already closed
    */
-  async closePeriod(periodUid: number, endMs: number): Promise<WriteResult> {
+  async closePeriod(periodUid: Uid, endMs: number): Promise<WriteResult> {
     const result = await this.invokeWrite(periodUid, 'closePeriod', { endMs });
     return { factUids: result.createdFacts ?? [] };
   }
@@ -310,10 +311,10 @@ export class OccurrenceOperations extends DomainOperations {
    */
   async createEvent(data: {
     name: string;
-    kindUid?: number;
+    kindUid?: Uid;
     startMs?: number;
     endMs?: number;
-    participants?: number[];
+    participants?: Uid[];
     /** @deprecated Not supported by the atomic composition; retained for back-compat signature only. */
     note?: string;
   }): Promise<EntityData> {
@@ -366,10 +367,10 @@ export class OccurrenceOperations extends DomainOperations {
    * @returns Object containing the created fact UIDs
    */
   async addInvolvement(
-    occurrenceUid: number,
-    objectUid: number,
-    involvementRelUid: number
-  ): Promise<{ factUids: number[] }> {
+    occurrenceUid: Uid,
+    objectUid: Uid,
+    involvementRelUid: Uid
+  ): Promise<{ factUids: Uid[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { objectUid, involvementRelUid };
 
@@ -401,9 +402,9 @@ export class OccurrenceOperations extends DomainOperations {
    *   when there was none (systema-relica#1343)
    */
   async removeInvolvement(
-    occurrenceUid: number,
-    objectUid: number,
-    involvementRelUid: number
+    occurrenceUid: Uid,
+    objectUid: Uid,
+    involvementRelUid: Uid
   ): Promise<RemoveResult> {
     return this.invokeRemove(
       occurrenceUid,
@@ -422,9 +423,9 @@ export class OccurrenceOperations extends DomainOperations {
    * @returns The facts written, as `addInvolvement` answers them
    */
   async addParticipant(
-    occurrenceUid: number,
-    participantUid: number
-  ): Promise<{ factUids: number[] }> {
+    occurrenceUid: Uid,
+    participantUid: Uid
+  ): Promise<{ factUids: Uid[] }> {
     return this.addInvolvement(occurrenceUid, participantUid, INVOLVEMENT_AS_PARTICIPANT);
   }
 
@@ -442,8 +443,8 @@ export class OccurrenceOperations extends DomainOperations {
    * @returns The participation facts removed; empty when there was none
    */
   async removeParticipant(
-    occurrenceUid: number,
-    participantUid: number
+    occurrenceUid: Uid,
+    participantUid: Uid
   ): Promise<RemoveResult> {
     return this.removeInvolvement(occurrenceUid, participantUid, INVOLVEMENT_AS_PARTICIPANT);
   }
@@ -454,7 +455,7 @@ export class OccurrenceOperations extends DomainOperations {
    * Invokes the `getParticipants` method runtime — returns entities linked
    * by `INVOLVEMENT_AS_PARTICIPANT` (5644).
    */
-  async getParticipants(occurrenceUid: number): Promise<EntityData[]> {
+  async getParticipants(occurrenceUid: Uid): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
 
     const response = await this.portal.invokeMethod(token, occurrenceUid, 'getParticipants', {});
@@ -474,7 +475,7 @@ export class OccurrenceOperations extends DomainOperations {
    * const meetingKind = await sdk.occurrences.getKind(1000000022);
    * console.log(meetingKind.name); // "Meeting"
    */
-  async getKind(kindUid: number): Promise<EntityData> {
+  async getKind(kindUid: Uid): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
     const entity = response.entities?.[0];
@@ -519,7 +520,7 @@ export class OccurrenceOperations extends DomainOperations {
    * const firstPage = await sdk.occurrences.getByKind(MEETING_KIND_UID, { limit: 10 });
    */
   async getByKind(
-    kindUid: number,
+    kindUid: Uid,
     options?: { limit?: number; offset?: number }
   ): Promise<EntityData[]> {
     return this.sdk.getByKind({
@@ -551,9 +552,9 @@ export class OccurrenceOperations extends DomainOperations {
    * await sdk.occurrences.setOccurrenceBegin(eventUid, Date.now());
    */
   async setOccurrenceBegin(
-    uid: number,
+    uid: Uid,
     atMs: number
-  ): Promise<{ factUids: number[] }> {
+  ): Promise<{ factUids: Uid[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
 
@@ -579,9 +580,9 @@ export class OccurrenceOperations extends DomainOperations {
    * await sdk.occurrences.setOccurrenceEnd(eventUid, Date.now());
    */
   async setOccurrenceEnd(
-    uid: number,
+    uid: Uid,
     atMs: number
-  ): Promise<{ factUids: number[] }> {
+  ): Promise<{ factUids: Uid[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { atMs };
 
@@ -615,7 +616,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @param uid - UID of the occurrence (`getPeriod` is on Occurrence only)
    * @returns Flat array of hydrated entities (period + endpoints + values)
    */
-  async getPeriod(uid: number): Promise<EntityData[]> {
+  async getPeriod(uid: Uid): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, uid, 'getPeriod', {});
     return extractResolvedEntities(response);
@@ -632,7 +633,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @param uid - UID of the occurrence
    * @returns Flat array of hydrated entities (point + value)
    */
-  async getPoint(uid: number): Promise<EntityData[]> {
+  async getPoint(uid: Uid): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, uid, 'getPoint', {});
     return extractResolvedEntities(response);
@@ -651,7 +652,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @param occurrenceUid - UID of the occurrence
    * @returns The states and occurrences it caused
    */
-  async getEffects(occurrenceUid: number): Promise<EntityData[]> {
+  async getEffects(occurrenceUid: Uid): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, occurrenceUid, 'getEffects', {});
     return extractResolvedEntities(response);
@@ -663,7 +664,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @returns The created fact UID(s)
    */
-  async causeBeginOf(occurrenceUid: number, stateUid: number): Promise<WriteResult> {
+  async causeBeginOf(occurrenceUid: Uid, stateUid: Uid): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'causeBeginOf', { stateUid }, [stateUid]);
     return { factUids: result.createdFacts ?? [] };
   }
@@ -674,7 +675,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @returns The created fact UID(s)
    */
-  async causeEndOf(occurrenceUid: number, stateUid: number): Promise<WriteResult> {
+  async causeEndOf(occurrenceUid: Uid, stateUid: Uid): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'causeEndOf', { stateUid }, [stateUid]);
     return { factUids: result.createdFacts ?? [] };
   }
@@ -689,7 +690,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @param stateUid - UID of the state whose beginning it no longer causes
    * @returns The facts removed; empty when there was no such cause
    */
-  async removeCauseBeginOf(occurrenceUid: number, stateUid: number): Promise<RemoveResult> {
+  async removeCauseBeginOf(occurrenceUid: Uid, stateUid: Uid): Promise<RemoveResult> {
     return this.invokeRemove(occurrenceUid, 'removeCauseBeginOf', { stateUid }, stateUid);
   }
 
@@ -703,7 +704,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @param stateUid - UID of the state whose end it no longer causes
    * @returns The facts removed; empty when there was no such cause
    */
-  async removeCauseEndOf(occurrenceUid: number, stateUid: number): Promise<RemoveResult> {
+  async removeCauseEndOf(occurrenceUid: Uid, stateUid: Uid): Promise<RemoveResult> {
     return this.invokeRemove(occurrenceUid, 'removeCauseEndOf', { stateUid }, stateUid);
   }
 
@@ -721,7 +722,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @returns The created fact UID(s)
    */
-  async occursBefore(occurrenceUid: number, successorUid: number): Promise<WriteResult> {
+  async occursBefore(occurrenceUid: Uid, successorUid: Uid): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'occursBefore', { successorUid }, [successorUid]);
     return { factUids: result.createdFacts ?? [] };
   }
@@ -732,7 +733,7 @@ export class OccurrenceOperations extends DomainOperations {
    *
    * @returns The created fact UID(s)
    */
-  async occursAfter(occurrenceUid: number, predecessorUid: number): Promise<WriteResult> {
+  async occursAfter(occurrenceUid: Uid, predecessorUid: Uid): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'occursAfter', { predecessorUid }, [predecessorUid]);
     return { factUids: result.createdFacts ?? [] };
   }
@@ -743,7 +744,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @param uid - UID of the occurrence
    * @returns Array of successor occurrence entities
    */
-  async getSuccessorOccurrences(uid: number): Promise<EntityData[]> {
+  async getSuccessorOccurrences(uid: Uid): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(
       token,
@@ -760,7 +761,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @param uid - UID of the occurrence
    * @returns Array of predecessor occurrence entities
    */
-  async getPredecessorOccurrences(uid: number): Promise<EntityData[]> {
+  async getPredecessorOccurrences(uid: Uid): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(
       token,
@@ -794,8 +795,8 @@ export class OccurrenceOperations extends DomainOperations {
    * @throws Error if involvementRelUid is missing
    */
   async getInvolvements(
-    occurrenceUid: number,
-    involvementRelUid: number
+    occurrenceUid: Uid,
+    involvementRelUid: Uid
   ): Promise<EntityData[]> {
     if (involvementRelUid == null) {
       throw new Error(
@@ -831,8 +832,8 @@ export class OccurrenceOperations extends DomainOperations {
    * @throws Error if involvementRelUid is missing
    */
   async getOccurrencesFor(
-    objectUid: number,
-    involvementRelUid: number
+    objectUid: Uid,
+    involvementRelUid: Uid
   ): Promise<EntityData[]> {
     if (involvementRelUid == null) {
       throw new Error(
@@ -864,7 +865,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @param targetUid - The occurrence it triggers
    * @returns The created fact UID(s)
    */
-  async isTriggeringOf(triggerUid: number, targetUid: number): Promise<WriteResult> {
+  async isTriggeringOf(triggerUid: Uid, targetUid: Uid): Promise<WriteResult> {
     const result = await this.invokeWrite(triggerUid, 'isTriggeringOf', { targetUid }, [targetUid]);
     return { factUids: result.createdFacts ?? [] };
   }
@@ -877,7 +878,7 @@ export class OccurrenceOperations extends DomainOperations {
    * @param triggerUid - What triggers it
    * @returns The created fact UID(s)
    */
-  async isTriggeredBy(occurrenceUid: number, triggerUid: number): Promise<WriteResult> {
+  async isTriggeredBy(occurrenceUid: Uid, triggerUid: Uid): Promise<WriteResult> {
     const result = await this.invokeWrite(occurrenceUid, 'isTriggeredBy', { triggerUid }, [triggerUid]);
     return { factUids: result.createdFacts ?? [] };
   }

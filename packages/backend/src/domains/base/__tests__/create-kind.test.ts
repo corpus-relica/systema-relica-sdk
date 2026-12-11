@@ -15,13 +15,14 @@ import {
 import { MockPortalConfig } from '../../../adapters/__mocks__/portal-adapter.mock';
 import { IBackendSDK, RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const NEW_KIND = 1900000100;
-const SUPERTYPE = 1900000200;
+const NEW_KIND = '1900000100';
+const SUPERTYPE = '1900000200';
 
 type KindMaker = { createKind(data: CreateKindInput): Promise<EntityData> };
 
-const CATEGORIES: Array<[string, (sdk: IBackendSDK) => KindMaker, number, string]> = [
+const CATEGORIES: Array<[string, (sdk: IBackendSDK) => KindMaker, Uid, string]> = [
   ['physicalObjectOps', (sdk) => sdk.physicalObjectOps, QuintessentialTypes.PHYSICAL_OBJECT, 'physical object'],
   ['aspects', (sdk) => sdk.aspects, QuintessentialTypes.ASPECT, 'aspect'],
   ['occurrences', (sdk) => sdk.occurrences, QuintessentialTypes.OCCURRENCE, 'occurrence'],
@@ -30,7 +31,7 @@ const CATEGORIES: Array<[string, (sdk: IBackendSDK) => KindMaker, number, string
   ['relations', (sdk) => sdk.relations, QuintessentialTypes.RELATION, 'relation'],
 ];
 
-function kind(uid: number, name: string, taxonomy: number[]): EntityData {
+function kind(uid: Uid, name: string, taxonomy: Uid[]): EntityData {
   return { _uid: uid, name: { value: name }, _taxonomy: [uid, ...taxonomy] };
 }
 
@@ -51,7 +52,7 @@ describe.each(CATEGORIES)('%s.createKind() under a supertype', (_name, ops, cate
         [SUPERTYPE]: kind(SUPERTYPE, 'supertype', [categoryUid, QuintessentialTypes.ANYTHING]),
         [NEW_KIND]: newKind,
       },
-      invokeMethodResults: { createKind: { createdFacts: [99001], entityUid: NEW_KIND } },
+      invokeMethodResults: { createKind: { createdFacts: ['99001'], entityUid: NEW_KIND } },
     });
 
     const result = await ops(sdk).createKind({ name: 'new kind', supertypeUid: SUPERTYPE, description: 'that is new' });
@@ -64,14 +65,14 @@ describe.each(CATEGORIES)('%s.createKind() under a supertype', (_name, ops, cate
       [NEW_KIND, 'getEntity'],
     ]);
     expect(calls[1].args[3]).toEqual({ name: 'new kind', supertypeUid: SUPERTYPE, description: 'that is new' });
-    expect(calls[1].args[5]).toEqual({ collectionUid: 100 });
+    expect(calls[1].args[5]).toEqual({ collectionUid: '100' });
     expect(invalidate).toHaveBeenCalledWith(SUPERTYPE);
   });
 
   it('puts the kind under the top kind when no supertype is given, without reading it', async () => {
     const { portal, sdk } = setup({
       pullData: { [NEW_KIND]: newKind },
-      invokeMethodResults: { createKind: { createdFacts: [99001], entityUid: NEW_KIND } },
+      invokeMethodResults: { createKind: { createdFacts: ['99001'], entityUid: NEW_KIND } },
     });
 
     await ops(sdk).createKind({ name: 'new kind' });
@@ -108,7 +109,7 @@ describe('createKind() — answers and refusals', () => {
       pullData: { [NEW_KIND]: newKind },
       invokeMethodResults: {
         createKind: {
-          createdFacts: [99001],
+          createdFacts: ['99001'],
           returnMap: { newKind: { uid: NEW_KIND, quintType: 'physicalObject', nature: 'kind', model: newKind } },
         },
       },

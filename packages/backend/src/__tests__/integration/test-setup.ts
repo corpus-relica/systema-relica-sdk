@@ -12,6 +12,7 @@ import { PortalClient } from '../../adapters/portal-client';
 import {
   IS_CLASSIFIED_AS,
 } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 const PORTAL_API_URL = process.env.PORTAL_API_URL || 'http://localhost:2204';
 const TEST_USERNAME = process.env.TEST_USER_USERNAME || 'HugoEbris';
@@ -83,7 +84,7 @@ export class IntegrationTestClient {
    */
   async persist(request: { drafts: any[] }): Promise<{
     success: boolean;
-    created: Array<{ lh_object_uid: number }>;
+    created: Array<{ lh_object_uid: Uid }>;
   }> {
     this.ensureAuthenticated();
 
@@ -100,9 +101,9 @@ export class IntegrationTestClient {
   /**
    * Delete entities by UIDs
    */
-  async deleteEntities(request: { uids: number[] }): Promise<{
+  async deleteEntities(request: { uids: Uid[] }): Promise<{
     success: boolean;
-    deletedUids: number[];
+    deletedUids: Uid[];
   }> {
     this.ensureAuthenticated();
 
@@ -121,7 +122,7 @@ export class IntegrationTestClient {
    *
    * Fetches an entity and its related data according to the spec.
    */
-  async pull(rootUid: number, spec?: any): Promise<any> {
+  async pull(rootUid: Uid, spec?: any): Promise<any> {
     this.ensureAuthenticated();
 
     const response = await this.client.modelPull(this.token!, rootUid, spec);
@@ -138,9 +139,9 @@ export class IntegrationTestClient {
    * Create a relationship between two entities
    */
   async relate(
-    lhUid: number,
-    relTypeUid: number,
-    rhUid: number
+    lhUid: Uid,
+    relTypeUid: Uid,
+    rhUid: Uid
   ): Promise<any> {
     this.ensureAuthenticated();
 
@@ -162,9 +163,9 @@ export class IntegrationTestClient {
    * Remove a relationship between two entities
    */
   async unrelate(
-    lhUid: number,
-    relTypeUid: number,
-    rhUid: number
+    lhUid: Uid,
+    relTypeUid: Uid,
+    rhUid: Uid
   ): Promise<any> {
     this.ensureAuthenticated();
 
@@ -213,7 +214,7 @@ export type PortalAPITestClient = IntegrationTestClient;
  * Entity creation specification
  */
 export interface TestEntitySpec {
-  kind: number; // Kind UID (e.g., 730044 for PHYSICAL_OBJECT)
+  kind: Uid; // Kind UID (e.g., 730044 for PHYSICAL_OBJECT)
   name: string; // Entity name
   aspects?: Record<string, any>; // Optional aspects to create with entity
 }
@@ -222,9 +223,9 @@ export interface TestEntitySpec {
  * Created entity result
  */
 export interface CreatedEntity {
-  uid: number;
+  uid: Uid;
   name: string;
-  kind: number;
+  kind: Uid;
 }
 
 /**
@@ -261,7 +262,7 @@ export async function createTestEntities(
         ...(spec.aspects && { _aspects: spec.aspects }),
       },
       payload: {
-        _uid: 1, // Temp UID for scaffold
+        _uid: '1', // Temp UID for scaffold
         name: spec.name,
         ...(spec.aspects && { _aspects: spec.aspects }),
       },
@@ -304,7 +305,7 @@ export async function createTestEntities(
  */
 export async function cleanupTestEntities(
   portalClient: IntegrationTestClient,
-  uids: number[]
+  uids: Uid[]
 ): Promise<void> {
   if (uids.length === 0) {
     return;
@@ -327,7 +328,7 @@ class TestCacheAdapter {
     this.cache.set(key, value);
   }
 
-  async invalidate(entityUid: number): Promise<void> {
+  async invalidate(entityUid: Uid): Promise<void> {
     // Match legacy keys (`entity:{uid}:...`) and scoped keys, which end in
     // the UID (`...:entity:{uid}`), but not a longer UID (`entity:{uid}7`).
     const pattern = new RegExp(`(^|:)entity:${entityUid}(:|$)`);

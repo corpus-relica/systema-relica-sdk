@@ -13,13 +13,14 @@ import {
 } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const DESK_UID = 40001;
-const OFFICE_UID = 40002;
-const BUILDING_UID = 40003;
-const CHAIR_UID = 40004;
+const DESK_UID = '40001';
+const OFFICE_UID = '40002';
+const BUILDING_UID = '40003';
+const CHAIR_UID = '40004';
 
-function mockResolved(uid: number, name: string, taxonomy: number[] = []): ResolvedEntity {
+function mockResolved(uid: Uid, name: string, taxonomy: Uid[] = []): ResolvedEntity {
   return {
     uid,
     quintType: 'physicalObject',
@@ -28,24 +29,24 @@ function mockResolved(uid: number, name: string, taxonomy: number[] = []): Resol
   };
 }
 
-function locatedFact(factUid: number, locationUid: number): ResolvedFact {
+function locatedFact(factUid: Uid, locationUid: Uid): ResolvedFact {
   return {
     _factUid: factUid,
     lh: { _uid: DESK_UID, name: 'desk' },
-    rel: { _uid: 5138, name: 'is located in' },
+    rel: { _uid: '5138', name: 'is located in' },
     rh: { _uid: locationUid, name: 'place' },
   };
 }
 
 function resolvedResponse(entities: ResolvedEntity[]) {
-  return { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] };
+  return { createdFacts: [] as Uid[], deletedFacts: [] as Uid[], entities, facts: [] };
 }
 
 describe('PhysicalObjectOperations - Location Operations', () => {
   describe('locate()', () => {
     it('should call portal.invokeMethod with correct arguments', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { createdFacts: [90006] },
+        invokeMethodResult: { createdFacts: ['90006'] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -57,8 +58,8 @@ describe('PhysicalObjectOperations - Location Operations', () => {
       expect(calls[0].args[1]).toBe(DESK_UID);
       expect(calls[0].args[2]).toBe('locate');
       expect(calls[0].args[3]).toEqual({ locationUid: OFFICE_UID });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
-      expect(result.factUid).toBe(90006);
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
+      expect(result.factUid).toBe('90006');
     });
   });
 
@@ -119,12 +120,12 @@ describe('PhysicalObjectOperations - Location Operations', () => {
     });
 
     it('should filter by kindUid', async () => {
-      const DESK_KIND = 500001;
+      const DESK_KIND = '500001';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getLocated: resolvedResponse([
             mockResolved(DESK_UID, 'Desk', [DESK_KIND]),
-            mockResolved(CHAIR_UID, 'Chair', [500002]),
+            mockResolved(CHAIR_UID, 'Chair', ['500002']),
           ]),
         },
       });
@@ -195,7 +196,7 @@ describe('PhysicalObjectOperations - Location Operations', () => {
   describe('removeFromLocation()', () => {
     it('should call invokeMethod with removeFromLocation and locationUid', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { deletedFacts: [90006] },
+        invokeMethodResult: { deletedFacts: ['90006'] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -210,9 +211,9 @@ describe('PhysicalObjectOperations - Location Operations', () => {
     });
 
     it('answers the location fact it removed (systema-relica#1343)', async () => {
-      const fact = locatedFact(90006, OFFICE_UID);
+      const fact = locatedFact('90006', OFFICE_UID);
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { deletedFacts: [90006], returnMap: { removed: [fact] } },
+        invokeMethodResult: { deletedFacts: ['90006'], returnMap: { removed: [fact] } },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -235,8 +236,8 @@ describe('PhysicalObjectOperations - Location Operations', () => {
 
   describe('unlocate()', () => {
     it('removes each location getLocation answers, and answers all the facts removed', async () => {
-      const officeFact = locatedFact(90007, OFFICE_UID);
-      const buildingFact = locatedFact(90008, BUILDING_UID);
+      const officeFact = locatedFact('90007', OFFICE_UID);
+      const buildingFact = locatedFact('90008', BUILDING_UID);
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getLocation: resolvedResponse([mockResolved(OFFICE_UID, 'office'), mockResolved(BUILDING_UID, 'building')]),

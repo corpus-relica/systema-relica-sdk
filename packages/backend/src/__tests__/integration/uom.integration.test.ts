@@ -51,7 +51,7 @@ describe('UOM Integration Tests', () => {
       // Check first UOM has correct shape
       const firstUom = uoms[0];
       expect(firstUom).toBeDefined();
-      expect(typeof firstUom.uid).toBe('number');
+      expect(typeof firstUom.uid).toBe('string');
       expect(typeof firstUom.name).toBe('string');
       // description is optional
       if (firstUom.description !== undefined) {

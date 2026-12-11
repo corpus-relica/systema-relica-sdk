@@ -15,10 +15,10 @@ import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
 /** Test UIDs */
-const PO_UID = 10001;
-const STATE_KIND_UID = 790124; // hypothetical "running" state kind
-const MOCK_STATE_UID = 87001;
-const MOCK_FACT_UIDS = [77001, 77002];
+const PO_UID = '10001';
+const STATE_KIND_UID = '790124'; // hypothetical "running" state kind
+const MOCK_STATE_UID = '87001';
+const MOCK_FACT_UIDS = ['77001', '77002'];
 
 describe('PhysicalObjectOperations - State Lifecycle', () => {
   function createSdk() {
@@ -52,7 +52,7 @@ describe('PhysicalObjectOperations - State Lifecycle', () => {
       expect(methodName).toBe('enterState');
       expect(params.stateKindUid).toBe(STATE_KIND_UID);
       expect(params.collectionUid).toBeUndefined();
-      expect(options).toEqual({ collectionUid: 100 });
+      expect(options).toEqual({ collectionUid: '100' });
 
       expect(result.stateUid).toBe(MOCK_STATE_UID);
       expect(result.factUids).toEqual(MOCK_FACT_UIDS);
@@ -80,7 +80,7 @@ describe('PhysicalObjectOperations - State Lifecycle', () => {
       expect(params.beginAtMs).toBe(BEGIN_AT);
       expect(params.timeUnit).toBeUndefined();
       expect(params.collectionUid).toBeUndefined();
-      expect(options).toEqual({ collectionUid: 100 });
+      expect(options).toEqual({ collectionUid: '100' });
 
       expect(result.stateUid).toBe(MOCK_STATE_UID);
     });

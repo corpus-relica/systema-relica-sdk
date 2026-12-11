@@ -15,8 +15,8 @@ describe('InformationOperations — kind discovery', () => {
   describe('getKinds()', () => {
     it('returns all subtypes of INFORMATION', async () => {
       const subtypesFacts = [
-        { lh_object_uid: 490211, lh_object_name: 'document' },
-        { lh_object_uid: 490212, lh_object_name: 'note' },
+        { lh_object_uid: '490211', lh_object_name: 'document' },
+        { lh_object_uid: '490212', lh_object_name: 'note' },
       ];
 
       const mockPortal = createTestPortalClient({
@@ -31,13 +31,13 @@ describe('InformationOperations — kind discovery', () => {
       const result = await sdk.information.getKinds();
 
       expect(result).toHaveLength(2);
-      expect(result[0].lh_object_uid).toBe(490211);
+      expect(result[0].lh_object_uid).toBe('490211');
 
       const calls = mockPortal.getCallsTo('subtypes');
       expect(calls).toHaveLength(1);
       expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
       expect(calls[0].args[1]).toBe(QuintessentialTypes.INFORMATION);
-      expect(calls[0].args[1]).toBe(970002);
+      expect(calls[0].args[1]).toBe('970002');
     });
 
     it('returns empty array when no subtypes exist', async () => {
@@ -57,7 +57,7 @@ describe('InformationOperations — kind discovery', () => {
 
   describe('searchKinds()', () => {
     it('issues a GEL specialization query scoped to INFORMATION', async () => {
-      const facts = [{ lh_object_uid: 490211, lh_object_name: 'document' }];
+      const facts = [{ lh_object_uid: '490211', lh_object_name: 'document' }];
       const mockPortal = createTestPortalClient({});
       jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
         success: true,
@@ -122,16 +122,16 @@ describe('InformationOperations — kind discovery', () => {
   describe('createKind()', () => {
     it('calls invokeMethod with correct createKind params', async () => {
       const createdKind = {
-        _uid: 490215,
+        _uid: '490215',
         name: { value: 'specification' },
         description: { value: 'Document prescribing requirements' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.INFORMATION, 490215],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.INFORMATION, '490215'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [490215]: createdKind },
+        pullData: { ['490215']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99001], entityUid: 490215 },
+          createKind: { createdFacts: ['99001'], entityUid: '490215' },
         },
       });
 
@@ -147,7 +147,7 @@ describe('InformationOperations — kind discovery', () => {
       });
 
       expect(result).toEqual(createdKind);
-      expect(result._uid).toBe(490215);
+      expect(result._uid).toBe('490215');
 
       const calls = mockPortal.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(2);
@@ -158,20 +158,20 @@ describe('InformationOperations — kind discovery', () => {
         supertypeUid: QuintessentialTypes.INFORMATION,
         description: 'Document prescribing requirements',
       });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
     });
 
     it('omits description when not provided', async () => {
       const createdKind = {
-        _uid: 490216,
+        _uid: '490216',
         name: { value: 'note' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.INFORMATION, 490216],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.INFORMATION, '490216'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [490216]: createdKind },
+        pullData: { ['490216']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99002], entityUid: 490216 },
+          createKind: { createdFacts: ['99002'], entityUid: '490216' },
         },
       });
 
@@ -203,15 +203,15 @@ describe('InformationOperations — kind discovery', () => {
 
     it('dispatches on INFORMATION quintessential type (970002)', async () => {
       const createdKind = {
-        _uid: 490217,
+        _uid: '490217',
         name: { value: 'test-doc-kind' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.INFORMATION, 490217],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.INFORMATION, '490217'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [490217]: createdKind },
+        pullData: { ['490217']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99003], entityUid: 490217 },
+          createKind: { createdFacts: ['99003'], entityUid: '490217' },
         },
       });
 
@@ -224,9 +224,9 @@ describe('InformationOperations — kind discovery', () => {
       await sdk.information.createKind({ name: 'test-doc-kind' });
 
       const calls = mockPortal.getCallsTo('invokeMethod');
-      expect(calls[0].args[1]).toBe(970002);
+      expect(calls[0].args[1]).toBe('970002');
       expect(calls[0].args[2]).toBe('createKind');
-      expect(calls[0].args[3]).toHaveProperty('supertypeUid', 970002);
+      expect(calls[0].args[3]).toHaveProperty('supertypeUid', '970002');
     });
   });
 });

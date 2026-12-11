@@ -27,8 +27,8 @@ describe('Backend Auth Lifecycle Facade', () => {
         token_type: 'Bearer',
         expires_in: '3600',
         user: { id: 42, username: 'HugoEbris' },
-        defaultCollectionId: 100,
-        visibleCollections: [100, 101],
+        defaultCollectionId: '100',
+        visibleCollections: ['100', '101'],
         environmentId: 'env-a',
       },
     });
@@ -43,8 +43,8 @@ describe('Backend Auth Lifecycle Facade', () => {
     expect(result.refresh_token).toBe('refresh-token');
     expect(result.token_type).toBe('Bearer');
     expect(result.expires_in).toBe(3600);
-    expect(result.defaultCollectionId).toBe(100);
-    expect(result.visibleCollections).toEqual([100, 101]);
+    expect(result.defaultCollectionId).toBe('100');
+    expect(result.visibleCollections).toEqual(['100', '101']);
     expect(result.environmentId).toBe('env-a');
   });
 
@@ -81,8 +81,8 @@ describe('Backend Auth Lifecycle Facade', () => {
         refresh_token: 'switched-refresh-token',
         token_type: 'Bearer',
         expires_in: 1800,
-        defaultCollectionId: 101,
-        visibleCollections: [100, 101],
+        defaultCollectionId: '101',
+        visibleCollections: ['100', '101'],
         environmentId: 'env-b',
       },
     });
@@ -100,8 +100,8 @@ describe('Backend Auth Lifecycle Facade', () => {
     });
     expect(result.access_token).toBe('switched-access-token');
     expect(result.environmentId).toBe('env-b');
-    expect(result.defaultCollectionId).toBe(101);
-    expect(result.visibleCollections).toEqual([100, 101]);
+    expect(result.defaultCollectionId).toBe('101');
+    expect(result.visibleCollections).toEqual(['100', '101']);
   });
 
   it('throws typed invalid-response error when access_token is missing', async () => {

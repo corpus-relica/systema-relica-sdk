@@ -1,3 +1,4 @@
+import type { Uid } from './uid';
 /**
  * Collection Types (#185 §5)
  *
@@ -16,7 +17,7 @@
  *   to collections they don't own).
  */
 export interface CollectionInfo {
-  uid: number;
+  uid: Uid;
   name: string;
   description?: string | null;
   factCount?: number;
@@ -28,7 +29,7 @@ export interface CollectionInfo {
 
 /** A collection just created: the caller owns it, and it is private. */
 export interface CreatedCollection {
-  uid: number;
+  uid: Uid;
   name: string;
   description?: string | null;
 }
@@ -39,12 +40,12 @@ export interface CreatedCollection {
  * dropped.
  */
 export interface CollectionReferences {
-  uid: number;
+  uid: Uid;
   count: number;
   /** Up to 10 of them, lowest fact UID first. */
   examples: Array<{
-    fact_uid: number;
-    collection_uid: number | null;
+    fact_uid: Uid;
+    collection_uid: Uid | null;
     lh_object_name: string | null;
     rel_type_name: string | null;
     rh_object_name: string | null;
@@ -53,14 +54,14 @@ export interface CollectionReferences {
 
 /** An emptied collection: its facts are gone, the collection stays. */
 export interface CollectionEmptied {
-  uid: number;
+  uid: Uid;
   name: string;
   deletedFactCount: number;
 }
 
 /** A dropped collection and its facts. */
 export interface CollectionDropped {
-  deletedCollection: { uid: number; name: string };
+  deletedCollection: { uid: Uid; name: string };
   affectedFacts: { count: number; action: 'deleted' };
   /** True when it was the caller's default collection. */
   defaultCollectionCleared?: boolean;

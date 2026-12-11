@@ -29,7 +29,15 @@ import {
   IS_CHANGED_INTO,
   AuthenticationError,
   PortalRequestError,
-  ScalarKinds,
+  IS_CLASSIFIED_AS,
+  IS_QUALIFICATION_OF,
+  IS_QUALIFIED_AS,
+  HAS_ON_SCALE_AS_VALUE,
+  numberKindOf,
+  numberTextFor,
+  numberUidOf,
+  compareUids,
+  isUid,
   MethodInvokeOptions,
   MethodInvokeResult,
   DryRunResult,
@@ -67,28 +75,7 @@ import {
   ModellingOperations,
   ScaleOperations,
 } from '../domains';
-
-/**
- * Format a numeric value for the appropriate Gellish scalar kind.
- *
- * - RATIONAL_NUMBER (928234): 2 decimal places → "120.00", "3.10"
- * - INTEGER (920005): no decimals → "42", "120"
- * - Unknown scalar kind: passthrough as string
- */
-function formatNumericValue(value: any, scalarKindUid: number): string {
-  const num = Number(value);
-
-  if (scalarKindUid === ScalarKinds.RATIONAL_NUMBER) {
-    return isNaN(num) ? String(value) : num.toFixed(2);
-  }
-
-  if (scalarKindUid === ScalarKinds.INTEGER) {
-    return isNaN(num) ? String(value) : Math.round(num).toString();
-  }
-
-  // Unknown scalar kind — passthrough
-  return String(value);
-}
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 export interface PortalRequestContext {
   collectionContext?: CollectionContext;
@@ -155,8 +142,8 @@ export interface BackendAuthResult {
   token_type?: string;
   expires_in?: number;
   user?: BackendAuthUser;
-  defaultCollectionId?: number;
-  visibleCollections?: number[];
+  defaultCollectionId?: Uid;
+  visibleCollections?: Uid[];
   environmentId?: string;
   [key: string]: unknown;
 }
@@ -190,12 +177,12 @@ function isNoFactFound(response: { statusCode?: number; data?: any }): boolean {
 }
 
 export interface PortalAPIClient {
-  modelPull(userToken: string, rootUid: number, spec?: any, requestContext?: PortalRequestContext): Promise<any>;
-  classified(userToken: string, kindUid: number, requestContext?: PortalRequestContext): Promise<any>;
+  modelPull(userToken: string, rootUid: Uid, spec?: any, requestContext?: PortalRequestContext): Promise<any>;
+  classified(userToken: string, kindUid: Uid, requestContext?: PortalRequestContext): Promise<any>;
   modelScaffold(userToken: string, spec: any, data: any, requestContext?: PortalRequestContext): Promise<any>;
   modelPersist(userToken: string, facts: any[], requestContext?: PortalRequestContext): Promise<any>;
-  deleteEntities(userToken: string, uids: number[], requestContext?: PortalRequestContext): Promise<any>;
-  deleteFact(userToken: string, factUid: number, requestContext?: PortalRequestContext): Promise<any>;
+  deleteEntities(userToken: string, uids: Uid[], requestContext?: PortalRequestContext): Promise<any>;
+  deleteFact(userToken: string, factUid: Uid, requestContext?: PortalRequestContext): Promise<any>;
 
   /**
    * Create relationship fact between two entities
@@ -209,18 +196,18 @@ export interface PortalAPIClient {
    */
   relate(
     userToken: string,
-    lhUid: number,
-    relTypeUid: number,
-    rhUid: number,
+    lhUid: Uid,
+    relTypeUid: Uid,
+    rhUid: Uid,
     additionalFields?: Record<string, any>,
     requestContext?: PortalRequestContext
   ): Promise<{ success: boolean; data?: { success: boolean; fact?: Fact }; error?: string }>;
 
   unrelate(
     userToken: string,
-    lhUid: number,
-    relTypeUid: number,
-    rhUid: number,
+    lhUid: Uid,
+    relTypeUid: Uid,
+    rhUid: Uid,
     additionalFields?: Record<string, any>,
     requestContext?: PortalRequestContext
   ): Promise<any>;
@@ -236,7 +223,7 @@ export interface PortalAPIClient {
    * Get subtype relationships for an entity
    * Maps to GET /fact/subtypes?uid={uid}
    */
-  subtypes(userToken: string, kindUid: number, requestContext?: PortalRequestContext): Promise<any>;
+  subtypes(userToken: string, kindUid: Uid, requestContext?: PortalRequestContext): Promise<any>;
 
   /**
    * Execute a Gellish query
@@ -277,7 +264,7 @@ export interface PortalAPIClient {
    */
   invokeMethod(
     userToken: string,
-    entityUid: number,
+    entityUid: Uid,
     methodName: string,
     params?: Record<string, unknown>,
     requestContext?: PortalRequestContext,
@@ -301,14 +288,14 @@ export interface PortalAPIClient {
   /** GET /api/collections/:uid/references. */
   collectionReferences(
     userToken: string,
-    collectionUid: number,
+    collectionUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<CollectionReferences>;
 
   /** POST /api/collections/:uid/empty. */
   emptyCollection(
     userToken: string,
-    collectionUid: number,
+    collectionUid: Uid,
     options?: CollectionRemoveOptions,
     requestContext?: PortalRequestContext
   ): Promise<CollectionEmptied>;
@@ -316,7 +303,7 @@ export interface PortalAPIClient {
   /** DELETE /api/collections/:uid. */
   dropCollection(
     userToken: string,
-    collectionUid: number,
+    collectionUid: Uid,
     options?: CollectionRemoveOptions,
     requestContext?: PortalRequestContext
   ): Promise<CollectionDropped>;
@@ -347,7 +334,7 @@ export interface PortalAPIClient {
   /** GET /method/list/:uid: the methods an entity offers. */
   listMethods(
     userToken: string,
-    entityUid: number,
+    entityUid: Uid,
     options?: { forIndividuals?: boolean },
     requestContext?: PortalRequestContext
   ): Promise<MethodList>;
@@ -355,7 +342,7 @@ export interface PortalAPIClient {
   /** POST /method/dry-run: what a method would write, nothing written. */
   dryRun(
     userToken: string,
-    entityUid: number,
+    entityUid: Uid,
     methodName: string,
     params?: Record<string, unknown>,
     requestContext?: PortalRequestContext,
@@ -453,33 +440,33 @@ export interface IBackendSDK {
   readonly modelling: ModellingOperations;
 
   // Core entity operations
-  get(uid: number): Promise<EntityData>;
-  pull(uid: number, spec: EntitySpec): Promise<EntityData>;
+  get(uid: Uid): Promise<EntityData>;
+  pull(uid: Uid, spec: EntitySpec): Promise<EntityData>;
   getByKind(query: EntityQuery): Promise<EntityData[]>;
-  getPhysicalObject(uid: number): Promise<EntityData>;
-  getOccurrence(uid: number): Promise<EntityData>;
-  getAspect(uid: number): Promise<EntityData>;
-  getRole(uid: number): Promise<EntityData>;
-  getRelation(uid: number): Promise<EntityData>;
-  getState(uid: number): Promise<EntityData>;
+  getPhysicalObject(uid: Uid): Promise<EntityData>;
+  getOccurrence(uid: Uid): Promise<EntityData>;
+  getAspect(uid: Uid): Promise<EntityData>;
+  getRole(uid: Uid): Promise<EntityData>;
+  getRelation(uid: Uid): Promise<EntityData>;
+  getState(uid: Uid): Promise<EntityData>;
   getUOMs(options?: { refresh?: boolean }): Promise<UnitOfMeasure[]>;
   search(query: string, options?: SearchOptions): Promise<SearchResult>;
   getSessionContext(): SessionContext;
-  getVisibleCollections(): number[];
-  getDefaultCollectionId(): number;
+  getVisibleCollections(): Uid[];
+  getDefaultCollectionId(): Uid;
   getEnvironmentId(): string;
 
   // Entity lifecycle
-  create(kindUid: number, data: any): Promise<EntityData>;
+  create(kindUid: Uid, data: any): Promise<EntityData>;
   /** @deprecated Use sdk.occurrences.createEvent() instead */
   createEvent(data: {
     name: string;
     startMs?: number;
     endMs?: number;
-    participants?: number[];
+    participants?: Uid[];
     note?: string;
   }): Promise<EntityData>;
-  delete(uid: number | number[]): Promise<void>;
+  delete(uid: Uid | Uid[]): Promise<void>;
 
   // Command execution
   execute<T extends EntityCommandType>(
@@ -489,35 +476,42 @@ export interface IBackendSDK {
   executeBatch(commands: EntityCommand[], context?: ExecutionContext): Promise<CommandResult[]>;
 
   // Subscriptions
-  subscribe(entityUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn;
-  subscribeToKind(kindUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn;
+  subscribe(entityUid: Uid, callback: (event: EntityEvent) => void): UnsubscribeFn;
+  subscribeToKind(kindUid: Uid, callback: (event: EntityEvent) => void): UnsubscribeFn;
 
   // Primitive operations
-  instantiateKind(kindUid: number, name: string, description?: string): Promise<number>;
-  specializeKind(parentKindUid: number, name: string, description?: string): Promise<number>;
-  relateEntities(lhUid: number, relTypeUid: number, rhUid: number, metadata?: Partial<Fact>): Promise<number>;
-  unrelateEntities(lhUid: number, relTypeUid: number, rhUid: number): Promise<void>;
-  deleteFact(factUid: number): Promise<void>;
+  instantiateKind(kindUid: Uid, name: string, description?: string): Promise<Uid>;
+  specializeKind(parentKindUid: Uid, name: string, description?: string): Promise<Uid>;
+  relateEntities(lhUid: Uid, relTypeUid: Uid, rhUid: Uid, metadata?: Partial<Fact>): Promise<Uid>;
+  unrelateEntities(lhUid: Uid, relTypeUid: Uid, rhUid: Uid): Promise<void>;
+  deleteFact(factUid: Uid): Promise<void>;
   submitFactBatch(facts: Fact[]): Promise<FactBatchResult>;
-  invalidateCache(entityUid: number): Promise<void>;
+  invalidateCache(entityUid: Uid): Promise<void>;
   clearCache(): Promise<void>;
 
   // State & aspect operations
-  createState(name: string): Promise<number>;
-  createAspect(aspectKindUid: number, data: {
-    value?: any;
-    scalarKind?: number;
-    unit?: number;
+  createState(name: string): Promise<Uid>;
+  createAspect(aspectKindUid: Uid, data: {
+    value?: string | number;
+    scalarKind?: Uid;
+    unit?: Uid;
     unitName?: string;
-    qualification?: number;
+    qualification?: Uid;
     name?: string;
-  }): Promise<number>;
-  addAspectToEntity(entityUid: number, aspectUid: number): Promise<number>;
-  succeedState(oldStateUid: number, newStateUid: number): Promise<number>;
+  }): Promise<Uid>;
+  addAspectToEntity(entityUid: Uid, aspectUid: Uid): Promise<Uid>;
+  succeedState(oldStateUid: Uid, newStateUid: Uid): Promise<Uid>;
 
   // Request-scoped wrapper
   withToken(token: string, options?: ScopedAuthContext): IBackendSDK;
 }
+
+/**
+ * Text that was meant as one number but isn't written the one way
+ * (MDR-003): "+3", ".5", "5.", "007", "1,000", "1e6". It is refused rather
+ * than stored as a named value, since a number is identified by its text.
+ */
+const NUMBER_LIKE = /^\s*[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?\s*$/;
 
 export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   private authContext: AuthContext | null;
@@ -787,14 +781,14 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   /**
    * Returns the current session's visible collection IDs.
    */
-  getVisibleCollections(): number[] {
+  getVisibleCollections(): Uid[] {
     return [...this.getRequiredCollectionContext().visibleCollections];
   }
 
   /**
    * Returns the current session's default collection ID.
    */
-  getDefaultCollectionId(): number {
+  getDefaultCollectionId(): Uid {
     return this.getRequiredCollectionContext().defaultCollectionId;
   }
 
@@ -822,7 +816,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     return {
       modelPull: (
         userToken: string,
-        rootUid: number,
+        rootUid: Uid,
         spec?: any,
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
@@ -831,7 +825,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       classified: (
         userToken: string,
-        kindUid: number,
+        kindUid: Uid,
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
         userToken,
@@ -856,7 +850,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       deleteEntities: (
         userToken: string,
-        uids: number[],
+        uids: Uid[],
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
         userToken,
@@ -864,7 +858,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       deleteFact: (
         userToken: string,
-        factUid: number,
+        factUid: Uid,
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
         userToken,
@@ -872,9 +866,9 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       relate: (
         userToken: string,
-        lhUid: number,
-        relTypeUid: number,
-        rhUid: number,
+        lhUid: Uid,
+        relTypeUid: Uid,
+        rhUid: Uid,
         additionalFields?: Record<string, any>,
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
@@ -890,9 +884,9 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       unrelate: (
         userToken: string,
-        lhUid: number,
-        relTypeUid: number,
-        rhUid: number,
+        lhUid: Uid,
+        relTypeUid: Uid,
+        rhUid: Uid,
         additionalFields?: Record<string, any>,
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
@@ -909,7 +903,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       subtypes: (
         userToken: string,
-        kindUid: number,
+        kindUid: Uid,
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
         userToken,
@@ -936,7 +930,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       invokeMethod: (
         userToken: string,
-        entityUid: number,
+        entityUid: Uid,
         methodName: string,
         params?: Record<string, unknown>,
         requestContextOverride?: PortalRequestContext,
@@ -963,7 +957,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       collectionReferences: (
         userToken: string,
-        collectionUid: number,
+        collectionUid: Uid,
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
         userToken,
@@ -971,7 +965,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       emptyCollection: (
         userToken: string,
-        collectionUid: number,
+        collectionUid: Uid,
         options?: CollectionRemoveOptions,
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
@@ -980,7 +974,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       dropCollection: (
         userToken: string,
-        collectionUid: number,
+        collectionUid: Uid,
         options?: CollectionRemoveOptions,
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
@@ -1015,7 +1009,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       listMethods: (
         userToken: string,
-        entityUid: number,
+        entityUid: Uid,
         options?: { forIndividuals?: boolean },
         requestContextOverride?: PortalRequestContext
       ) => this.executePortalWithRefresh(
@@ -1024,7 +1018,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       ),
       dryRun: (
         userToken: string,
-        entityUid: number,
+        entityUid: Uid,
         methodName: string,
         params?: Record<string, unknown>,
         requestContextOverride?: PortalRequestContext,
@@ -1132,22 +1126,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   }
 
   private parseOptionalCollectionScope(defaultCollectionId: unknown, visibleCollections: unknown): {
-    defaultCollectionId: number;
-    visibleCollections: number[];
+    defaultCollectionId: Uid;
+    visibleCollections: Uid[];
   } | undefined {
-    const parsedDefaultCollectionId = this.parseOptionalPositiveInteger(defaultCollectionId);
-    if (
-      !Array.isArray(visibleCollections)
-      || visibleCollections.length === 0
-      || parsedDefaultCollectionId == null
-      || parsedDefaultCollectionId <= 0
-    ) {
+    // Collection UIDs are text (Portal's scope claims since
+    // systema-relica-public#32); anything else is no scope.
+    if (!isUid(defaultCollectionId) || !Array.isArray(visibleCollections) || visibleCollections.length === 0) {
       return undefined;
     }
-
-    const parsedVisibleCollections = visibleCollections
-      .map(item => this.parseOptionalPositiveInteger(item))
-      .filter((item): item is number => item != null && item > 0);
+    const parsedDefaultCollectionId: Uid = defaultCollectionId;
+    const parsedVisibleCollections = visibleCollections.filter((item): item is Uid => isUid(item));
 
     if (!parsedVisibleCollections.includes(parsedDefaultCollectionId)) {
       return undefined;
@@ -1394,7 +1382,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * Returns the default collection ID for write operations, or undefined if not set.
    * Used to auto-inject collection_uid into fact payloads.
    */
-  private getCollectionUidForWrite(): number | undefined {
+  private getCollectionUidForWrite(): Uid | undefined {
     return this.getCollectionContext()?.defaultCollectionId;
   }
 
@@ -1456,12 +1444,12 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
       return 'collection:none';
     }
 
-    if (typeof collectionContext.defaultCollectionId === 'number') {
+    if (isUid(collectionContext.defaultCollectionId)) {
       return `collection:default:${collectionContext.defaultCollectionId}`;
     }
 
     const normalizedVisibleCollections = [...collectionContext.visibleCollections]
-      .sort((a, b) => a - b)
+      .sort(compareUids)
       .join(',');
     return `collection:visible:${this.hashValue(normalizedVisibleCollections)}`;
   }
@@ -1545,17 +1533,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     }
   }
 
-  private parseCollectionIdClaim(value: unknown, claimName: string): number {
-    const numericValue = typeof value === 'string' ? Number(value) : value;
-    if (!Number.isInteger(numericValue) || (numericValue as number) <= 0) {
+  private parseCollectionIdClaim(value: unknown, claimName: string): Uid {
+    // A collection UID is text in Portal's token (systema-relica-public#32).
+    if (!isUid(value)) {
       throw new AuthenticationError(
         `User authentication token missing valid ${claimName} collection scope claim`
       );
     }
-    return numericValue as number;
+    return value;
   }
 
-  private parseVisibleCollectionsClaim(value: unknown): number[] {
+  private parseVisibleCollectionsClaim(value: unknown): Uid[] {
     if (!Array.isArray(value) || value.length === 0) {
       throw new AuthenticationError(
         'User authentication token missing valid visibleCollections collection scope claim'
@@ -1693,7 +1681,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * Uses the method runtime's resolution layer which auto-detects entity
    * type from its taxonomy and applies the canonical spec server-side.
    */
-  async get(uid: number): Promise<EntityData> {
+  async get(uid: Uid): Promise<EntityData> {
     const token = this.ensureToken();
 
     // Check cache first
@@ -1730,7 +1718,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * Results are not cached — spec-driven shapes are caller-specific and
    * would collide with the resolution-layer cache keyed by UID alone.
    */
-  async pull(uid: number, spec: EntitySpec): Promise<EntityData> {
+  async pull(uid: Uid, spec: EntitySpec): Promise<EntityData> {
     const token = this.ensureToken();
 
     this.debug('Spec-driven pull for uid:', uid);
@@ -1767,33 +1755,33 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     // Batch pull (with caching)
     const entities = await Promise.all(
-      filteredUids.map((uid: number) => this.get(uid))
+      filteredUids.map((uid: Uid) => this.get(uid))
     );
 
     return entities;
   }
 
-  async getPhysicalObject(uid: number): Promise<EntityData> {
+  async getPhysicalObject(uid: Uid): Promise<EntityData> {
     return this.get(uid);
   }
 
-  async getOccurrence(uid: number): Promise<EntityData> {
+  async getOccurrence(uid: Uid): Promise<EntityData> {
     return this.get(uid);
   }
 
-  async getAspect(uid: number): Promise<EntityData> {
+  async getAspect(uid: Uid): Promise<EntityData> {
     return this.get(uid);
   }
 
-  async getRole(uid: number): Promise<EntityData> {
+  async getRole(uid: Uid): Promise<EntityData> {
     return this.get(uid);
   }
 
-  async getRelation(uid: number): Promise<EntityData> {
+  async getRelation(uid: Uid): Promise<EntityData> {
     return this.get(uid);
   }
 
-  async getState(uid: number): Promise<EntityData> {
+  async getState(uid: Uid): Promise<EntityData> {
     return this.get(uid);
   }
 
@@ -1810,22 +1798,22 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     name: string;
     startMs?: number;
     endMs?: number;
-    participants?: number[];
+    participants?: Uid[];
     note?: string;
   }): Promise<EntityData> {
     return this.occurrences.createEvent(data);
   }
 
-  async create(kindUid: number, data: any): Promise<EntityData> {
+  async create(kindUid: Uid, data: any): Promise<EntityData> {
     const token = this.ensureToken();
 
     this.debug('Creating entity of kind:', kindUid);
 
     // Special handling for events/occurrences (kind 193671)
-    if (kindUid === 193671) {
+    if (kindUid === '193671') {
       return this.occurrences.createEvent({
         name: data.name || data.title || 'Untitled Event',
-        kindUid: 193671,
+        kindUid: '193671',
         startMs: data.startDate ? new Date(data.startDate).getTime() : undefined,
         endMs: data.endDate ? new Date(data.endDate).getTime() : undefined,
         participants: data.participants,
@@ -1835,13 +1823,13 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
 
     // Generic entity creation for other kinds
     const scaffoldSpec = {
-      _type: [1225, kindUid], // Classification relation + kind
+      _type: [IS_CLASSIFIED_AS, kindUid], // Classification relation + kind
       name: { _field: 'lh_object_name' },
     };
 
     // Build payload - provides values
     const payload = {
-      _uid: 1, // Temporary UID for draft entity (1-99)
+      _uid: '1', // Temporary UID for draft entity (1-99)
       ...data,
     };
 
@@ -1887,7 +1875,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   /**
    * Delete entity
    */
-  async delete(uid: number | number[]): Promise<void> {
+  async delete(uid: Uid | Uid[]): Promise<void> {
     const token = this.ensureToken();
     const uids = Array.isArray(uid) ? uid : [uid];
 
@@ -1971,7 +1959,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   /**
    * Subscribe to entity updates
    */
-  subscribe(entityUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn {
+  subscribe(entityUid: Uid, callback: (event: EntityEvent) => void): UnsubscribeFn {
     const channel = `entity:${entityUid}`;
     return this.pubsub.subscribe(channel, callback);
   }
@@ -2006,10 +1994,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * );
    */
   async instantiateKind(
-    kindUid: number,
+    kindUid: Uid,
     name: string,
     description?: string
-  ): Promise<number> {
+  ): Promise<Uid> {
     if (!name) {
       throw new Error('Name is required for entity instantiation');
     }
@@ -2028,13 +2016,13 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Kind name:', kindName);
 
     // Use temp UID (1-99) - Portal will replace with actual UID
-    const tempUid = 1;
+    const tempUid = '1';
 
     // Build complete classification fact
     const classificationFact: Fact = {
       lh_object_uid: tempUid,
       lh_object_name: name,
-      rel_type_uid: 1225, // IS_CLASSIFIED_AS
+      rel_type_uid: '1225', // IS_CLASSIFIED_AS
       rel_type_name: 'is classified as',
       rh_object_uid: kindUid,
       rh_object_name: kindName,
@@ -2056,7 +2044,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     }
 
     // Extract actual UID assigned by Portal (coerce to number - Portal may return string)
-    const actualUid = Number(result.facts[0].lh_object_uid);
+    const actualUid = result.facts[0].lh_object_uid;
     this.debug('Entity instantiated with UID:', actualUid);
 
     return actualUid;
@@ -2086,16 +2074,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * );
    */
   async specializeKind(
-    parentKindUid: number,
+    parentKindUid: Uid,
     name: string,
     description?: string
-  ): Promise<number> {
+  ): Promise<Uid> {
     if (!name || name.trim() === '') {
       throw new Error('Name is required for kind specialization');
     }
 
     const token = this.ensureToken();
-    const IS_SPECIALIZATION_OF_UID = 1146;
+    const IS_SPECIALIZATION_OF_UID = '1146';
 
     // Fetch parent kind name and relation type name from Portal
     // Portal requires exact name matches, so we must look them up
@@ -2117,7 +2105,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('Relation type name:', relTypeName || '(not provided)');
 
     // Use temp UID (1-99) - Portal will replace with actual UID
-    const tempUid = 1;
+    const tempUid = '1';
 
     // Build complete specialization fact
     const specializationFact: Fact = {
@@ -2145,7 +2133,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     }
 
     // Extract actual UID assigned by Portal (coerce to number - Portal may return string)
-    const actualUid = Number(result.facts[0].lh_object_uid);
+    const actualUid = result.facts[0].lh_object_uid;
     this.debug('Kind specialized with UID:', actualUid);
 
     return actualUid;
@@ -2177,17 +2165,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * );
    */
   async relateEntities(
-    lhUid: number,
-    relTypeUid: number,
-    rhUid: number,
+    lhUid: Uid,
+    relTypeUid: Uid,
+    rhUid: Uid,
     metadata?: Partial<Fact>
-  ): Promise<number> {
+  ): Promise<Uid> {
     const token = this.ensureToken();
 
     // Defensive: coerce UIDs to numbers (may arrive as strings from JSON/params)
-    const lh = Number(lhUid);
-    const rel = Number(relTypeUid);
-    const rh = Number(rhUid);
+    const lh = lhUid;
+    const rel = relTypeUid;
+    const rh = rhUid;
 
     // Build metadata with auto-defaulted effective_from and collection_uid
     const collectionUid = this.getCollectionUidForWrite();
@@ -2240,16 +2228,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * @throws PortalRequestError when Portal refuses, with its answer in `body`
    */
   async unrelateEntities(
-    lhUid: number,
-    relTypeUid: number,
-    rhUid: number
+    lhUid: Uid,
+    relTypeUid: Uid,
+    rhUid: Uid
   ): Promise<void> {
     const token = this.ensureToken();
 
     // Defensive: coerce UIDs to numbers
-    const lh = Number(lhUid);
-    const rel = Number(relTypeUid);
-    const rh = Number(rhUid);
+    const lh = lhUid;
+    const rel = relTypeUid;
+    const rh = rhUid;
 
     const collectionUid = this.getCollectionUidForWrite();
     this.debug('Removing relation:', { lhUid: lh, relTypeUid: rel, rhUid: rh });
@@ -2287,9 +2275,9 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * @throws PortalRequestError on a refusal (404 when the fact is missing or
    *   not visible, 403 when the caller may not delete there)
    */
-  async deleteFact(factUid: number): Promise<void> {
+  async deleteFact(factUid: Uid): Promise<void> {
     const token = this.ensureToken();
-    const uid = Number(factUid);
+    const uid = factUid;
 
     const response = await this.portal.deleteFact(token, uid);
     if (!response.success) {
@@ -2310,7 +2298,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    *
    * @param entityUid - UID of the entity to invalidate
    */
-  async invalidateCache(entityUid: number): Promise<void> {
+  async invalidateCache(entityUid: Uid): Promise<void> {
     await this.cache.invalidate(entityUid);
     this.debug('Cache invalidated for entity:', entityUid);
   }
@@ -2331,8 +2319,8 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    *
    * @example
    * const result = await sdk.submitFactBatch([
-   *   { lh_object_uid: 73, rel_type_uid: 1225, rh_object_uid: 790123 },
-   *   { lh_object_uid: 87, rel_type_uid: 1727, rh_object_uid: 553729 }
+   *   { lh_object_uid: '73', rel_type_uid: '1225', rh_object_uid: '790123' },
+   *   { lh_object_uid: '87', rel_type_uid: '1727', rh_object_uid: '553729' }
    * ]);
    */
   async submitFactBatch(facts: Fact[]): Promise<FactBatchResult> {
@@ -2382,8 +2370,8 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * @example
    * const stateUid = await sdk.createState('California');
    */
-  async createState(name: string): Promise<number> {
-    return await this.instantiateKind(790123, name);
+  async createState(name: string): Promise<Uid> {
+    return await this.instantiateKind('790123', name);
   }
 
   /**
@@ -2395,213 +2383,171 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    *
    * @param aspectKindUid - UID of aspect kind (width, color, displacement, etc.)
    * @param data - Aspect data
-   *   - For quantified: { value: any, scalarKind?: number, unit?: number, name?: string }
-   *   - For qualified: { qualification: number, name?: string }
+   *   - For quantified: { value: '3.40', unit?: Uid, name?: string }; the
+   *     number's UID and kind follow from the text (scalarKind, if given,
+   *     must agree). A JS number is read as JavaScript writes it (3.40 is
+   *     3.4), so send text when the decimals matter.
+   *   - For qualified: { qualification: Uid, name?: string }
    * @returns UID of newly created aspect
    *
    * @example
    * // Quantified aspect with scalar kind and unit (width = 10 cm)
-   * const widthUid = await sdk.createAspect(550464, {
-   *   value: 10,
-   *   scalarKind: 928234, // rational number with two decimals
-   *   unit: 920245        // cm
+   * const widthUid = await sdk.createAspect('550464', {
+   *   value: '10.00',  // the number as written: #1000E-2, a value of 928234
+   *   unit: '570399'   // cm
    * });
    *
    * @example
    * // Qualified aspect (color = green)
-   * const colorUid = await sdk.createAspect(123456, { qualification: 789 });
+   * const colorUid = await sdk.createAspect('123456', { qualification: '789' });
    *
    * @example
    * // Unit-less quantified aspect
-   * const countUid = await sdk.createAspect(550464, { value: 42 });
+   * const countUid = await sdk.createAspect('550464', { value: '42' });
    */
   async createAspect(
-    aspectKindUid: number,
+    aspectKindUid: Uid,
     data: {
-      value?: any;           // For quantified aspects
-      scalarKind?: number;   // Scalar kind UID (rational number, integer, etc.)
-      unit?: number;         // Unit UID for uom_uid field
-      unitName?: string;     // Unit name for uom_name field
-      qualification?: number; // For qualified aspects
-      name?: string;         // Optional aspect name
+      value?: string | number; // For quantified aspects: the number as written ("3.40")
+      scalarKind?: Uid;        // Optional: must be the kind the written number has
+      unit?: Uid;              // Unit UID for uom_uid field
+      unitName?: string;       // Unit name for uom_name field
+      qualification?: Uid;     // For qualified aspects
+      name?: string;           // Optional aspect name
     }
-  ): Promise<number> {
+  ): Promise<Uid> {
     const token = this.ensureToken();
 
-    // Determine aspect type
     const isQuantified = data.value !== undefined;
     const isQualified = !isQuantified && data.qualification !== undefined;
 
-    // For quantified aspects with a scalar kind, try to find an existing
-    // number entity (qualification of the scalar kind) before creating one.
-    // In Gellish, numbers like "120.00" are entities qualified as
-    // "rational number with two decimals" (928234). Reusing existing
-    // number entities avoids creating duplicates in the KG.
-    let existingValueUid: number | undefined;
-    let formattedValue: string | undefined;
-
-    if (isQuantified && data.scalarKind !== undefined) {
-      formattedValue = formatNumericValue(data.value, data.scalarKind);
-      existingValueUid = await this.findExistingNumberEntity(
-        token,
-        data.scalarKind,
-        formattedValue
-      );
-      this.debug('Value lookup:', { formattedValue, existingValueUid });
+    // A number is identified by its written value (MDR-003): "3.40" is
+    // #340E-2, a value of 928234, and is never looked up by name or given a
+    // new UID. Its classification is written only when nobody wrote it yet.
+    // A value that isn't a number (a displacement "30,0,20") is written as
+    // before: a new value named by its text, with no kind.
+    let number: { uid: Uid; text: string; kind: Uid; known: boolean } | undefined;
+    let otherValue: string | undefined;
+    // A JS number with a kind that fixes its decimals is written with them
+    // (10 as 928234 is "10.00"), never rounded; text is taken as written.
+    const written = (): string =>
+      typeof data.value === 'number' && data.scalarKind !== undefined
+        ? numberTextFor(data.value, data.scalarKind) ?? String(data.value)
+        : String(data.value);
+    if (isQuantified) {
+      const text = written();
+      const uid = numberUidOf(text);
+      const kind = numberKindOf(text);
+      if (!uid || !kind) {
+        if (data.scalarKind === undefined && typeof data.value === 'string' && text.trim() !== '' && !NUMBER_LIKE.test(text)) {
+          otherValue = text;
+        } else {
+          throw new Error(
+            `createAspect: ${JSON.stringify(data.value)} isn't a number as written: plain digits with an optional - and one decimal point, like 3.4, -10.1 or 0.5`
+          );
+        }
+      }
+    }
+    if (isQuantified && otherValue === undefined) {
+      const text = written();
+      const uid = numberUidOf(text)!;
+      const kind = numberKindOf(text)!;
+      if (data.scalarKind !== undefined && data.scalarKind !== kind) {
+        throw new Error(
+          `createAspect: ${text} is a value of ${kind}, not ${data.scalarKind}; write it with the decimals you mean ("3.4" and "3.40" are different numbers)`
+        );
+      }
+      number = { uid, text, kind, known: await this.numberIsClassified(token, uid) };
     }
 
-    // Scaffold the aspect entity.
-    // If we found an existing value entity, scaffold WITHOUT value
-    // (we'll link via relateEntities). Same approach as qualifications.
-    // Inlined from the former QUANTIFIED_ASPECT_SPEC.
+    // Scaffold the aspect entity, and a number nobody has classified yet.
     const runtimeSpec: any = {
-      _type: [1225, aspectKindUid], // IS_CLASSIFIED_AS + aspect kind
+      _type: [IS_CLASSIFIED_AS, aspectKindUid],
       name: { _field: 'lh_object_name' },
     };
-
-    if (isQuantified && !existingValueUid) {
-      // Need to scaffold a new value entity
-      const valueName = formattedValue ?? String(data.value);
-      if (data.scalarKind !== undefined) {
-        runtimeSpec.value = {
-          _via: 5025, // HAS_ON_SCALE_AS_VALUE
-          name: { _field: 'rh_object_name' },
-          _type: [1726, data.scalarKind], // IS_A_QUALIFICATION_OF + scalar kind
-          uom_name: { _field: 'uom_name' },
-          uom_uid: { _field: 'uom_uid' },
-        };
-      } else {
-        runtimeSpec.value = {
-          _via: 5025,
-          name: { _field: 'rh_object_name' },
-          uom_name: { _field: 'uom_name' },
-          uom_uid: { _field: 'uom_uid' },
-        };
-      }
-    } else {
-      // Existing value entity found, or qualified/bare — no value in scaffold
-      delete runtimeSpec.value;
-    }
-
-    // Build payload
     const payload: any = {
-      _uid: 1,
+      _uid: '1',
       name: data.name || `aspect-${aspectKindUid}`,
     };
-
-    if (isQuantified && !existingValueUid) {
-      payload.value = {
-        _uid: 2,
-        name: formattedValue ?? String(data.value),
+    if (number && !number.known) {
+      runtimeSpec.value = {
+        _via: HAS_ON_SCALE_AS_VALUE,
+        name: { _field: 'rh_object_name' },
+        _type: [IS_QUALIFICATION_OF, number.kind],
+        uom_name: { _field: 'uom_name' },
+        uom_uid: { _field: 'uom_uid' },
       };
+      payload.value = { _uid: number.uid, name: number.text };
       if (data.unit !== undefined) {
         payload.value.uom_uid = data.unit;
-        if (data.unitName) {
-          payload.value.uom_name = data.unitName;
-        }
+        if (data.unitName) payload.value.uom_name = data.unitName;
+      }
+    } else if (otherValue !== undefined) {
+      runtimeSpec.value = {
+        _via: HAS_ON_SCALE_AS_VALUE,
+        name: { _field: 'rh_object_name' },
+        uom_name: { _field: 'uom_name' },
+        uom_uid: { _field: 'uom_uid' },
+      };
+      payload.value = { _uid: '2', name: otherValue };
+      if (data.unit !== undefined) {
+        payload.value.uom_uid = data.unit;
+        if (data.unitName) payload.value.uom_name = data.unitName;
       }
     }
 
     this.debug('Creating aspect with spec:', JSON.stringify(runtimeSpec, null, 2));
     this.debug('Payload:', JSON.stringify(payload, null, 2));
 
-    // Scaffold + persist the aspect entity
     const scaffoldResponse = await this.portal.modelScaffold(token, runtimeSpec, payload);
-
     if (!scaffoldResponse.success) {
       throw new Error(`Aspect scaffold failed: ${scaffoldResponse.error}`);
     }
 
-    this.debug('Scaffold facts count:', scaffoldResponse.data.facts?.length);
-
     // Stamp collection_uid onto scaffolded facts before persist
     const collectionUid = this.getCollectionUidForWrite();
-    const factsToPresist = collectionUid != null
+    const factsToPersist = collectionUid != null
       ? scaffoldResponse.data.facts.map((f: any) => ({ ...f, collection_uid: collectionUid }))
       : scaffoldResponse.data.facts;
 
-    const persistResponse = await this.portal.modelPersist(token, factsToPresist);
-
+    const persistResponse = await this.portal.modelPersist(token, factsToPersist);
     this.debug('Persist response:', JSON.stringify(persistResponse, null, 2));
-
     if (!persistResponse.success) {
       throw new Error(`Aspect persist failed: ${persistResponse.error}`);
     }
 
-    const rawAspectUid = persistResponse.data?.created?.[0]?.lh_object_uid;
-    if (rawAspectUid === undefined || rawAspectUid === null) {
+    const aspectUid: Uid | undefined = persistResponse.data?.created?.[0]?.lh_object_uid;
+    if (aspectUid === undefined || aspectUid === null) {
       throw new Error('Failed to get aspect UID after creation');
     }
-    const aspectUid = Number(rawAspectUid);
     this.debug('Created aspect UID:', aspectUid);
 
-    // Post-scaffold relations for existing entities
-    if (isQuantified && existingValueUid) {
-      // Link aspect to existing number entity via HAS_ON_SCALE_AS_VALUE (5025)
-      await this.relateEntities(aspectUid, 5025, existingValueUid);
+    if (number?.known) {
+      // The number exists: link the aspect to it (5025), with the unit.
+      await this.relateEntities(aspectUid, HAS_ON_SCALE_AS_VALUE, number.uid, {
+        ...(data.unit !== undefined && { uom_uid: data.unit }),
+        ...(data.unitName && { uom_name: data.unitName }),
+      });
     }
 
     if (isQualified) {
-      // Link aspect to existing qualification entity via IS_QUALIFIED_AS (5020)
-      await this.relateEntities(aspectUid, 5020, data.qualification!);
+      await this.relateEntities(aspectUid, IS_QUALIFIED_AS, data.qualification!);
     }
 
     return aspectUid;
   }
 
-  /**
-   * Search for an existing number entity that is a qualification of the given scalar kind.
-   *
-   * In Gellish, numeric values are entities — e.g. "120.00" is a qualification of
-   * "rational number with two decimals" (928234). This avoids creating duplicate
-   * number entities when the same value is used across multiple aspects.
-   *
-   * @param token - Auth token
-   * @param scalarKindUid - Scalar kind UID (e.g. 928234 for rational, 920005 for integer)
-   * @param formattedValue - The formatted value string to search for (e.g. "120.00")
-   * @returns UID of existing number entity, or undefined if not found
-   */
-  private async findExistingNumberEntity(
-    token: string,
-    scalarKindUid: number,
-    formattedValue: string
-  ): Promise<number | undefined> {
-    // GEL query: find qualifications of this scalar kind, filtered by name
-    const query = `?1 > 1726 > ${scalarKindUid}`;
-
-    try {
-      const response = await this.portal.queryExecute(
-        token,
-        query,
-        {
-          page: 1,
-          pageSize: 10,
-          filterOptions: {
-            search: {
-              field: 'lh_object_name',
-              term: formattedValue,
-              mode: 'prefix',
-            },
-          },
-        }
-      );
-
-      const facts = response.data?.facts || [];
-
-      if (!response.success || !Array.isArray(facts) || facts.length === 0) {
-        return undefined;
-      }
-
-      // Look for an exact match in the results
-      const match = facts.find(
-        (f: any) => String(f.lh_object_name).trim() === formattedValue
-      );
-
-      return match ? Number(match.lh_object_uid) : undefined;
-    } catch (e) {
-      this.debug('Number entity lookup failed (will create new):', e);
-      return undefined;
+  /** Whether a number already has a classification (1726) the caller can see. */
+  private async numberIsClassified(token: string, numberUid: Uid): Promise<boolean> {
+    const response = await this.portal.queryExecute(token, `${numberUid} > =1726 > ?1`, {
+      page: 1,
+      pageSize: 1,
+    });
+    if (!response.success) {
+      throw new Error(`Could not look up the number ${numberUid}: ${response.error}`);
     }
+    const facts: any[] = response.data?.facts ?? [];
+    return facts.some((f) => f.lh_object_uid === numberUid);
   }
 
   /**
@@ -2616,10 +2562,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * await sdk.addAspectToEntity(stateUid, widthUid);
    */
   async addAspectToEntity(
-    entityUid: number,
-    aspectUid: number
-  ): Promise<number> {
-    return await this.relateEntities(entityUid, 1727, aspectUid);
+    entityUid: Uid,
+    aspectUid: Uid
+  ): Promise<Uid> {
+    return await this.relateEntities(entityUid, '1727', aspectUid);
   }
 
   /**
@@ -2634,16 +2580,16 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    * await sdk.succeedState(oldStateUid, newStateUid);
    */
   async succeedState(
-    oldStateUid: number,
-    newStateUid: number
-  ): Promise<number> {
+    oldStateUid: Uid,
+    newStateUid: Uid
+  ): Promise<Uid> {
     return await this.relateEntities(oldStateUid, IS_CHANGED_INTO, newStateUid);
   }
 
   /**
    * Subscribe to all entities of a kind
    */
-  subscribeToKind(kindUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn {
+  subscribeToKind(kindUid: Uid, callback: (event: EntityEvent) => void): UnsubscribeFn {
     // Subscribe to all entity changes, filter by kind
     return this.pubsub.subscribe('entity:all', async (event) => {
       try {
@@ -2785,7 +2731,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
    */
   private async pullUpdatePersist(
     token: string,
-    entityUid: number,
+    entityUid: Uid,
     pullSpec: any,
     scaffoldSpec: any,
     buildPayload: (currentData: any) => any
@@ -2825,17 +2771,17 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
   /**
    * Update information aspect (note/description)
    */
-  private async updateInformationAspect(token: string, entityUid: number, note: string): Promise<void> {
+  private async updateInformationAspect(token: string, entityUid: Uid, note: string): Promise<void> {
     this.debug('updateInformationAspect called:', { entityUid, note });
     // Inlined information-subspec previously sourced from EVENT_SPEC.information.
     // Only consumed by the deprecated pullUpdatePersist path (#162 retires this).
     const spec = {
       information: {
-        _via: 5586,
+        _via: '5586',
         _array: true,
         content: { _field: 'rh_object_name' },
         definition: {
-          _via: 1726,
+          _via: IS_QUALIFICATION_OF,
           value: { _field: 'full_definition' },
         },
       },
@@ -2857,10 +2803,10 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
         const payload = {
           _uid: entityUid,
           information: [{
-            _uid: latestInfo?._uid || 1,
+            _uid: latestInfo?._uid || '1',
             content: latestInfo?.content?.value || '',
             definition: {
-              _uid: latestInfo?.definition?._uid || 2,
+              _uid: latestInfo?.definition?._uid || '2',
               value: note,
             },
           }],
@@ -2872,7 +2818,7 @@ export class RelicaBackendSDK implements EntityProducer, IBackendSDK {
     this.debug('updateInformationAspect completed');
   }
 
-  private getCacheKey(uid: number): string {
+  private getCacheKey(uid: Uid): string {
     const environmentId = this.getEnvironmentContext()?.environmentId;
     const environmentComponent = environmentId
       ? `environment:${environmentId}`

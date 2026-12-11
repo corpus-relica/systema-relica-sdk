@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: getAspectsStructured
  *
@@ -18,18 +19,19 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 // Known Gellish UIDs
-const COLOUR_KIND_UID = 550003;   // "colour" — qualified aspect kind
-const WIDTH_KIND_UID = 550464;    // "width" / "breadth" — quantified aspect kind
-const HEIGHT_KIND_UID = 550465;   // "height" — quantified aspect kind
-const CM_UNIT = 570399;           // centimeter UOM
+const COLOUR_KIND_UID = '550003';   // "colour" — qualified aspect kind
+const WIDTH_KIND_UID = '550464';    // "width" / "breadth" — quantified aspect kind
+const HEIGHT_KIND_UID = '550465';   // "height" — quantified aspect kind
+const CM_UNIT = '570399';           // centimeter UOM
 
 describe('getAspectsStructured Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  let testEntityUids: number[] = [];
-  let tableUid: number;
+  let testEntityUids: Uid[] = [];
+  let tableUid: Uid;
 
   beforeAll(async () => {
     // Login
@@ -46,7 +48,7 @@ describe('getAspectsStructured Integration Tests', () => {
 
     // Create test physical object
     const entities = await createTestEntities(portalClient, [
-      { kind: 730044, name: 'test-structured-aspects-001' },
+      { kind: '730044', name: 'test-structured-aspects-001' },
     ]);
     testEntityUids = entities.map((e) => e.uid);
     [tableUid] = testEntityUids;
@@ -70,8 +72,8 @@ describe('getAspectsStructured Integration Tests', () => {
   });
 
   describe('Quantified aspect', () => {
-    let widthAspectUid: number;
-    let widthFactUid: number;
+    let widthAspectUid: Uid;
+    let widthFactUid: Uid | null;
 
     afterAll(async () => {
       if (widthAspectUid && widthFactUid) {
@@ -131,8 +133,8 @@ describe('getAspectsStructured Integration Tests', () => {
   });
 
   describe('Qualified aspect', () => {
-    let colourAspectUid: number;
-    let colourFactUid: number;
+    let colourAspectUid: Uid;
+    let colourFactUid: Uid | null;
 
     afterAll(async () => {
       if (colourAspectUid && colourFactUid) {
@@ -197,15 +199,15 @@ describe('getAspectsStructured Integration Tests', () => {
   });
 
   describe('Mixed aspects', () => {
-    let widthUid: number;
-    let widthFUid: number;
-    let heightUid: number;
-    let heightFUid: number;
-    let colourUid: number;
-    let colourFUid: number;
+    let widthUid: Uid;
+    let widthFUid: Uid | null;
+    let heightUid: Uid;
+    let heightFUid: Uid | null;
+    let colourUid: Uid;
+    let colourFUid: Uid | null;
 
     afterAll(async () => {
-      const pairs: [number, number][] = [[widthFUid, widthUid], [heightFUid, heightUid], [colourFUid, colourUid]];
+      const pairs: [Uid | null, Uid][] = [[widthFUid, widthUid], [heightFUid, heightUid], [colourFUid, colourUid]];
       for (const [fUid, aUid] of pairs) {
         if (fUid && aUid) {
           try {
@@ -280,7 +282,7 @@ describe('getAspectsStructured Integration Tests', () => {
 
       // All have kind info
       for (const aspect of [width!, height!, colour!]) {
-        expect(aspect.kindUid).toBeGreaterThan(0);
+        expect(isUid(aspect.kindUid)).toBe(true);
         expect(aspect.kindName).toBeTruthy();
       }
 
@@ -292,16 +294,16 @@ describe('getAspectsStructured Integration Tests', () => {
   });
 
   describe('Number entity reuse', () => {
-    let table2Uid: number;
-    let aspect1Uid: number;
-    let aspect1FactUid: number;
-    let aspect2Uid: number;
-    let aspect2FactUid: number;
+    let table2Uid: Uid;
+    let aspect1Uid: Uid;
+    let aspect1FactUid: Uid | null;
+    let aspect2Uid: Uid;
+    let aspect2FactUid: Uid | null;
 
     beforeAll(async () => {
       // Create a second physical object
       const entities = await createTestEntities(portalClient, [
-        { kind: 730044, name: 'test-reuse-obj-001' },
+        { kind: '730044', name: 'test-reuse-obj-001' },
       ]);
       table2Uid = entities[0].uid;
       testEntityUids.push(table2Uid);
@@ -339,16 +341,16 @@ describe('getAspectsStructured Integration Tests', () => {
         tableUid,
         {
           aspects: {
-            _via: 1727,
+            _via: '1727',
             _array: true,
-            value: { _via: 5025 },
+            value: { _via: '5025' },
           },
         }
       );
       const rawAspect1 = rawAspect1Resp.data?.result ?? {};
       const rawWidth1 = (rawAspect1.aspects as any[])?.find((a: any) => a._uid === aspect1Uid);
       const valueUid1 = rawWidth1?.value?._uid;
-      expect(valueUid1).toBeGreaterThan(0);
+      expect(isUid(valueUid1)).toBe(true);
 
       console.log(`First aspect: aspectUid=${aspect1Uid}, valueUid=${valueUid1}`);
 
@@ -367,16 +369,16 @@ describe('getAspectsStructured Integration Tests', () => {
         table2Uid,
         {
           aspects: {
-            _via: 1727,
+            _via: '1727',
             _array: true,
-            value: { _via: 5025 },
+            value: { _via: '5025' },
           },
         }
       );
       const rawAspect2 = rawAspect2Resp.data?.result ?? {};
       const rawWidth2 = (rawAspect2.aspects as any[])?.find((a: any) => a._uid === aspect2Uid);
       const valueUid2 = rawWidth2?.value?._uid;
-      expect(valueUid2).toBeGreaterThan(0);
+      expect(isUid(valueUid2)).toBe(true);
 
       console.log(`Second aspect: aspectUid=${aspect2Uid}, valueUid=${valueUid2}`);
 

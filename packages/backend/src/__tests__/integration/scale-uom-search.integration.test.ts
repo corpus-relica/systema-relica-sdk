@@ -107,7 +107,7 @@ describe('Scale UoM Search Integration Tests', () => {
 
       const uom = results[0];
       // Required fields
-      expect(typeof uom.uid).toBe('number');
+      expect(typeof uom.uid).toBe('string');
       expect(typeof uom.name).toBe('string');
       // Description is optional
       if (uom.description !== undefined) {

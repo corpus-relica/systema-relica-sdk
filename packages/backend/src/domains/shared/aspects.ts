@@ -11,6 +11,7 @@
 
 import { MethodInvokeResult } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * Aspect operations context
@@ -36,7 +37,9 @@ export interface AspectOperationsContext {
  * @param ownerUid - UID of the entity receiving the aspect (PO or State)
  * @param aspectKindUid - UID of the aspect kind (e.g., 550464 for width)
  * @param data - Aspect data
- * @param data.value - Value for quantified aspects
+ * @param data.value - Value for quantified aspects: the number as written
+ *   ("3.40"); its UID and kind follow from the text (systema-relica-public#28),
+ *   and a JS number is read as JavaScript writes it (3.40 is "3.4")
  * @param data.unit - Unit of measure UID
  * @param data.unitName - Unit name, when the unit is given by name
  * @param data.qualification - Qualification UID for qualified aspects
@@ -47,15 +50,15 @@ export interface AspectOperationsContext {
  */
 export async function addAspect(
   ctx: AspectOperationsContext,
-  ownerUid: number,
-  aspectKindUid: number,
+  ownerUid: Uid,
+  aspectKindUid: Uid,
   data: {
     value?: any;
-    unit?: number;
+    unit?: Uid;
     unitName?: string;
-    qualification?: number;
+    qualification?: Uid;
   }
-): Promise<{ aspectUid: number; factUid: number }> {
+): Promise<{ aspectUid: Uid; factUid: Uid | null }> {
   const authContext = ctx.sdk._resolveAuthContext();
   const token = authContext.token;
   const collectionUid = authContext.collectionContext?.defaultCollectionId;
@@ -87,6 +90,6 @@ export async function addAspect(
 
   return {
     aspectUid: result.entityUid!,
-    factUid: result.createdFacts?.[0] ?? 0,
+    factUid: result.createdFacts?.[0] ?? null,
   };
 }

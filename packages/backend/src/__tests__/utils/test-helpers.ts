@@ -5,9 +5,10 @@
  */
 
 import { EntityData, Fact, MethodInvokeResult } from '@corpus-relica/sdk-protocol';
-import { MockPortalAPIClient, MockPortalConfig, createMockPortalClient } from '../../adapters/__mocks__/portal-adapter.mock';
+import { MockPortalAPIClient, MockPortalConfig, createMockPortalClient, mockUid } from '../../adapters/__mocks__/portal-adapter.mock';
 import { InMemoryCacheAdapter } from '../../adapters/cache-adapter';
 import { InMemoryPubSubAdapter } from '../../adapters/pubsub-adapter';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * Create a test Portal client with mock data
@@ -33,7 +34,7 @@ export function createTestPubSubAdapter(): InMemoryPubSubAdapter {
 /**
  * Assert entity has Physical Object in taxonomy
  */
-export function assertIsPhysicalObject(entity: EntityData, physicalObjectUid: number) {
+export function assertIsPhysicalObject(entity: EntityData, physicalObjectUid: Uid) {
   expect(entity._taxonomy).toBeDefined();
   expect(entity._taxonomy).toContain(physicalObjectUid);
 }
@@ -41,7 +42,7 @@ export function assertIsPhysicalObject(entity: EntityData, physicalObjectUid: nu
 /**
  * Assert entity has specific kind in taxonomy
  */
-export function assertHasKindInTaxonomy(entity: EntityData, kindUid: number) {
+export function assertHasKindInTaxonomy(entity: EntityData, kindUid: Uid) {
   expect(entity._taxonomy).toBeDefined();
   expect(entity._taxonomy).toContain(kindUid);
 }
@@ -50,9 +51,9 @@ export function assertHasKindInTaxonomy(entity: EntityData, kindUid: number) {
  * Create a mock fact
  */
 export function createMockFact(
-  lhUid: number,
-  relTypeUid: number,
-  rhUid: number | string,
+  lhUid: Uid,
+  relTypeUid: Uid,
+  rhUid: Uid,
   additionalFields?: Record<string, any>
 ): Fact {
   return {
@@ -114,7 +115,7 @@ export async function assertRejectsWithMessage(
  */
 export function createPartialEntity(overrides: Partial<EntityData> = {}): EntityData {
   return {
-    _uid: Math.floor(Math.random() * 1000000),
+    _uid: mockUid(),
     _taxonomy: [],
     name: { value: 'Test Entity' },
     ...overrides,

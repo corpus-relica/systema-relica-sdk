@@ -13,13 +13,14 @@ import {
 } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const SCREW_UID = 20001;
-const WHEEL_UID = 20002;
-const CAR_UID = 20003;
-const BOLT_UID = 20004;
+const SCREW_UID = '20001';
+const WHEEL_UID = '20002';
+const CAR_UID = '20003';
+const BOLT_UID = '20004';
 
-function mockResolved(uid: number, name: string, taxonomy: number[] = []): ResolvedEntity {
+function mockResolved(uid: Uid, name: string, taxonomy: Uid[] = []): ResolvedEntity {
   return {
     uid,
     quintType: 'physicalObject',
@@ -29,14 +30,14 @@ function mockResolved(uid: number, name: string, taxonomy: number[] = []): Resol
 }
 
 function resolvedResponse(entities: ResolvedEntity[]) {
-  return { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] };
+  return { createdFacts: [] as Uid[], deletedFacts: [] as Uid[], entities, facts: [] };
 }
 
 describe('PhysicalObjectOperations - Composition Operations', () => {
   describe('makePartOf()', () => {
     it('should call portal.invokeMethod with correct arguments', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { createdFacts: [90002] },
+        invokeMethodResult: { createdFacts: ['90002'] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -48,15 +49,15 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       expect(calls[0].args[1]).toBe(SCREW_UID);
       expect(calls[0].args[2]).toBe('makePartOf');
       expect(calls[0].args[3]).toEqual({ wholeUid: WHEEL_UID });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
-      expect(result.factUid).toBe(90002);
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
+      expect(result.factUid).toBe('90002');
     });
   });
 
   describe('addPart()', () => {
     it('should delegate to makePartOf with reversed args', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { createdFacts: [90003] },
+        invokeMethodResult: { createdFacts: ['90003'] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -66,20 +67,20 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls[0].args[1]).toBe(SCREW_UID); // part entity
       expect(calls[0].args[2]).toBe('makePartOf');
-      expect(result.factUid).toBe(90003);
+      expect(result.factUid).toBe('90003');
     });
   });
 
   describe('removePart()', () => {
     it('invokes removePart on the part with the whole and answers removed', async () => {
       const removedFact = {
-        _factUid: 99002,
+        _factUid: '99002',
         lh: { _uid: SCREW_UID, name: 'Screw' },
-        rel: { _uid: 1190, name: 'is a part of' },
+        rel: { _uid: '1190', name: 'is a part of' },
         rh: { _uid: CAR_UID, name: 'Car' },
       };
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { deletedFacts: [99002], returnMap: { removed: [removedFact] } },
+        invokeMethodResult: { deletedFacts: ['99002'], returnMap: { removed: [removedFact] } },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -161,12 +162,12 @@ describe('PhysicalObjectOperations - Composition Operations', () => {
     });
 
     it('should filter parts by kindUid', async () => {
-      const SCREW_KIND = 300001;
+      const SCREW_KIND = '300001';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getParts: resolvedResponse([
             mockResolved(SCREW_UID, 'Screw', [SCREW_KIND]),
-            mockResolved(BOLT_UID, 'Bolt', [300002]),
+            mockResolved(BOLT_UID, 'Bolt', ['300002']),
           ]),
         },
       });

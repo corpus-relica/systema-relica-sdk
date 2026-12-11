@@ -1,3 +1,4 @@
+import type { Uid } from './uid';
 /**
  * Pieces of information (#200)
  *
@@ -11,9 +12,9 @@
 
 /** A subject of a piece of information, and how the information is about it. */
 export interface InformationSubjectInput {
-  subjectUid: number;
+  subjectUid: Uid;
   /** A relation in the 1273 cone. Defaults to 5046 "is described in". */
-  relationUid?: number;
+  relationUid?: Uid;
 }
 
 /** What `information.record` writes. */
@@ -21,22 +22,22 @@ export interface RecordInformationInput {
   /** A short name. Never looked up: every call makes a new piece of information. */
   name: string;
   /** The kind of information it is a value of (e.g. note, 490217). */
-  kindUid: number;
+  kindUid: Uid;
   text?: string;
   /** What it is about: a UID (about it by 5046), or a subject with its relation. */
-  about?: Array<number | InformationSubjectInput>;
+  about?: Array<Uid | InformationSubjectInput>;
   /** Individual physical objects it is presented on (4996). */
-  carriers?: number[];
+  carriers?: Uid[];
 }
 
 /** What `information.record` answers. */
 export interface RecordInformationResult {
-  informationUid: number;
+  informationUid: Uid;
 }
 
 /** A thing a piece of information refers to, by UID and name. */
 export interface InformationRef {
-  uid: number;
+  uid: Uid;
   name: string;
 }
 
@@ -46,14 +47,14 @@ export interface InformationRef {
  * a subject.
  */
 export interface InformationLink extends InformationRef {
-  relationUid: number;
+  relationUid: Uid;
   /** The relation's stored phrase, e.g. "is described in". */
   relation: string;
 }
 
 /** A piece of information as `information.getPiece` answers it. */
 export interface PieceOfInformation {
-  uid: number;
+  uid: Uid;
   name: string;
   /** Its text: the 1726 fact's partial definition. Empty when it has none. */
   text: string;

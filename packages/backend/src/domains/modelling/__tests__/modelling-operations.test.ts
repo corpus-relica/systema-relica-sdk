@@ -33,7 +33,7 @@ describe('ModellingOperations', () => {
   });
 
   it.each<[SubmitModelResult, boolean]>([
-    [{ outcome: 'written', preview: { modelType: 'name', facts: [] }, facts: [], factIds: [1] }, true],
+    [{ outcome: 'written', preview: { modelType: 'name', facts: [] }, facts: [], factIds: ['1'] }, true],
     [{ outcome: 'uncertain', message: 'may have been written' }, true],
     [{ outcome: 'refused', message: 'no', reasons: ['empty name'] }, false],
   ])('submit answers %o and clears the cache only if it may have written', async (result, cleared) => {

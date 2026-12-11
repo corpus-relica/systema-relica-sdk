@@ -24,14 +24,14 @@ describe('CollectionOperations', () => {
   it('listWritableByMethods keeps the default and the owned collections', async () => {
     const { sdk, mockPortal } = createSdk();
     jest.spyOn(mockPortal, 'listCollections').mockResolvedValue([
-      { uid: 1, name: 'default', isOwned: false, isDefault: true, ...MARKS },
-      { uid: 2, name: 'owned', isOwned: true, isDefault: false, ...MARKS },
-      { uid: 3, name: 'shared', isOwned: false, isDefault: false, ...MARKS },
+      { uid: '1', name: 'default', isOwned: false, isDefault: true, ...MARKS },
+      { uid: '2', name: 'owned', isOwned: true, isDefault: false, ...MARKS },
+      { uid: '3', name: 'shared', isOwned: false, isDefault: false, ...MARKS },
     ]);
 
     const writable = await sdk.collections.listWritableByMethods();
 
-    expect(writable.map((c) => c.uid)).toEqual([1, 2]);
+    expect(writable.map((c) => c.uid)).toEqual(['1', '2']);
   });
 
   it('create sends the name and description with the caller token', async () => {
@@ -47,11 +47,11 @@ describe('CollectionOperations', () => {
     const { sdk, mockPortal } = createSdk();
     const clearCache = jest.spyOn(sdk, 'clearCache');
 
-    await sdk.collections[op](9, { confirmReferences: true });
+    await sdk.collections[op]('9', { confirmReferences: true });
 
     const method = op === 'empty' ? 'emptyCollection' : 'dropCollection';
     const [, uid, options] = mockPortal.getCallsTo(method)[0].args;
-    expect([uid, options]).toEqual([9, { confirmReferences: true }]);
+    expect([uid, options]).toEqual(['9', { confirmReferences: true }]);
     expect(clearCache).toHaveBeenCalledTimes(1);
   });
 });

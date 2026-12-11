@@ -22,9 +22,9 @@ import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
 const PHYSICAL_OBJECT = QuintessentialTypes.PHYSICAL_OBJECT;
-const AREA = 730020;
-const NEW_KIND = 1900000301;
-const NEW_THING = 1900000302;
+const AREA = '730020';
+const NEW_KIND = '1900000301';
+const NEW_THING = '1900000302';
 
 const VALID = { valid: true, validationErrors: [], checked: 2 };
 const DRY_RUN_OK: DryRunScriptResult = {
@@ -50,7 +50,7 @@ function setup(config: MockPortalConfig = {}) {
   const portal = createTestPortalClient({
     dryRunScriptResult: DRY_RUN_OK,
     commitScriptResult: COMMITTED,
-    pullData: { [AREA]: { _uid: AREA, name: { value: 'area' }, _taxonomy: [AREA, 160177, PHYSICAL_OBJECT, 730000] } },
+    pullData: { [AREA]: { _uid: AREA, name: { value: 'area' }, _taxonomy: [AREA, '160177', PHYSICAL_OBJECT, '730000'] } },
     ...config,
   });
   const sdk = new RelicaBackendSDK(portal, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -79,7 +79,7 @@ describe('PhysicalObjectOperations — createWithNewKind()', () => {
     ];
     const [dryRun] = portal.getCallsTo('dryRunScript');
     expect(dryRun.args[1]).toEqual(steps);
-    expect(dryRun.args[3]).toEqual({ collectionUid: 100 });
+    expect(dryRun.args[3]).toEqual({ collectionUid: '100' });
     const [commit] = portal.getCallsTo('commitScript');
     expect(commit.args[1]).toEqual(steps);
     expect(commit.args[2]).toBe('dry-run-key');
@@ -106,11 +106,11 @@ describe('PhysicalObjectOperations — createWithNewKind()', () => {
 
   it("refuses a supertype that isn't a kind of physical object, before the dry run", async () => {
     const { portal, sdk } = setup({
-      pullData: { 790229: { _uid: 790229, name: { value: 'aspect' }, _taxonomy: [790229, 730000] } },
+      pullData: { 790229: { _uid: '790229', name: { value: 'aspect' }, _taxonomy: ['790229', '730000'] } },
     });
 
     await expect(
-      sdk.physicalObjectOps.createWithNewKind({ name: 'x', kind: { name: 'y', supertypeUid: 790229 } })
+      sdk.physicalObjectOps.createWithNewKind({ name: 'x', kind: { name: 'y', supertypeUid: '790229' } })
     ).rejects.toThrow("'aspect' (790229) is not a kind of physical object (730044)");
     expect(portal.getCallsTo('dryRunScript')).toHaveLength(0);
   });

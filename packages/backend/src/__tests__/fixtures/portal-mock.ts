@@ -5,7 +5,7 @@
  * Reduces boilerplate and ensures consistent mock configuration across tests.
  */
 
-import { MockPortalAPIClient, MockPortalConfig } from '../../adapters/__mocks__/portal-adapter.mock';
+import { MockPortalAPIClient, MockPortalConfig, mockUid } from '../../adapters/__mocks__/portal-adapter.mock';
 import { Fact } from '@corpus-relica/sdk-protocol';
 import { STATE_KIND, BLOCK_KIND } from './kinds';
 import {
@@ -13,6 +13,7 @@ import {
   STATE_91,
   BLOCK_73_WITH_STATES,
 } from './entities';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * Create a Portal mock pre-configured with common test fixtures
@@ -75,9 +76,9 @@ export function createPortalWithFixtures(additionalConfig: Partial<MockPortalCon
  * ```
  */
 export function mockKindInstantiation(
-  kindUid: number,
+  kindUid: Uid,
   kindData: any,
-  generatedUid: number = Math.floor(Math.random() * 1000000)
+  generatedUid: Uid = mockUid()
 ): MockPortalAPIClient {
   return new MockPortalAPIClient({
     pullData: {
@@ -90,7 +91,7 @@ export function mockKindInstantiation(
           fact_uid: generatedUid + 1000,
           lh_object_uid: generatedUid,
           lh_object_name: 'test-instance',
-          rel_type_uid: 1225, // is classified as
+          rel_type_uid: '1225', // is classified as
           rel_type_name: 'is classified as',
           rh_object_uid: kindUid,
           rh_object_name: kindData.name?.value || 'kind',
@@ -127,10 +128,10 @@ export function mockKindInstantiation(
  * ```
  */
 export function mockRelationCreation(
-  lhUid: number,
-  relTypeUid: number,
-  rhUid: number,
-  factUid: number = Math.floor(Math.random() * 1000000),
+  lhUid: Uid,
+  relTypeUid: Uid,
+  rhUid: Uid,
+  factUid: Uid = mockUid(),
   additionalFields?: Record<string, any>
 ): MockPortalAPIClient {
   return new MockPortalAPIClient({

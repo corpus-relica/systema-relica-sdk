@@ -20,8 +20,8 @@ import { IBackendSDK } from '../../core/backend-sdk';
 import { Qualification } from '@corpus-relica/sdk-protocol';
 
 // Known aspect kind UIDs from Gellish database
-const COLOUR_KIND_UID = 550003;  // "colour" - qualified aspect (has qualifications like red, blue, green)
-const MASS_KIND_UID = 550117;    // "mass" - quantified aspect (uses numeric values with UOMs)
+const COLOUR_KIND_UID = '550003';  // "colour" - qualified aspect (has qualifications like red, blue, green)
+const MASS_KIND_UID = '550117';    // "mass" - quantified aspect (uses numeric values with UOMs)
 
 describe('Aspect Qualifications Integration Tests', () => {
   let portalClient: IntegrationTestClient;
@@ -63,7 +63,7 @@ describe('Aspect Qualifications Integration Tests', () => {
 
       const firstQualification = qualifications[0];
       expect(firstQualification).toBeDefined();
-      expect(typeof firstQualification.uid).toBe('number');
+      expect(typeof firstQualification.uid).toBe('string');
       expect(typeof firstQualification.name).toBe('string');
       // description is optional
       if (firstQualification.description !== undefined) {
@@ -83,7 +83,7 @@ describe('Aspect Qualifications Integration Tests', () => {
     }, 15000);
 
     it('should return empty array for non-existent aspect kind', async () => {
-      const nonExistentUid = 999999999;
+      const nonExistentUid = '999999999';
       const qualifications = await sdk.aspects.getQualificationsForKind(nonExistentUid);
 
       expect(Array.isArray(qualifications)).toBe(true);
@@ -111,7 +111,7 @@ describe('Aspect Qualifications Integration Tests', () => {
     }, 15000);
 
     it('should return false for non-existent aspect kind', async () => {
-      const nonExistentUid = 999999999;
+      const nonExistentUid = '999999999';
       const isQualified = await sdk.aspects.isQualifiedAspect(nonExistentUid);
 
       expect(isQualified).toBe(false);

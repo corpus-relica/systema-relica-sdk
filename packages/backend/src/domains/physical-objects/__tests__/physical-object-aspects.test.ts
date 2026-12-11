@@ -16,12 +16,13 @@ import {
 } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /** Test UIDs */
-const OBJECT_UID = 10001;
-const ASPECT_KIND_UID = 550464; // width
-const MOCK_ASPECT_UID = 99001;
-const MOCK_FACT_UID = 88001;
+const OBJECT_UID = '10001';
+const ASPECT_KIND_UID = '550464'; // width
+const MOCK_ASPECT_UID = '99001';
+const MOCK_FACT_UID = '88001';
 
 describe('PhysicalObjectOperations - Aspect Operations', () => {
   function createSdk() {
@@ -47,7 +48,7 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
 
       const result = await sdk.physicalObjectOps.addAspect(OBJECT_UID, ASPECT_KIND_UID, {
         value: 120,
-        unit: 920245, // cm
+        unit: '920245', // cm
       });
 
       const invokeCalls = mockPortalClient.getCallsTo('invokeMethod');
@@ -58,10 +59,10 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
       expect(methodName).toBe('addQuantitativeAspect');
       expect(params.aspectKindUid).toBe(ASPECT_KIND_UID);
       expect(params.valueStr).toBe('120');
-      expect(params.unit).toBe(920245);
+      expect(params.unit).toBe('920245');
       expect(Object.keys(params).sort()).toEqual(['aspectKindUid', 'unit', 'valueStr']);
       expect(params.collectionUid).toBeUndefined();
-      expect(options).toEqual({ collectionUid: 100 });
+      expect(options).toEqual({ collectionUid: '100' });
 
       expect(result.aspectUid).toBe(MOCK_ASPECT_UID);
       expect(result.factUid).toBe(MOCK_FACT_UID);
@@ -71,7 +72,7 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
   describe('addAspect() qualified → addQualifiedAspect', () => {
     it('should delegate to addQualifiedAspect when qualification is provided', async () => {
       const { sdk, mockPortalClient } = createSdk();
-      const QUALIFICATION_UID = 789;
+      const QUALIFICATION_UID = '789';
 
       const result = await sdk.physicalObjectOps.addAspect(OBJECT_UID, ASPECT_KIND_UID, {
         qualification: QUALIFICATION_UID,
@@ -86,7 +87,7 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
       expect(params.aspectKindUid).toBe(ASPECT_KIND_UID);
       expect(params.qualificationUid).toBe(QUALIFICATION_UID);
       expect(params.collectionUid).toBeUndefined();
-      expect(options).toEqual({ collectionUid: 100 });
+      expect(options).toEqual({ collectionUid: '100' });
 
       expect(result.aspectUid).toBe(MOCK_ASPECT_UID);
       expect(result.factUid).toBe(MOCK_FACT_UID);
@@ -95,16 +96,16 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
 
   describe('removeAspect()', () => {
     it('invokes removeAspect on the owner with only the aspect and answers removed', async () => {
-      const ASPECT_UID = 88002;
+      const ASPECT_UID = '88002';
       const removedFact = {
-        _factUid: 77001,
+        _factUid: '77001',
         lh: { _uid: OBJECT_UID, name: 'owner' },
-        rel: { _uid: 1727, name: 'has as aspect' },
+        rel: { _uid: '1727', name: 'has as aspect' },
         rh: { _uid: ASPECT_UID, name: 'aspect' },
       };
 
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { deletedFacts: [77001, 77002, 77003], returnMap: { removed: [removedFact] } },
+        invokeMethodResult: { deletedFacts: ['77001', '77002', '77003'], returnMap: { removed: [removedFact] } },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -126,7 +127,7 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
   });
 
   describe('getAspects()', () => {
-    function mockAspect(uid: number, name: string, taxonomy: number[] = []): ResolvedEntity {
+    function mockAspect(uid: Uid, name: string, taxonomy: Uid[] = []): ResolvedEntity {
       return {
         uid,
         quintType: 'aspect',
@@ -136,12 +137,12 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
     }
 
     function resolvedResponse(entities: ResolvedEntity[]) {
-      return { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] };
+      return { createdFacts: [] as Uid[], deletedFacts: [] as Uid[], entities, facts: [] };
     }
 
     it('should return aspects via invokeMethod', async () => {
-      const WIDTH_UID = 60001;
-      const HEIGHT_UID = 60002;
+      const WIDTH_UID = '60001';
+      const HEIGHT_UID = '60002';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getAspects: resolvedResponse([
@@ -162,12 +163,12 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
     });
 
     it('should filter by kindUid', async () => {
-      const WIDTH_KIND = 550464;
+      const WIDTH_KIND = '550464';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getAspects: resolvedResponse([
-            mockAspect(60001, 'width', [WIDTH_KIND]),
-            mockAspect(60002, 'height', [550465]),
+            mockAspect('60001', 'width', [WIDTH_KIND]),
+            mockAspect('60002', 'height', ['550465']),
           ]),
         },
       });
@@ -176,7 +177,7 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
 
       const result = await sdk.physicalObjectOps.getAspects(OBJECT_UID, { kindUid: WIDTH_KIND });
       expect(result).toHaveLength(1);
-      expect(result[0]._uid).toBe(60001);
+      expect(result[0]._uid).toBe('60001');
     });
 
     it('should return empty array when no aspects', async () => {
@@ -195,11 +196,11 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
 
   describe('hasAspect()', () => {
     function resolvedResponse(entities: ResolvedEntity[]) {
-      return { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] };
+      return { createdFacts: [] as Uid[], deletedFacts: [] as Uid[], entities, facts: [] };
     }
 
     it('should return true when aspect exists', async () => {
-      const ASPECT_UID = 60001;
+      const ASPECT_UID = '60001';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getAspects: resolvedResponse([{
@@ -226,7 +227,7 @@ describe('PhysicalObjectOperations - Aspect Operations', () => {
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
 
-      const result = await sdk.physicalObjectOps.hasAspect(OBJECT_UID, 99999);
+      const result = await sdk.physicalObjectOps.hasAspect(OBJECT_UID, '99999');
       expect(result.hasAspect).toBe(false);
     });
   });

@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: Physical Object Composition Operations
  *
@@ -17,16 +18,17 @@ import {
   createIntegrationTestSdk,
   TestEntitySpec,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 describe('Physical Object Composition Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
   let pubsub: ReturnType<typeof createIntegrationTestSdk>['pubsub'];
-  let testEntityUids: number[] = [];
-  let engineUid: number;
-  let pistonUid: number;
-  let crankshaftUid: number;
-  let cylinderUid: number;
+  let testEntityUids: Uid[] = [];
+  let engineUid: Uid;
+  let pistonUid: Uid;
+  let crankshaftUid: Uid;
+  let cylinderUid: Uid;
 
   beforeAll(async () => {
     // 1. Login to Portal
@@ -46,10 +48,10 @@ describe('Physical Object Composition Integration Tests', () => {
 
     // 3. Create test entities (engine and components)
     const entitySpecs: TestEntitySpec[] = [
-      { kind: 730044, name: 'test-engine-001' },
-      { kind: 730044, name: 'test-piston-001' },
-      { kind: 730044, name: 'test-crankshaft-001' },
-      { kind: 730044, name: 'test-cylinder-001' },
+      { kind: '730044', name: 'test-engine-001' },
+      { kind: '730044', name: 'test-piston-001' },
+      { kind: '730044', name: 'test-crankshaft-001' },
+      { kind: '730044', name: 'test-cylinder-001' },
     ];
 
     const entities = await createTestEntities(portalClient, entitySpecs);
@@ -75,7 +77,7 @@ describe('Physical Object Composition Integration Tests', () => {
       const result = await sdk.physicalObjectOps.addPart(engineUid, pistonUid);
 
       expect(result).toBeDefined();
-      expect(result.factUid).toBeGreaterThan(0);
+      expect(isUid(result.factUid)).toBe(true);
 
       // Verify part-whole relationship exists
       const isPartOfResult = await sdk.physicalObjectOps.isPartOf(pistonUid, engineUid);
@@ -113,7 +115,7 @@ describe('Physical Object Composition Integration Tests', () => {
 
       expect(removed).toHaveLength(1);
       expect(removed[0].lh._uid).toBe(pistonUid);
-      expect(removed[0].rel._uid).toBe(1190);
+      expect(removed[0].rel._uid).toBe('1190');
       expect(removed[0].rh._uid).toBe(engineUid);
 
       // Verify relationship no longer exists
@@ -130,7 +132,7 @@ describe('Physical Object Composition Integration Tests', () => {
       const result = await sdk.physicalObjectOps.makePartOf(crankshaftUid, engineUid);
 
       expect(result).toBeDefined();
-      expect(result.factUid).toBeGreaterThan(0);
+      expect(isUid(result.factUid)).toBe(true);
 
       // Verify relationship
       const isPartOfResult = await sdk.physicalObjectOps.isPartOf(crankshaftUid, engineUid);
@@ -198,7 +200,7 @@ describe('Physical Object Composition Integration Tests', () => {
       await sdk.physicalObjectOps.addPart(engineUid, crankshaftUid);
 
       const parts = await sdk.physicalObjectOps.getParts(engineUid, {
-        kindUid: 730044, // PHYSICAL_OBJECT
+        kindUid: '730044', // PHYSICAL_OBJECT
       });
 
       expect(parts).toBeDefined();
@@ -255,10 +257,10 @@ describe('Physical Object Composition Integration Tests', () => {
 
   describe('Entity Creation Validation', () => {
     test('entities should exist in Portal', () => {
-      expect(engineUid).toBeGreaterThan(0);
-      expect(pistonUid).toBeGreaterThan(0);
-      expect(crankshaftUid).toBeGreaterThan(0);
-      expect(cylinderUid).toBeGreaterThan(0);
+      expect(isUid(engineUid)).toBe(true);
+      expect(isUid(pistonUid)).toBe(true);
+      expect(isUid(crankshaftUid)).toBe(true);
+      expect(isUid(cylinderUid)).toBe(true);
     });
 
     test('test entities should have unique UIDs', () => {

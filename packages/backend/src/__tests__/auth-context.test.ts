@@ -19,6 +19,7 @@ import {
   MethodInvokeError,
   MethodInvokeResult,
 } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 // Simple in-memory cache adapter for testing
 class MockCacheAdapter implements CacheAdapter {
@@ -32,7 +33,7 @@ class MockCacheAdapter implements CacheAdapter {
     this.cache.set(key, value);
   }
 
-  async invalidate(entityUid: number) {
+  async invalidate(entityUid: Uid) {
     for (const key of this.cache.keys()) {
       if (key.includes(`entity:${entityUid}`)) {
         this.cache.delete(key);
@@ -69,22 +70,22 @@ class MockPubSubAdapter implements PubSubAdapter {
 }
 
 const scopedContext = {
-  collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
+  collectionContext: { visibleCollections: ['100', '101'], defaultCollectionId: '100' },
   environmentId: 'env-a',
 };
 
 function createScopedToken(overrides: {
   userId?: string;
   sub?: string;
-  defaultCollectionId?: number;
-  visibleCollections?: number[];
+  defaultCollectionId?: Uid;
+  visibleCollections?: Uid[];
   environmentId?: string;
 } = {}): string {
   return createTestJwtToken({
     userId: overrides.userId ?? 'user-a',
     sub: overrides.sub,
-    defaultCollectionId: overrides.defaultCollectionId ?? 100,
-    visibleCollections: overrides.visibleCollections ?? [100, 101],
+    defaultCollectionId: overrides.defaultCollectionId ?? '100',
+    visibleCollections: overrides.visibleCollections ?? ['100', '101'],
     environmentId: overrides.environmentId ?? 'env-a',
   });
 }
@@ -125,16 +126,16 @@ describe('Auth Context', () => {
 
     it('should use the scoped token and token-derived context for Portal calls', async () => {
       mockPortal.invokeMethod.mockResolvedValue(
-        makeGetEntityResponse({ _uid: 123, name: { value: 'Test' }, _taxonomy: [] })
+        makeGetEntityResponse({ _uid: '123', name: { value: 'Test' }, _taxonomy: [] })
       );
 
       const token = createScopedToken();
       const scoped = sdk.withToken(token);
-      await scoped.get(123);
+      await scoped.get('123');
 
       expect(mockPortal.invokeMethod).toHaveBeenCalledWith(
         token,
-        123,
+        '123',
         'getEntity',
         {},
         scopedContext,
@@ -144,24 +145,24 @@ describe('Auth Context', () => {
 
     it('should ignore app-supplied collection options and use token claims as source of truth', async () => {
       mockPortal.invokeMethod.mockResolvedValue(
-        makeGetEntityResponse({ _uid: 124, name: { value: 'Token Scope Wins' }, _taxonomy: [] })
+        makeGetEntityResponse({ _uid: '124', name: { value: 'Token Scope Wins' }, _taxonomy: [] })
       );
 
       const token = createScopedToken({
-        defaultCollectionId: 100,
-        visibleCollections: [100, 101],
+        defaultCollectionId: '100',
+        visibleCollections: ['100', '101'],
         environmentId: 'env-a',
       });
 
       const scoped = sdk.withToken(token, {
-        collectionContext: { visibleCollections: [999], defaultCollectionId: 999 },
+        collectionContext: { visibleCollections: ['999'], defaultCollectionId: '999' },
         environmentId: 'env-z',
       });
 
-      await scoped.get(124);
+      await scoped.get('124');
       expect(mockPortal.invokeMethod).toHaveBeenCalledWith(
         token,
-        124,
+        '124',
         'getEntity',
         {},
         scopedContext,
@@ -170,22 +171,22 @@ describe('Auth Context', () => {
     });
 
     it('should share cache adapter between scoped instances with same auth scope', async () => {
-      const entityData = { _uid: 200, name: { value: 'Cached' }, _taxonomy: [] };
+      const entityData = { _uid: '200', name: { value: 'Cached' }, _taxonomy: [] };
       mockPortal.invokeMethod.mockResolvedValue(makeGetEntityResponse(entityData));
 
       const token = createScopedToken({ userId: 'user-1' });
       const scopedA = sdk.withToken(token);
-      await scopedA.get(200);
+      await scopedA.get('200');
 
       const scopedB = sdk.withToken(token);
-      const result = await scopedB.get(200);
+      const result = await scopedB.get('200');
 
       expect(result).toEqual(entityData);
       expect(mockPortal.invokeMethod).toHaveBeenCalledTimes(1);
     });
 
     it('should partition cache by user identity', async () => {
-      const entityData = { _uid: 201, name: { value: 'Scoped Entity' }, _taxonomy: [] };
+      const entityData = { _uid: '201', name: { value: 'Scoped Entity' }, _taxonomy: [] };
       mockPortal.invokeMethod.mockResolvedValue(makeGetEntityResponse(entityData));
 
       const tokenA = createScopedToken({ userId: 'user-a' });
@@ -193,46 +194,46 @@ describe('Auth Context', () => {
       const scopedA = sdk.withToken(tokenA);
       const scopedB = sdk.withToken(tokenB);
 
-      await scopedA.get(201);
-      await scopedB.get(201);
+      await scopedA.get('201');
+      await scopedB.get('201');
 
       expect(mockPortal.invokeMethod).toHaveBeenCalledTimes(2);
     });
 
     it('should partition cache by collection scope', async () => {
-      const entityData = { _uid: 202, name: { value: 'Collection Scoped' }, _taxonomy: [] };
+      const entityData = { _uid: '202', name: { value: 'Collection Scoped' }, _taxonomy: [] };
       mockPortal.invokeMethod.mockResolvedValue(makeGetEntityResponse(entityData));
 
       const scopedCollectionA = sdk.withToken(createScopedToken({
         userId: 'same-user',
-        defaultCollectionId: 100,
-        visibleCollections: [100],
+        defaultCollectionId: '100',
+        visibleCollections: ['100'],
       }));
       const scopedCollectionB = sdk.withToken(createScopedToken({
         userId: 'same-user',
-        defaultCollectionId: 101,
-        visibleCollections: [101],
+        defaultCollectionId: '101',
+        visibleCollections: ['101'],
       }));
 
-      await scopedCollectionA.get(202);
-      await scopedCollectionB.get(202);
+      await scopedCollectionA.get('202');
+      await scopedCollectionB.get('202');
 
       expect(mockPortal.invokeMethod).toHaveBeenCalledTimes(2);
     });
 
     it('should expose collection read APIs for UI access', () => {
       const scoped = sdk.withToken(createScopedToken({
-        defaultCollectionId: 555,
-        visibleCollections: [555, 556],
+        defaultCollectionId: '555',
+        visibleCollections: ['555', '556'],
         environmentId: 'env-read',
       }));
 
-      expect(scoped.getDefaultCollectionId()).toBe(555);
-      expect(scoped.getVisibleCollections()).toEqual([555, 556]);
+      expect(scoped.getDefaultCollectionId()).toBe('555');
+      expect(scoped.getVisibleCollections()).toEqual(['555', '556']);
       expect(scoped.getEnvironmentId()).toBe('env-read');
       expect(scoped.getSessionContext()).toEqual({
         userId: 'user-a',
-        collectionContext: { visibleCollections: [555, 556], defaultCollectionId: 555 },
+        collectionContext: { visibleCollections: ['555', '556'], defaultCollectionId: '555' },
         environmentId: 'env-read',
       });
     });
@@ -255,7 +256,7 @@ describe('Auth Context', () => {
       const authContext = chainedScope._resolveAuthContext();
 
       expect(authContext.userId).toBe('user-a');
-      expect(authContext.collectionContext).toEqual({ visibleCollections: [100, 101], defaultCollectionId: 100 });
+      expect(authContext.collectionContext).toEqual({ visibleCollections: ['100', '101'], defaultCollectionId: '100' });
       expect(authContext.environmentId).toBe('env-a');
     });
   });
@@ -265,33 +266,33 @@ describe('Auth Context', () => {
       const scoped = sdk.withToken(createScopedToken());
       const token = scoped._resolveAuthContext().token;
 
-      await scoped.portal.modelPull(token, 1, undefined);
-      await scoped.portal.classified(token, 2);
+      await scoped.portal.modelPull(token, '1', undefined);
+      await scoped.portal.classified(token, '2');
       await scoped.portal.modelScaffold(token, { spec: true }, { payload: true });
       await scoped.portal.modelPersist(token, []);
-      await scoped.portal.deleteEntities(token, [1, 2]);
-      await scoped.portal.relate(token, 1, 2, 3, { effective_from: '2024-01-01T00:00:00Z' });
-      await scoped.portal.unrelate(token, 1, 2, 3);
+      await scoped.portal.deleteEntities(token, ['1', '2']);
+      await scoped.portal.relate(token, '1', '2', '3', { effective_from: '2024-01-01T00:00:00Z' });
+      await scoped.portal.unrelate(token, '1', '2', '3');
       await scoped.portal.submitBatch(token, []);
-      await scoped.portal.subtypes(token, 2);
+      await scoped.portal.subtypes(token, '2');
       await scoped.portal.queryExecute(token, '1.? > 1726 > 1733');
 
-      expect(mockPortal.modelPull).toHaveBeenCalledWith(token, 1, undefined, scopedContext);
-      expect(mockPortal.classified).toHaveBeenCalledWith(token, 2, scopedContext);
+      expect(mockPortal.modelPull).toHaveBeenCalledWith(token, '1', undefined, scopedContext);
+      expect(mockPortal.classified).toHaveBeenCalledWith(token, '2', scopedContext);
       expect(mockPortal.modelScaffold).toHaveBeenCalledWith(token, { spec: true }, { payload: true }, scopedContext);
       expect(mockPortal.modelPersist).toHaveBeenCalledWith(token, [], scopedContext);
-      expect(mockPortal.deleteEntities).toHaveBeenCalledWith(token, [1, 2], scopedContext);
+      expect(mockPortal.deleteEntities).toHaveBeenCalledWith(token, ['1', '2'], scopedContext);
       expect(mockPortal.relate).toHaveBeenCalledWith(
         token,
-        1,
-        2,
-        3,
+        '1',
+        '2',
+        '3',
         { effective_from: '2024-01-01T00:00:00Z' },
         scopedContext
       );
-      expect(mockPortal.unrelate).toHaveBeenCalledWith(token, 1, 2, 3, undefined, scopedContext);
+      expect(mockPortal.unrelate).toHaveBeenCalledWith(token, '1', '2', '3', undefined, scopedContext);
       expect(mockPortal.submitBatch).toHaveBeenCalledWith(token, [], scopedContext);
-      expect(mockPortal.subtypes).toHaveBeenCalledWith(token, 2, scopedContext);
+      expect(mockPortal.subtypes).toHaveBeenCalledWith(token, '2', scopedContext);
       expect(mockPortal.queryExecute).toHaveBeenCalledWith(token, '1.? > 1726 > 1733', undefined, scopedContext);
     });
   });
@@ -314,8 +315,8 @@ describe('Auth Context', () => {
         mockPubSub
       );
 
-      await expect(sdkWithoutUserToken.get(123)).rejects.toThrow(AuthenticationError);
-      await expect(sdkWithoutUserToken.get(123)).rejects.toThrow('User authentication required for data access');
+      await expect(sdkWithoutUserToken.get('123')).rejects.toThrow(AuthenticationError);
+      await expect(sdkWithoutUserToken.get('123')).rejects.toThrow('User authentication required for data access');
       expect(modelPullSpy).not.toHaveBeenCalled();
     });
 
@@ -335,21 +336,38 @@ describe('Auth Context', () => {
     });
 
     it('should reject token without defaultCollectionId claim', () => {
-      const token = createJwtTokenFromPayload({ visibleCollections: [100] });
+      const token = createJwtTokenFromPayload({ visibleCollections: ['100'] });
       expect(() => sdk.withToken(token)).toThrow(AuthenticationError);
       expect(() => sdk.withToken(token)).toThrow('defaultCollectionId');
     });
 
     it('should reject token without visibleCollections claim', () => {
-      const token = createJwtTokenFromPayload({ defaultCollectionId: 100 });
+      const token = createJwtTokenFromPayload({ defaultCollectionId: '100' });
       expect(() => sdk.withToken(token)).toThrow(AuthenticationError);
       expect(() => sdk.withToken(token)).toThrow('visibleCollections');
     });
 
+    it('should reject collection claims written as numbers (#36)', () => {
+      // Portal's scope claims are UID text since systema-relica-public#32; a
+      // number is a token from an older Portal, never read as a UID.
+      expect(() =>
+        sdk.withToken(createJwtTokenFromPayload({ defaultCollectionId: 100, visibleCollections: [100], environmentId: 'env-a' }))
+      ).toThrow('defaultCollectionId');
+    });
+
+    it('should read collection claims as UID text (#36)', () => {
+      const token = createJwtTokenFromPayload({
+        defaultCollectionId: '1000000007',
+        visibleCollections: ['1049', '1000000007'],
+        environmentId: 'env-a',
+      });
+      expect(() => sdk.withToken(token)).not.toThrow();
+    });
+
     it('should reject token when defaultCollectionId is outside visibleCollections', () => {
       const token = createJwtTokenFromPayload({
-        defaultCollectionId: 100,
-        visibleCollections: [101, 102],
+        defaultCollectionId: '100',
+        visibleCollections: ['101', '102'],
       });
 
       expect(() => sdk.withToken(token)).toThrow(AuthenticationError);
@@ -358,8 +376,8 @@ describe('Auth Context', () => {
 
     it('should reject token without environmentId claim', () => {
       const token = createJwtTokenFromPayload({
-        defaultCollectionId: 100,
-        visibleCollections: [100, 101],
+        defaultCollectionId: '100',
+        visibleCollections: ['100', '101'],
       });
 
       expect(() => sdk.withToken(token)).toThrow(AuthenticationError);
@@ -373,10 +391,10 @@ describe('Auth Context', () => {
       });
 
       await expect(
-        portalWithApiToken.modelPull(undefined as any, 123, undefined)
+        portalWithApiToken.modelPull(undefined as any, '123', undefined)
       ).rejects.toThrow(AuthenticationError);
       await expect(
-        portalWithApiToken.modelPull(undefined as any, 123, undefined)
+        portalWithApiToken.modelPull(undefined as any, '123', undefined)
       ).rejects.toThrow('User authentication required for data access');
     });
 
@@ -394,22 +412,22 @@ describe('Auth Context', () => {
 
   describe('cache scoping (#100)', () => {
     it('should not serve cached data across different user tokens', async () => {
-      const entityData = { _uid: 500, name: { value: 'Shared Entity' }, _taxonomy: [] };
+      const entityData = { _uid: '500', name: { value: 'Shared Entity' }, _taxonomy: [] };
 
       mockPortal.invokeMethod.mockResolvedValue(makeGetEntityResponse(entityData));
 
       const tokenA = createScopedToken({ userId: 'user-a' });
       const tokenB = createScopedToken({ userId: 'user-b' });
       const scopedA = sdk.withToken(tokenA);
-      const resultA = await scopedA.get(500);
+      const resultA = await scopedA.get('500');
 
       const scopedB = sdk.withToken(tokenB);
-      const resultB = await scopedB.get(500);
+      const resultB = await scopedB.get('500');
 
       expect(resultA).toEqual(resultB);
       expect(mockPortal.invokeMethod).toHaveBeenCalledTimes(2);
-      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(tokenA, 500, 'getEntity', {}, scopedContext, undefined);
-      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(tokenB, 500, 'getEntity', {}, scopedContext, undefined);
+      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(tokenA, '500', 'getEntity', {}, scopedContext, undefined);
+      expect(mockPortal.invokeMethod).toHaveBeenCalledWith(tokenB, '500', 'getEntity', {}, scopedContext, undefined);
     });
   });
 
@@ -417,21 +435,21 @@ describe('Auth Context', () => {
     it('should invoke tokenProvider, replace in-memory scope, and retry request on a refused 401', async () => {
       const staleToken = createScopedToken({
         userId: 'user-refresh',
-        defaultCollectionId: 100,
-        visibleCollections: [100, 101],
+        defaultCollectionId: '100',
+        visibleCollections: ['100', '101'],
         environmentId: 'env-a',
       });
       const refreshedToken = createScopedToken({
         userId: 'user-refresh',
-        defaultCollectionId: 200,
-        visibleCollections: [200, 201],
+        defaultCollectionId: '200',
+        visibleCollections: ['200', '201'],
         environmentId: 'env-b',
       });
       const tokenProvider = jest.fn(async () => refreshedToken);
-      const entityData = { _uid: 700, name: { value: 'Refreshed Entity' }, _taxonomy: [] };
+      const entityData = { _uid: '700', name: { value: 'Refreshed Entity' }, _taxonomy: [] };
 
       mockPortal.invokeMethod
-        .mockRejectedValueOnce(new MethodInvokeError('Unauthorized', 'getEntity', 700, 401))
+        .mockRejectedValueOnce(new MethodInvokeError('Unauthorized', 'getEntity', '700', 401))
         .mockResolvedValueOnce(makeGetEntityResponse(entityData));
 
       const scoped = new RelicaBackendSDK(
@@ -441,33 +459,33 @@ describe('Auth Context', () => {
         { tokenProvider }
       ).withToken(staleToken);
 
-      const result = await scoped.get(700);
+      const result = await scoped.get('700');
 
       expect(result).toEqual(entityData);
       expect(tokenProvider).toHaveBeenCalledTimes(1);
-      expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(1, staleToken, 700, 'getEntity', {}, {
-        collectionContext: { visibleCollections: [100, 101], defaultCollectionId: 100 },
+      expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(1, staleToken, '700', 'getEntity', {}, {
+        collectionContext: { visibleCollections: ['100', '101'], defaultCollectionId: '100' },
         environmentId: 'env-a',
       }, undefined);
-      expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(2, refreshedToken, 700, 'getEntity', {}, {
-        collectionContext: { visibleCollections: [200, 201], defaultCollectionId: 200 },
+      expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(2, refreshedToken, '700', 'getEntity', {}, {
+        collectionContext: { visibleCollections: ['200', '201'], defaultCollectionId: '200' },
         environmentId: 'env-b',
       }, undefined);
       expect(scoped._resolveAuthContext().token).toBe(refreshedToken);
-      expect(scoped.getDefaultCollectionId()).toBe(200);
-      expect(scoped.getVisibleCollections()).toEqual([200, 201]);
+      expect(scoped.getDefaultCollectionId()).toBe('200');
+      expect(scoped.getVisibleCollections()).toEqual(['200', '201']);
     });
 
     it('should invoke tokenProvider and retry request on thrown auth failure', async () => {
       const staleToken = createScopedToken({ userId: 'user-retry' });
       const refreshedToken = createScopedToken({
         userId: 'user-retry',
-        defaultCollectionId: 300,
-        visibleCollections: [300],
+        defaultCollectionId: '300',
+        visibleCollections: ['300'],
         environmentId: 'env-c',
       });
       const tokenProvider = jest.fn(async () => refreshedToken);
-      const entityData = { _uid: 701, name: { value: 'Retry Entity' }, _taxonomy: [] };
+      const entityData = { _uid: '701', name: { value: 'Retry Entity' }, _taxonomy: [] };
 
       mockPortal.invokeMethod
         .mockRejectedValueOnce(new Error('401 Unauthorized'))
@@ -480,37 +498,37 @@ describe('Auth Context', () => {
         { tokenProvider }
       ).withToken(staleToken);
 
-      const result = await scoped.get(701);
+      const result = await scoped.get('701');
 
       expect(result).toEqual(entityData);
       expect(tokenProvider).toHaveBeenCalledTimes(1);
-      expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(2, refreshedToken, 701, 'getEntity', {}, {
-        collectionContext: { visibleCollections: [300], defaultCollectionId: 300 },
+      expect(mockPortal.invokeMethod).toHaveBeenNthCalledWith(2, refreshedToken, '701', 'getEntity', {}, {
+        collectionContext: { visibleCollections: ['300'], defaultCollectionId: '300' },
         environmentId: 'env-c',
       }, undefined);
       expect(scoped._resolveAuthContext().token).toBe(refreshedToken);
-      expect(scoped.getDefaultCollectionId()).toBe(300);
+      expect(scoped.getDefaultCollectionId()).toBe('300');
     });
 
     it('refreshes on a thrown 401 even when the reason names no auth word (#185)', async () => {
       const refreshedToken = createScopedToken({ userId: 'user-401' });
       const tokenProvider = jest.fn(async () => refreshedToken);
-      const entityData = { _uid: 704, name: { value: 'After 401' }, _taxonomy: [] };
+      const entityData = { _uid: '704', name: { value: 'After 401' }, _taxonomy: [] };
 
       mockPortal.invokeMethod
-        .mockRejectedValueOnce(new MethodInvokeError('Session expired', 'getEntity', 704, 401))
+        .mockRejectedValueOnce(new MethodInvokeError('Session expired', 'getEntity', '704', 401))
         .mockResolvedValueOnce(makeGetEntityResponse(entityData));
 
       const scoped = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { tokenProvider })
         .withToken(createScopedToken({ userId: 'user-401' }));
 
-      await expect(scoped.get(704)).resolves.toEqual(entityData);
+      await expect(scoped.get('704')).resolves.toEqual(entityData);
       expect(tokenProvider).toHaveBeenCalledTimes(1);
     });
 
     it.each([
-      ['a thrown 403 Forbidden', () => new MethodInvokeError('You do not own collection 9', 'getEntity', 705, 403)],
-      ['a thrown 422 whose reason says token', () => new MethodInvokeError('token name already exists (fact 1)', 'getEntity', 705, 422)],
+      ['a thrown 403 Forbidden', () => new MethodInvokeError('You do not own collection 9', 'getEntity', '705', 403)],
+      ['a thrown 422 whose reason says token', () => new MethodInvokeError('token name already exists (fact 1)', 'getEntity', '705', 422)],
     ])('does not refresh on %s (#185)', async (_label, makeError) => {
       const tokenProvider = jest.fn(async () => createScopedToken({ userId: 'user-no-refresh' }));
       mockPortal.invokeMethod.mockRejectedValueOnce(makeError());
@@ -518,7 +536,7 @@ describe('Auth Context', () => {
       const scoped = new RelicaBackendSDK(mockPortal, mockCache, mockPubSub, { tokenProvider })
         .withToken(createScopedToken({ userId: 'user-no-refresh' }));
 
-      await expect(scoped.get(705)).rejects.toBeInstanceOf(MethodInvokeError);
+      await expect(scoped.get('705')).rejects.toBeInstanceOf(MethodInvokeError);
       expect(tokenProvider).not.toHaveBeenCalled();
     });
 
@@ -526,7 +544,7 @@ describe('Auth Context', () => {
     // such as queryExecute, still refreshes on a resolved 401.
     it('refreshes and retries on a resolved 401 from a call that answers its failures', async () => {
       const staleToken = createScopedToken({ userId: 'user-query' });
-      const refreshedToken = createScopedToken({ userId: 'user-query', defaultCollectionId: 400, visibleCollections: [400] });
+      const refreshedToken = createScopedToken({ userId: 'user-query', defaultCollectionId: '400', visibleCollections: ['400'] });
       const tokenProvider = jest.fn(async () => refreshedToken);
       const page = { success: true, data: { facts: [], totalCount: 0 } };
       mockPortal.queryExecute
@@ -557,7 +575,7 @@ describe('Auth Context', () => {
         throw new Error('refresh failed');
       });
 
-      mockPortal.invokeMethod.mockRejectedValueOnce(new MethodInvokeError('Unauthorized', 'getEntity', 702, 401));
+      mockPortal.invokeMethod.mockRejectedValueOnce(new MethodInvokeError('Unauthorized', 'getEntity', '702', 401));
 
       const scoped = new RelicaBackendSDK(
         mockPortal,
@@ -566,14 +584,14 @@ describe('Auth Context', () => {
         { tokenProvider }
       ).withToken(createScopedToken({ userId: 'user-fail' }));
 
-      await expect(scoped.get(702)).rejects.toThrow('refresh failed');
+      await expect(scoped.get('702')).rejects.toThrow('refresh failed');
       expect(tokenProvider).toHaveBeenCalledTimes(1);
     });
 
     it('should fail refresh when tokenProvider returns token without valid scope claims', async () => {
       const tokenProvider = jest.fn(async () => createJwtTokenFromPayload({ userId: 'user-refresh' }));
 
-      mockPortal.invokeMethod.mockRejectedValueOnce(new MethodInvokeError('Unauthorized', 'getEntity', 703, 401));
+      mockPortal.invokeMethod.mockRejectedValueOnce(new MethodInvokeError('Unauthorized', 'getEntity', '703', 401));
 
       const scoped = new RelicaBackendSDK(
         mockPortal,
@@ -582,7 +600,7 @@ describe('Auth Context', () => {
         { tokenProvider }
       ).withToken(createScopedToken({ userId: 'user-refresh' }));
 
-      await expect(scoped.get(703)).rejects.toThrow('defaultCollectionId');
+      await expect(scoped.get('703')).rejects.toThrow('defaultCollectionId');
       expect(tokenProvider).toHaveBeenCalledTimes(1);
     });
   });

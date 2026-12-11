@@ -1,3 +1,5 @@
+import type { Uid } from '@corpus-relica/sdk-protocol';
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: role players and kinds under a supertype (#202)
  *
@@ -16,15 +18,15 @@ import {
   createIntegrationTestSdk,
 } from './test-setup';
 
-const PLACE = 551215;
-const REFERENCE_LOCATION = 5137;
-const MATERIAL = 160177;
-const AREA = 730020;
+const PLACE = '551215';
+const REFERENCE_LOCATION = '5137';
+const MATERIAL = '160177';
+const AREA = '730020';
 
 describe('Role players and kinds under a supertype integration (#202)', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
-  const made: number[] = [];
+  const made: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -53,7 +55,7 @@ describe('Role players and kinds under a supertype integration (#202)', () => {
 
     expect(players.find((p) => p.uid === MATERIAL)).toMatchObject({ roleUid: REFERENCE_LOCATION, category: 'physicalObject' });
     // Declared on individual relator and relator, but above every category
-    expect(players.map((p) => p.uid)).not.toContain(730067);
+    expect(players.map((p) => p.uid)).not.toContain('730067');
     expect(players.map((p) => p.uid)).not.toContain(QuintessentialTypes.ANYTHING);
     // The asked role's own players come first
     const firstSupertypePlayer = players.findIndex((p) => p.roleUid !== PLACE);

@@ -18,18 +18,19 @@ import {
   QuintessentialTypes,
   ResolvedEntity,
   RolePlayer,
-  CAN_HAVE_A_ROLE_AS_A,
+  CAN_PLAY_A_ROLE_AS_A,
   IS_SPECIALIZATION_OF,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
 import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /** A hydrated kind (`{ uid, quintType, model }`) as a player found through `roleUid`. */
-function playerOf(entity: ResolvedEntity, roleUid: number): RolePlayer {
+function playerOf(entity: ResolvedEntity, roleUid: Uid): RolePlayer {
   const name = entity.model?.name;
   return {
-    uid: Number(entity.uid),
+    uid: entity.uid,
     name: typeof name === 'string' ? name : (name?.value ?? ''),
     category: entity.quintType,
     roleUid,
@@ -48,7 +49,7 @@ export class RoleOperations extends DomainOperations {
    *
    * @example
    * const kinds = await sdk.roles.getKinds();
-   * // [{ lh_object_uid: 300001, lh_object_name: 'operator', ... }, ...]
+   * // [{ lh_object_uid: '300001', lh_object_name: 'operator', ... }, ...]
    */
   async getKinds(): Promise<any[]> {
     const response = await this.portal.subtypes(
@@ -108,13 +109,14 @@ export class RoleOperations extends DomainOperations {
   }
 
   /**
-   * The kinds that can play a role (`kind > 4714 > role`), each once, as
+   * The kinds that can play a role (a 5343 grant, read by its phrase), each once, as
    * `{ uid, name, category, roleUid }`.
    *
    * Without options it answers the platform's `getPossiblePlayers`: the
    * players of the role and of its subtype roles. With
    * `includeSupertypeRoles` it then adds the players declared on each role
-   * above it, nearest first, up to role 160170 (`? > 4714 > =ancestor`;
+   * above it, nearest first, up to role 160170 (5343 grants of exactly
+   * that role, either way round;
    * not the ancestors' other subtypes, which would answer nearly every
    * kind). Place answers geographical area, then material through
    * reference location; `roleUid` says which role each came through.
@@ -125,14 +127,14 @@ export class RoleOperations extends DomainOperations {
    *
    * @example
    * const players = await sdk.roles.getPossiblePlayers(PLACE, { includeSupertypeRoles: true });
-   * // [{ uid: 700073, name: 'geographical area', category: 'physicalObject', roleUid: 551215 },
-   * //  { uid: 160177, name: 'material', category: 'physicalObject', roleUid: 5137 }, …]
+   * // [{ uid: '700073', name: 'geographical area', category: 'physicalObject', roleUid: '551215' },
+   * //  { uid: '160177', name: 'material', category: 'physicalObject', roleUid: '5137' }, …]
    */
-  async getPossiblePlayers(roleUid: number, options: GetPossiblePlayersOptions = {}): Promise<RolePlayer[]> {
+  async getPossiblePlayers(roleUid: Uid, options: GetPossiblePlayersOptions = {}): Promise<RolePlayer[]> {
     const token = this.userToken;
     const players: RolePlayer[] = [];
-    const add = (entity: ResolvedEntity, throughRole: number) => {
-      if (!players.some((p) => p.uid === Number(entity.uid))) players.push(playerOf(entity, throughRole));
+    const add = (entity: ResolvedEntity, throughRole: Uid) => {
+      if (!players.some((p) => p.uid === entity.uid)) players.push(playerOf(entity, throughRole));
     };
 
     const own = await this.portal.invokeMethod(token, roleUid, 'getPossiblePlayers', {});
@@ -143,22 +145,25 @@ export class RoleOperations extends DomainOperations {
     if (!options.includeSupertypeRoles) return players;
 
     const role = (await this.portal.invokeMethod(token, roleUid, 'getEntity', {})).entities?.[0];
-    const taxonomy: number[] = Array.isArray(role?.model?._taxonomy) ? role!.model._taxonomy.map(Number) : [];
+    const taxonomy: Uid[] = Array.isArray(role?.model?._taxonomy) ? role!.model._taxonomy : [];
     const top = taxonomy.indexOf(QuintessentialTypes.ROLE);
     if (top < 0) {
       throw new Error(`${roleUid} is not a role`);
     }
     for (const ancestor of taxonomy.slice(taxonomy.indexOf(roleUid) + 1, top + 1)) {
-      const response = await this.portal.queryExecute(token, `? > ${CAN_HAVE_A_ROLE_AS_A} > =${ancestor}`, {
-        page: 1,
-        pageSize: 500,
-      });
-      if (!response.success) {
-        throw new Error(`getPossiblePlayers(${roleUid}): ${response.error}`);
+      // A grant of exactly this role, either way round: Relica's player
+      // first, the library's role first (systema-relica-public#16).
+      const grants = [];
+      for (const query of [`? > ${CAN_PLAY_A_ROLE_AS_A} > =${ancestor}`, `=${ancestor} > ${CAN_PLAY_A_ROLE_AS_A} > ?`]) {
+        const response = await this.portal.queryExecute(token, query, { page: 1, pageSize: 500 });
+        if (!response.success) {
+          throw new Error(`getPossiblePlayers(${roleUid}): ${response.error}`);
+        }
+        grants.push(...(response.data?.facts ?? []));
       }
-      for (const fact of response.data?.facts ?? []) {
-        const uid = Number(fact.lh_object_uid);
-        if (players.some((p) => p.uid === uid)) continue;
+      for (const fact of grants) {
+        const uid = playerOfGrant(fact, ancestor);
+        if (!uid || players.some((p) => p.uid === uid)) continue;
         const player = await this.categorizedKind(uid);
         if (player) add(player, ancestor);
       }
@@ -171,7 +176,7 @@ export class RoleOperations extends DomainOperations {
    * category (individual object 730067 answers no entity, anything 730000 a
    * 422). The platform's `getPossiblePlayers` leaves those out too.
    */
-  private async categorizedKind(uid: number): Promise<ResolvedEntity | undefined> {
+  private async categorizedKind(uid: Uid): Promise<ResolvedEntity | undefined> {
     try {
       return (await this.portal.invokeMethod(this.userToken, uid, 'getEntity', {})).entities?.[0];
     } catch (error) {
@@ -179,4 +184,20 @@ export class RoleOperations extends DomainOperations {
       throw error;
     }
   }
+}
+
+/**
+ * The player of a 5343 grant (or a subtype) of `role`, read by the fact's
+ * phrase: the library stores grants role first ("is by definition a role
+ * of a"), Relica player first. Undefined when `role` isn't the fact's role.
+ */
+export function playerOfGrant(
+  fact: { lh_object_uid: Uid; rh_object_uid: Uid; rel_type_name?: string },
+  role: Uid
+): Uid | undefined {
+  const roleFirst = /\brole of\b/i.test(fact.rel_type_name ?? '');
+  const [roleSide, playerSide] = roleFirst
+    ? [fact.lh_object_uid, fact.rh_object_uid]
+    : [fact.rh_object_uid, fact.lh_object_uid];
+  return roleSide === role ? playerSide : undefined;
 }

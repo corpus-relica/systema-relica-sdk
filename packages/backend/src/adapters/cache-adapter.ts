@@ -5,6 +5,7 @@
  */
 
 import { CacheAdapter, EntityData } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * In-memory cache adapter (for development/testing)
@@ -32,7 +33,7 @@ export class InMemoryCacheAdapter implements CacheAdapter {
     });
   }
 
-  async invalidate(entityUid: number): Promise<void> {
+  async invalidate(entityUid: Uid): Promise<void> {
     // Match legacy keys (`entity:{uid}:...`) and scoped keys, which end in
     // the UID (`...:entity:{uid}`), but not a longer UID (`entity:{uid}7`).
     const pattern = new RegExp(`(^|:)entity:${entityUid}(:|$)`);

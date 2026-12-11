@@ -18,8 +18,8 @@ export const SCALE_DEFAULT_SPEC = {
 /**
  * Gellish relation and kind UIDs for UOM queries
  */
-const IS_A_QUALIFICATION_OF = 1726;
-const SCALE = 1733;
+const IS_A_QUALIFICATION_OF = '1726';
+const SCALE = '1733';
 
 /**
  * Search mode for UOM queries
@@ -51,7 +51,7 @@ export class ScaleOperations extends DomainOperations {
    * ```typescript
    * const uoms = await sdk.scales.getUOMs();
    * // Returns ~1400 UOMs like:
-   * // [{ uid: 920245, name: 'cm', description: 'centimeter' }, ...]
+   * // [{ uid: '920245', name: 'cm', description: 'centimeter' }, ...]
    * ```
    */
   async getUOMs(): Promise<UnitOfMeasure[]> {
@@ -93,7 +93,7 @@ export class ScaleOperations extends DomainOperations {
    * ```typescript
    * // Default contains search
    * const results = await sdk.scales.searchUOMs('meter');
-   * // [{ uid: 920245, name: 'meter' }, { uid: 920246, name: 'centimeter' }, ...]
+   * // [{ uid: '920245', name: 'meter' }, { uid: '920246', name: 'centimeter' }, ...]
    *
    * // Prefix search
    * const prefixResults = await sdk.scales.searchUOMs('kilo', { mode: 'prefix' });

@@ -25,24 +25,24 @@ const GOALS_QUERY = `${about}\n?2.intention > 1225 > ${INTENTION}\n?1.goal > 172
 const VALUES_QUERY = `${about}\n?1.goal > 1727 > ?2.intention\n?2.intention > 1225 > ${INTENTION}\n?2.intention > 5020 > ?3.value`;
 
 const RELATION = facts(
-  { fact_uid: 5, lh_object_uid: 1900000901, lh_object_name: 'intended being in state (old)', rh_object_uid: 4658 },
-  { fact_uid: 4, lh_object_uid: INTENDED_BEING_IN_STATE, lh_object_name: 'intended being in state', rh_object_uid: 4658 }
+  { fact_uid: '5', lh_object_uid: '1900000901', lh_object_name: 'intended being in state (old)', rh_object_uid: '4658' },
+  { fact_uid: '4', lh_object_uid: INTENDED_BEING_IN_STATE, lh_object_name: 'intended being in state', rh_object_uid: '4658' }
 );
 
-const OTHER_GOAL = 1900000511;
-const OTHER_INTENTION = 1900000512;
+const OTHER_GOAL = '1900000511';
+const OTHER_INTENTION = '1900000512';
 
 describe('GoalOperations — getGoal()', () => {
   it('answers the goal with its state kind, status and subjects', async () => {
     const { portal, sdk } = setup({
       queryExecuteResults: { [intentionQuery(GOAL)]: intentionWith('active') },
       pullData: {
-        [GOAL]: { _uid: GOAL, name: { value: 'Be debt-free' }, description: { value: 'by spring' }, _taxonomy: [STATE_KIND, 790123, 730000] },
+        [GOAL]: { _uid: GOAL, name: { value: 'Be debt-free' }, description: { value: 'by spring' }, _taxonomy: [STATE_KIND, '790123', '730000'] },
       },
       invokeMethodResults: {
         getIntendedSubject: {
           returnMap: {
-            subjects: [{ uid: SUBJECT, quintType: 'physicalObject', nature: 'individual', model: { _uid: SUBJECT, name: { _factUid: 1, value: 'Hugo' } } }],
+            subjects: [{ uid: SUBJECT, quintType: 'physicalObject', nature: 'individual', model: { _uid: SUBJECT, name: { _factUid: '1', value: 'Hugo' } } }],
           },
         },
       },
@@ -64,7 +64,7 @@ describe('GoalOperations — getGoal()', () => {
   it('answers no subjects for a goal about nothing, and an empty description', async () => {
     const { sdk } = setup({
       queryExecuteResults: { [intentionQuery(GOAL)]: intentionWith('abandoned') },
-      pullData: { [GOAL]: { _uid: GOAL, name: { value: 'Be fit' }, _taxonomy: [STATE_KIND, 790123] } },
+      pullData: { [GOAL]: { _uid: GOAL, name: { value: 'Be fit' }, _taxonomy: [STATE_KIND, '790123'] } },
       invokeMethodResults: { getIntendedSubject: { returnMap: { subjects: [] } } },
     });
 
@@ -74,7 +74,7 @@ describe('GoalOperations — getGoal()', () => {
   it("throws for a thing that isn't a goal, before reading it", async () => {
     const { portal, sdk } = setup();
 
-    await expect(sdk.goals.getGoal(42)).rejects.toThrow('42 is not a goal');
+    await expect(sdk.goals.getGoal('42')).rejects.toThrow('42 is not a goal');
     expect(portal.getCallsTo('invokeMethod')).toHaveLength(0);
   });
 });
@@ -83,12 +83,12 @@ describe('GoalOperations — getGoalsAbout()', () => {
   const answers = {
     [RELATION_QUERY]: RELATION,
     [GOALS_QUERY]: facts(
-      { fact_uid: 21, lh_object_uid: OTHER_GOAL, lh_object_name: 'Roof fixed', rel_type_uid: 1727, rh_object_uid: OTHER_INTENTION },
-      { fact_uid: 20, lh_object_uid: GOAL, lh_object_name: 'Be debt-free', rel_type_uid: 1727, rh_object_uid: INTENTION_UID }
+      { fact_uid: '21', lh_object_uid: OTHER_GOAL, lh_object_name: 'Roof fixed', rel_type_uid: '1727', rh_object_uid: OTHER_INTENTION },
+      { fact_uid: '20', lh_object_uid: GOAL, lh_object_name: 'Be debt-free', rel_type_uid: '1727', rh_object_uid: INTENTION_UID }
     ),
     [VALUES_QUERY]: facts(
-      { fact_uid: 30, lh_object_uid: INTENTION_UID, rel_type_uid: 5020, rh_object_name: 'active' },
-      { fact_uid: 31, lh_object_uid: OTHER_INTENTION, rel_type_uid: 5020, rh_object_name: 'fulfilled' }
+      { fact_uid: '30', lh_object_uid: INTENTION_UID, rel_type_uid: '5020', rh_object_name: 'active' },
+      { fact_uid: '31', lh_object_uid: OTHER_INTENTION, rel_type_uid: '5020', rh_object_name: 'fulfilled' }
     ),
   };
 

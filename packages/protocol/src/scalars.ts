@@ -14,8 +14,8 @@
  * number type to use when creating value entities via addAspect.
  */
 export const ScalarKinds = {
-  RATIONAL_NUMBER: 928234,
-  INTEGER: 920005,
+  RATIONAL_NUMBER: '928234',
+  INTEGER: '920005',
   // TODO: verify these UIDs against the KG
   // NATURAL_NUMBER: TBD,
   // REAL_NUMBER: TBD,

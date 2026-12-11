@@ -8,12 +8,13 @@
 import { IBackendSDK } from '../../core/backend-sdk';
 import { ModellingPayload } from '@corpus-relica/sdk-protocol';
 import { createPortalTestClient, createIntegrationTestSdk } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const PHYSICAL_OBJECT = 730044;
+const PHYSICAL_OBJECT = '730044';
 
 describe('Modelling integration (#185)', () => {
   let sdk: IBackendSDK;
-  let collectionUid: number | undefined;
+  let collectionUid: Uid | undefined;
 
   beforeAll(async () => {
     const portalClient = createPortalTestClient();
@@ -34,7 +35,7 @@ describe('Modelling integration (#185)', () => {
 
     const payload: ModellingPayload = {
       modelType: 'individual-physical-object',
-      uid: 1,
+      uid: '1',
       name: `test-modelled-${Date.now()}`,
       nature: 'individual',
       category: 'physical-object',

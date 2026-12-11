@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: definition edits (#185 §6)
  *
@@ -14,14 +15,15 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const COOLING_TOWER = 100029;
-const SYNONYM = 1981;
+const COOLING_TOWER = '100029';
+const SYNONYM = '1981';
 
 describe('Definitions integration (#185)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  const testEntityUids: number[] = [];
+  const testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -34,7 +36,7 @@ describe('Definitions integration (#185)', () => {
     await cleanupTestEntities(portalClient, testEntityUids);
   }, 30000);
 
-  async function makeThing(name: string): Promise<number> {
+  async function makeThing(name: string): Promise<Uid> {
     const [thing] = await createTestEntities(portalClient, [{ kind: QuintessentialTypes.PHYSICAL_OBJECT, name }]);
     testEntityUids.push(thing.uid);
     return thing.uid;
@@ -58,7 +60,7 @@ describe('Definitions integration (#185)', () => {
 
     const added = await sdk.definitions.addAlias(uid, `test-synonym-${suffix}`, SYNONYM);
 
-    expect(added.factUids.length).toBeGreaterThan(0);
+    expect(isUid(added.factUids.length)).toBe(true);
   }, 30000);
 
   test('reclassify moves an individual to another kind', async () => {
@@ -66,7 +68,7 @@ describe('Definitions integration (#185)', () => {
 
     const moved = await sdk.definitions.reclassify(uid, QuintessentialTypes.PHYSICAL_OBJECT, COOLING_TOWER);
 
-    expect(moved.factUids.length).toBeGreaterThan(0);
+    expect(isUid(moved.factUids.length)).toBe(true);
     const thing = await sdk.get(uid);
     expect(thing._taxonomy).toContain(COOLING_TOWER);
   }, 30000);

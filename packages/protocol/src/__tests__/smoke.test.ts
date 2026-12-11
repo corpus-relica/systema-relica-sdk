@@ -16,6 +16,6 @@ describe('Protocol Package', () => {
 
   it('should export ScalarKinds with correct RATIONAL_NUMBER UID', () => {
     expect(ScalarKinds).toBeDefined();
-    expect(ScalarKinds.RATIONAL_NUMBER).toBe(928234);
+    expect(ScalarKinds.RATIONAL_NUMBER).toBe('928234');
   });
 });

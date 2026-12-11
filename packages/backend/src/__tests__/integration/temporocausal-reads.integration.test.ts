@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: Temporocausal Reads (#161)
  *
@@ -40,12 +41,13 @@ import {
   createIntegrationTestSdk,
   TestEntitySpec,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 async function createStateKind(
   portal: PortalClient,
   token: string,
   name: string
-): Promise<number> {
+): Promise<Uid> {
   // A refusal throws MethodInvokeError
   const result = await portal.invokeMethod(
     token,
@@ -64,14 +66,14 @@ describe('Temporocausal Reads Integration Tests (#161)', () => {
   let rawPortal: PortalClient;
   let token: string;
   let sdk: IBackendSDK;
-  let testEntityUids: number[] = [];
+  let testEntityUids: Uid[] = [];
 
-  let pumpUid: number;
-  let closingEventUid: number;
-  let openKindUid: number;
-  let closedKindUid: number;
-  let openStateUid: number;
-  let closedStateUid: number;
+  let pumpUid: Uid;
+  let closingEventUid: Uid;
+  let openKindUid: Uid;
+  let closedKindUid: Uid;
+  let openStateUid: Uid;
+  let closedStateUid: Uid;
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -136,7 +138,7 @@ describe('Temporocausal Reads Integration Tests (#161)', () => {
     test('relateCause + getCauses round-trip on an occurrence', async () => {
       // Make the closing event a cause of the closed state, then read it back.
       const relate = await sdk.states.relateCause(closedStateUid, closingEventUid);
-      expect(relate.factUids.length).toBeGreaterThan(0);
+      expect(isUid(relate.factUids.length)).toBe(true);
 
       const causes = await sdk.states.getCauses(closedStateUid);
       const causeUids = causes.map((c) => c._uid);
@@ -184,7 +186,7 @@ describe('Temporocausal Reads Integration Tests (#161)', () => {
       // (period via 4872). Multi-hop fan-out should hydrate at least the period
       // entity and its endpoints.
       expect(Array.isArray(period)).toBe(true);
-      expect(period.length).toBeGreaterThan(0);
+      expect(isUid(period.length)).toBe(true);
     }, 30000);
 
     test('returns empty array for an unanchored occurrence', async () => {
@@ -260,7 +262,7 @@ describe('Temporocausal Reads Integration Tests (#161)', () => {
       const { removed } = await sdk.states.unrelateCause(closedStateUid, closingEventUid);
       expect(removed).toHaveLength(1);
       expect(removed[0].lh._uid).toBe(closingEventUid);
-      expect(removed[0].rel._uid).toBe(1922);
+      expect(removed[0].rel._uid).toBe('1922');
       expect(removed[0].rh._uid).toBe(closedStateUid);
 
       // Nothing left to remove; the transition's cause of begin (4671) stays
@@ -271,10 +273,10 @@ describe('Temporocausal Reads Integration Tests (#161)', () => {
       // transitionState recorded the closing event as the cause of the
       // closed state's begin and of the open state's end
       const begin = await sdk.occurrences.removeCauseBeginOf(closingEventUid, closedStateUid);
-      expect(begin.removed.map((f) => f.rel._uid)).toEqual([4671]);
+      expect(begin.removed.map((f) => f.rel._uid)).toEqual(['4671']);
 
       const end = await sdk.occurrences.removeCauseEndOf(closingEventUid, openStateUid);
-      expect(end.removed.map((f) => f.rel._uid)).toEqual([4672]);
+      expect(end.removed.map((f) => f.rel._uid)).toEqual(['4672']);
 
       expect(await sdk.occurrences.removeCauseBeginOf(closingEventUid, closedStateUid)).toEqual({ removed: [] });
       expect(await sdk.occurrences.removeCauseEndOf(closingEventUid, openStateUid)).toEqual({ removed: [] });

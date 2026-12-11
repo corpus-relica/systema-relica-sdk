@@ -109,7 +109,7 @@ describe('Physical Object Kind Search Integration Tests', () => {
 
       const kind = results[0];
       // Standard Portal fact fields
-      expect(typeof kind.lh_object_uid).toBe('number');
+      expect(typeof kind.lh_object_uid).toBe('string');
       expect(typeof kind.lh_object_name).toBe('string');
 
       console.log(`✓ Kind structure validated: { lh_object_uid: ${kind.lh_object_uid}, lh_object_name: "${kind.lh_object_name}" }`);

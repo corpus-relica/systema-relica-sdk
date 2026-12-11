@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: Physical Object Aspect Operations
  *
@@ -18,21 +19,22 @@ import {
   createIntegrationTestSdk,
   TestEntitySpec,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 // Aspect kind UIDs
-const WIDTH_ASPECT_KIND = 550464;
-const HEIGHT_ASPECT_KIND = 550465;
+const WIDTH_ASPECT_KIND = '550464';
+const HEIGHT_ASPECT_KIND = '550465';
 
 // Scalar kinds for values
 
 // Unit of measure UIDs
-const CM_UNIT = 570399;
+const CM_UNIT = '570399';
 
 describe('Physical Object Aspect Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
-  let testEntityUids: number[] = [];
-  let tableUid: number;
+  let testEntityUids: Uid[] = [];
+  let tableUid: Uid;
 
   beforeAll(async () => {
     // 1. Login to Portal
@@ -51,7 +53,7 @@ describe('Physical Object Aspect Integration Tests', () => {
 
     // 3. Create test entity (table for aspect operations)
     const entitySpecs: TestEntitySpec[] = [
-      { kind: 730044, name: 'test-table-aspects-001' },
+      { kind: '730044', name: 'test-table-aspects-001' },
     ];
 
     const entities = await createTestEntities(portalClient, entitySpecs);
@@ -67,8 +69,8 @@ describe('Physical Object Aspect Integration Tests', () => {
   }, 30000);
 
   describe('Basic Aspect Operations', () => {
-    let createdAspectUid: number;
-    let createdFactUid: number;
+    let createdAspectUid: Uid;
+    let createdFactUid: Uid | null;
 
     test('should add quantified aspect to physical object', async () => {
       // Use SDK to add width aspect
@@ -82,8 +84,8 @@ describe('Physical Object Aspect Integration Tests', () => {
       );
 
       expect(result).toBeDefined();
-      expect(result.aspectUid).toBeGreaterThan(0);
-      expect(result.factUid).toBeGreaterThan(0);
+      expect(isUid(result.aspectUid)).toBe(true);
+      expect(isUid(result.factUid)).toBe(true);
 
       createdAspectUid = result.aspectUid;
       createdFactUid = result.factUid;
@@ -108,9 +110,9 @@ describe('Physical Object Aspect Integration Tests', () => {
       // Verify UOM is correctly set on the value relation
       // Pull API returns fields as { _factUid, value } objects
       const value = aspect.value as {
-        uom_uid?: { _factUid: number; value: number };
-        uom_name?: { _factUid: number; value: string };
-        name?: { _factUid: number; value: string };
+        uom_uid?: { _factUid: Uid; value: Uid };
+        uom_name?: { _factUid: Uid; value: string };
+        name?: { _factUid: Uid; value: string };
       };
 
       // uom_uid should be CM_UNIT (920245) as passed in addAspect
@@ -139,8 +141,8 @@ describe('Physical Object Aspect Integration Tests', () => {
 
       // Verify UOM is included in getAspects results
       const value = widthAspect?.value as {
-        uom_uid?: { _factUid: number; value: number };
-        uom_name?: { _factUid: number; value: string };
+        uom_uid?: { _factUid: Uid; value: Uid };
+        uom_name?: { _factUid: Uid; value: string };
       };
       expect(value?.uom_uid?.value).toBe(CM_UNIT);
     });
@@ -168,10 +170,10 @@ describe('Physical Object Aspect Integration Tests', () => {
   });
 
   describe('Multiple Aspects', () => {
-    let widthUid: number;
-    let widthFactUid: number;
-    let heightUid: number;
-    let heightFactUid: number;
+    let widthUid: Uid;
+    let widthFactUid: Uid | null;
+    let heightUid: Uid;
+    let heightFactUid: Uid | null;
 
     beforeAll(async () => {
       // Create multiple aspects
@@ -223,7 +225,7 @@ describe('Physical Object Aspect Integration Tests', () => {
     });
 
     test('should return false for non-existent aspect', async () => {
-      const hasResult = await sdk.physicalObjectOps.hasAspect(tableUid, 999999999);
+      const hasResult = await sdk.physicalObjectOps.hasAspect(tableUid, '999999999');
       expect(hasResult.hasAspect).toBe(false);
     });
   });
@@ -236,7 +238,7 @@ describe('Physical Object Aspect Integration Tests', () => {
         WIDTH_ASPECT_KIND,
         { value: 50 }
       );
-      expect(result1.aspectUid).toBeGreaterThan(0);
+      expect(isUid(result1.aspectUid)).toBe(true);
 
       // Verify attached
       const has1 = await sdk.physicalObjectOps.hasAspect(tableUid, result1.aspectUid);
@@ -255,7 +257,7 @@ describe('Physical Object Aspect Integration Tests', () => {
         WIDTH_ASPECT_KIND,
         { value: 60 }
       );
-      expect(result2.aspectUid).toBeGreaterThan(0);
+      expect(isUid(result2.aspectUid)).toBe(true);
       expect(result2.aspectUid).not.toBe(result1.aspectUid);
 
       // Verify new aspect attached
@@ -269,7 +271,7 @@ describe('Physical Object Aspect Integration Tests', () => {
 
   describe('Entity Creation Validation', () => {
     test('test entity should exist in Portal', () => {
-      expect(tableUid).toBeGreaterThan(0);
+      expect(isUid(tableUid)).toBe(true);
     });
   });
 });

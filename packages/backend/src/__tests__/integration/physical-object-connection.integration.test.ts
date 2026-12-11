@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: Physical Object Connection Operations
  *
@@ -21,22 +22,23 @@ import {
   createIntegrationTestSdk,
   TestEntitySpec,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const CONNECTION_ASSEMBLY = 340022;
-const PHYSICAL_OBJECT = 730044;
-const CONNECTION = 1487;
+const CONNECTION_ASSEMBLY = '340022';
+const PHYSICAL_OBJECT = '730044';
+const CONNECTION = '1487';
 
 describe('Physical Object Connection Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
   let pubsub: ReturnType<typeof createIntegrationTestSdk>['pubsub'];
-  let testEntityUids: number[] = [];
-  let flangeUid: number;
-  let pumpUid: number;
-  let pipeUid: number;
-  let tankUid: number;
+  let testEntityUids: Uid[] = [];
+  let flangeUid: Uid;
+  let pumpUid: Uid;
+  let pipeUid: Uid;
+  let tankUid: Uid;
 
-  const uidsOf = (entities: Array<{ _uid: unknown }>) => entities.map((e) => e._uid as number);
+  const uidsOf = (entities: Array<{ _uid: unknown }>) => entities.map((e) => e._uid as Uid);
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -123,7 +125,7 @@ describe('Physical Object Connection Integration Tests', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.data?.factUid).toBeGreaterThan(0);
+      expect(isUid(result.data?.factUid)).toBe(true);
       expect(uidsOf(await sdk.physicalObjectOps.getConnected(flangeUid))).toContain(tankUid);
       expect(flangeEvents).toHaveLength(1);
       expect(flangeEvents[0].type).toBe(EntityEventType.UPDATED);

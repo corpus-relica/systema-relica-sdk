@@ -12,7 +12,7 @@
  * @example
  * const steps = [
  *   { let: 'task', target: TASK_KIND, method: 'create', args: { name: 'Fix pump' } },
- *   { target: '$task', method: 'relateTo', args: { relationUid: 4767, targetUid: pumpUid } },
+ *   { target: '$task', method: 'relateTo', args: { relationUid: '4767', targetUid: pumpUid } },
  * ];
  * const run = await sdk.methods.dryRunScript(steps);
  * if (run.ok && run.key) {
@@ -32,6 +32,7 @@ import type {
   ScriptStep,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 export class MethodOperations extends DomainOperations {
   /**
@@ -42,7 +43,7 @@ export class MethodOperations extends DomainOperations {
    * own kind-side methods. Pass `forIndividuals: true` on a kind for the
    * methods its individuals are offered.
    */
-  async listMethods(entityUid: number, options?: { forIndividuals?: boolean }): Promise<MethodInfo[]> {
+  async listMethods(entityUid: Uid, options?: { forIndividuals?: boolean }): Promise<MethodInfo[]> {
     const list = await this.portal.listMethods(this.userToken, entityUid, options);
     return list.methods ?? [];
   }
@@ -57,7 +58,7 @@ export class MethodOperations extends DomainOperations {
    *   not write there (403)
    */
   async dryRun(
-    entityUid: number,
+    entityUid: Uid,
     methodName: string,
     params: Record<string, unknown> = {},
     options?: MethodInvokeOptions

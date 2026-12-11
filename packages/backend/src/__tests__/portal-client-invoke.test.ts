@@ -29,27 +29,27 @@ const mockPost = jest.fn();
 });
 
 const TOKEN = 'test-user-token';
-const ENTITY_UID = 990001;
+const ENTITY_UID = '990001';
 
 const POINT_ENTITY = {
-  uid: 990101,
+  uid: '990101',
   quintType: 'physicalObject',
   nature: 'individual',
-  model: { _uid: 990101, name: 'anchor point' },
+  model: { _uid: '990101', name: 'anchor point' },
 };
 
 const STATE_ENTITIES = [
   {
-    uid: 990201,
+    uid: '990201',
     quintType: 'state',
     nature: 'individual',
-    model: { _uid: 990201, name: 'raining' },
+    model: { _uid: '990201', name: 'raining' },
   },
   {
-    uid: 990202,
+    uid: '990202',
     quintType: 'state',
     nature: 'individual',
-    model: { _uid: 990202, name: 'overcast' },
+    model: { _uid: '990202', name: 'overcast' },
   },
 ];
 
@@ -112,12 +112,12 @@ describe('PortalClient.invokeMethod unwrap', () => {
     });
 
     const result = await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'enterState', {
-      stateKindUid: 123,
+      stateKindUid: '123',
     });
 
-    expect(result.createdFacts).toEqual([5001, 5002]);
-    expect(result.deletedFacts).toEqual([4001]);
-    expect(result.entityUid).toBe(990555);
+    expect(result.createdFacts).toEqual(['5001', '5002']);
+    expect(result.deletedFacts).toEqual(['4001']);
+    expect(result.entityUid).toBe('990555');
     expect(result.returnMap).toBeUndefined();
   });
 
@@ -131,8 +131,8 @@ describe('PortalClient.invokeMethod unwrap', () => {
         returnMap: { currentWeather: STATE_ENTITIES.map((e) => e.uid) },
         queryResults: {
           $states: [
-            { uid: STATE_ENTITIES[0].uid, factUid: 880001 },
-            { uid: STATE_ENTITIES[1].uid, factUid: 880002 },
+            { uid: STATE_ENTITIES[0].uid, factUid: '880001' },
+            { uid: STATE_ENTITIES[1].uid, factUid: '880002' },
           ],
         },
       },
@@ -151,7 +151,7 @@ describe('PortalClient.invokeMethod unwrap', () => {
 
     const result = await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'connect');
 
-    expect(result.createdFacts).toEqual([7001]);
+    expect(result.createdFacts).toEqual(['7001']);
     expect(result.returnMap).toBeUndefined();
   });
 });
@@ -171,14 +171,14 @@ describe('PortalClient.invokeMethod collectionUid (#183)', () => {
     mockInvokeResponse(WRITE_RESPONSE);
 
     await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'recordWeather', { atMs: 1 }, undefined, {
-      collectionUid: 4242,
+      collectionUid: '4242',
     });
 
     expect(sentBody()).toEqual({
       entityUid: ENTITY_UID,
       methodName: 'recordWeather',
       params: { atMs: 1 },
-      collectionUid: 4242,
+      collectionUid: '4242',
     });
   });
 
@@ -200,14 +200,14 @@ describe('PortalClient.invokeMethod collectionUid (#183)', () => {
     expect(sentBody()).not.toHaveProperty('collectionUid');
   });
 
-  it('sends collectionUid 0 rather than treating it as absent', async () => {
+  it('sends a collection UID as the text it is', async () => {
     mockInvokeResponse(WRITE_RESPONSE);
 
     await makeClient().invokeMethod(TOKEN, ENTITY_UID, 'recordWeather', {}, undefined, {
-      collectionUid: 0,
+      collectionUid: '1000000007',
     });
 
-    expect(sentBody()).toHaveProperty('collectionUid', 0);
+    expect(sentBody()).toHaveProperty('collectionUid', '1000000007');
   });
 });
 

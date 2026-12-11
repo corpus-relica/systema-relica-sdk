@@ -9,6 +9,7 @@
  */
 
 import type { FactValidationError } from './methods';
+import type { Uid } from './uid';
 
 /** Every adopted modelling payload type. */
 export type ModellingModelType =
@@ -38,7 +39,7 @@ export type ModellingModelType =
 export interface ModellingPayload {
   modelType: ModellingModelType;
   meta?: {
-    collection?: { uid: number; name?: string };
+    collection?: { uid: Uid; name?: string };
     [key: string]: unknown;
   };
   [field: string]: unknown;
@@ -87,7 +88,7 @@ export type SubmitModelResult =
       outcome: 'written';
       preview: ModelPreview;
       facts: Array<Record<string, unknown>>;
-      factIds: number[];
+      factIds: Uid[];
     }
   | {
       outcome: 'refused';

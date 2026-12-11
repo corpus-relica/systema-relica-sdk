@@ -24,6 +24,7 @@ import type {
   CreatedCollection,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations } from '../base/domain-operations';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 export class CollectionOperations extends DomainOperations {
   /**
@@ -53,7 +54,7 @@ export class CollectionOperations extends DomainOperations {
    * things defined only in this one: what an empty or a drop would leave
    * dangling. `examples` holds up to 10.
    */
-  async references(collectionUid: number): Promise<CollectionReferences> {
+  async references(collectionUid: Uid): Promise<CollectionReferences> {
     return this.portal.collectionReferences(this.userToken, collectionUid);
   }
 
@@ -65,7 +66,7 @@ export class CollectionOperations extends DomainOperations {
    *   things defined in it (pass `confirmReferences` to empty anyway), 403
    *   when the caller may not empty it
    */
-  async empty(collectionUid: number, options?: CollectionRemoveOptions): Promise<CollectionEmptied> {
+  async empty(collectionUid: Uid, options?: CollectionRemoveOptions): Promise<CollectionEmptied> {
     const emptied = await this.portal.emptyCollection(this.userToken, collectionUid, options);
     await this.sdk.clearCache();
     return emptied;
@@ -78,7 +79,7 @@ export class CollectionOperations extends DomainOperations {
    *   things defined in it (pass `confirmReferences` to drop anyway), 403
    *   when the caller may not drop it
    */
-  async drop(collectionUid: number, options?: CollectionRemoveOptions): Promise<CollectionDropped> {
+  async drop(collectionUid: Uid, options?: CollectionRemoveOptions): Promise<CollectionDropped> {
     const dropped = await this.portal.dropCollection(this.userToken, collectionUid, options);
     await this.sdk.clearCache();
     return dropped;

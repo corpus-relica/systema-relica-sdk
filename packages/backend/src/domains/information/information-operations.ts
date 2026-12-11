@@ -18,6 +18,7 @@
  */
 
 import {
+  isUid,
   EntityData,
   InformationLink,
   InformationRef,
@@ -34,6 +35,7 @@ import {
 import { DomainOperations, WriteResult, committedValueOf, scriptLiteral } from '../base/domain-operations';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
 import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /** A pull scalar's value (`{ _factUid, value }`), or `undefined`. */
 function scalarOf<T>(field: unknown): T | undefined {
@@ -42,7 +44,7 @@ function scalarOf<T>(field: unknown): T | undefined {
 
 function refOf(item: Record<string, unknown>): InformationRef {
   return {
-    uid: Number(scalarOf<number>(item.uid) ?? item._uid),
+    uid: scalarOf<Uid>(item.uid) ?? (item._uid as Uid),
     name: scalarOf<string>(item.name) ?? '',
   };
 }
@@ -59,7 +61,7 @@ export class InformationOperations extends DomainOperations {
    *
    * @example
    * const kinds = await sdk.information.getKinds();
-   * // [{ lh_object_uid: 490211, lh_object_name: 'document', ... }, ...]
+   * // [{ lh_object_uid: '490211', lh_object_name: 'document', ... }, ...]
    */
   async getKinds(): Promise<any[]> {
     const response = await this.portal.subtypes(
@@ -113,8 +115,8 @@ export class InformationOperations extends DomainOperations {
    *
    * @example
    * const facts = await sdk.information.searchIndividuals('proposal');
-   * // [{ lh_object_uid: 1000003810, lh_object_name: 'TheProposalDraft',
-   * //    rh_object_uid: 490211, rh_object_name: 'document', ... }]
+   * // [{ lh_object_uid: '1000003810', lh_object_name: 'TheProposalDraft',
+   * //    rh_object_uid: '490211', rh_object_name: 'document', ... }]
    */
   async searchIndividuals(term: string): Promise<any[]> {
     const response = await this.portal.classified(
@@ -214,13 +216,13 @@ export class InformationOperations extends DomainOperations {
     if (!input.name || input.name.trim() === '') {
       throw new Error('Name is required');
     }
-    if (!input.kindUid) {
-      throw new Error('kindUid is required');
+    if (!isUid(input.kindUid)) {
+      throw new Error('kindUid is required: a UID as text, such as "970002"');
     }
 
     const subjects = (input.about ?? []).map((about) =>
-      typeof about === 'number'
-        ? { subjectUid: about, relationUid: IS_DESCRIBED_IN as number }
+      typeof about === 'string'
+        ? { subjectUid: about, relationUid: IS_DESCRIBED_IN as Uid }
         : { subjectUid: about.subjectUid, relationUid: about.relationUid ?? IS_DESCRIBED_IN }
     );
     const carriers = input.carriers ?? [];
@@ -265,9 +267,9 @@ export class InformationOperations extends DomainOperations {
    *   subject can't play, or an existing fact through `relateTo`)
    */
   async describe(
-    informationUid: number,
-    subjectUid: number,
-    options?: { relationUid?: number }
+    informationUid: Uid,
+    subjectUid: Uid,
+    options?: { relationUid?: Uid }
   ): Promise<WriteResult> {
     const relationUid = options?.relationUid ?? IS_DESCRIBED_IN;
     const result =
@@ -284,7 +286,7 @@ export class InformationOperations extends DomainOperations {
    * @returns The UIDs of the facts written: `[]` when it already existed
    * @throws MethodInvokeError when refused
    */
-  async presentOn(informationUid: number, carrierUid: number): Promise<WriteResult> {
+  async presentOn(informationUid: Uid, carrierUid: Uid): Promise<WriteResult> {
     const result = await this.invokeWrite(informationUid, 'presentOn', { carrierUid }, [carrierUid]);
     return { factUids: result.createdFacts ?? [] };
   }
@@ -297,7 +299,7 @@ export class InformationOperations extends DomainOperations {
    *
    * @throws Error when `uid` isn't a piece of information
    */
-  async getPiece(uid: number): Promise<PieceOfInformation> {
+  async getPiece(uid: Uid): Promise<PieceOfInformation> {
     const entity = await this.sdk.get(uid);
     if (!Array.isArray(entity.kinds)) {
       throw new Error(`${uid} is not a piece of information`);
@@ -312,7 +314,7 @@ export class InformationOperations extends DomainOperations {
       subjects: list(entity.subjects).map(
         (subject): InformationLink => ({
           ...refOf(subject),
-          relationUid: Number(scalarOf<number>(subject.relationUid)),
+          relationUid: scalarOf<Uid>(subject.relationUid) as Uid,
           relation: scalarOf<string>(subject.relation) ?? '',
         })
       ),
@@ -334,7 +336,7 @@ export class InformationOperations extends DomainOperations {
    * @throws Error when the query is refused (not an empty list)
    */
   async getAbout(
-    subjectUid: number,
+    subjectUid: Uid,
     options?: { page?: number; pageSize?: number }
   ): Promise<InformationLink[]> {
     const query = `?1.info > ${IS_QUALIFICATION_OF} > ?2\n${subjectUid} > ${INFORMATION_ABOUT} > ?1.info`;
@@ -346,7 +348,7 @@ export class InformationOperations extends DomainOperations {
       throw new Error(`getAbout(${subjectUid}): ${response.error ?? 'the query was refused'}`);
     }
 
-    const facts: Array<Record<string, unknown>> = response.data?.facts ?? [];
+    const facts: Array<Record<string, unknown> & { rh_object_uid: Uid; rel_type_uid: Uid }> = response.data?.facts ?? [];
     const seen = new Set<string>();
     const links: InformationLink[] = [];
     for (const fact of facts) {
@@ -355,9 +357,9 @@ export class InformationOperations extends DomainOperations {
       if (seen.has(key)) continue;
       seen.add(key);
       links.push({
-        uid: Number(fact.rh_object_uid),
+        uid: fact.rh_object_uid,
         name: String(fact.rh_object_name ?? ''),
-        relationUid: Number(fact.rel_type_uid),
+        relationUid: fact.rel_type_uid,
         relation: String(fact.rel_type_name ?? ''),
       });
     }

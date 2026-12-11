@@ -21,16 +21,17 @@ import {
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 import { QuintessentialTypes, ResolvedEntity } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const STATE_UID = 87001;
-const OCCURRENCE_UID = 44001;
-const PO_UID = 10001;
-const SUCCESSOR_STATE_UID = 87002;
-const CAUSE_UID = 44002;
-const FACT_UID = 99001;
-const MOCK_FACT_UIDS = [77001, 77002];
+const STATE_UID = '87001';
+const OCCURRENCE_UID = '44001';
+const PO_UID = '10001';
+const SUCCESSOR_STATE_UID = '87002';
+const CAUSE_UID = '44002';
+const FACT_UID = '99001';
+const MOCK_FACT_UIDS = ['77001', '77002'];
 
-function makeEntity(uid: number, taxonomy: number[] = []): ResolvedEntity {
+function makeEntity(uid: Uid, taxonomy: number[] = []): ResolvedEntity {
   return {
     uid,
     quintType: 'physicalObject',
@@ -58,7 +59,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
       expect(methodName).toBe('relateCause');
       expect(params.causeUid).toBe(CAUSE_UID);
       expect(params.collectionUid).toBeUndefined();
-      expect(options).toEqual({ collectionUid: 100 });
+      expect(options).toEqual({ collectionUid: '100' });
       expect(result.factUids).toEqual(MOCK_FACT_UIDS);
     });
   });
@@ -68,7 +69,7 @@ describe('StateOperations - Causal + Transition Reads (#161)', () => {
       const removedFact = {
         _factUid: FACT_UID,
         lh: { _uid: CAUSE_UID, name: 'cause' },
-        rel: { _uid: 1922, name: 'has as cause' },
+        rel: { _uid: '1922', name: 'has as cause' },
         rh: { _uid: STATE_UID, name: 'effect' },
       };
       const mockPortalClient = createTestPortalClient({

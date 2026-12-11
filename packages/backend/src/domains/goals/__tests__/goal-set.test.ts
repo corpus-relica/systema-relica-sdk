@@ -15,15 +15,16 @@ import {
   ScriptUncertainError,
 } from '@corpus-relica/sdk-protocol';
 import { ACTIVE, GOAL, INTENTION_UID, QUALIFICATIONS_QUERY, STATE_KIND, SUBJECT, facts, setup } from './goal-fixtures';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 const STATE = QuintessentialTypes.STATE;
-const NEW_KIND = 1900000601;
+const NEW_KIND = '1900000601';
 
 const VALID = { valid: true, validationErrors: [], checked: 6 };
 const DRY_RUN_OK: DryRunScriptResult = { ok: true, steps: [], wouldCreate: [], wouldDelete: [], validation: VALID, key: 'dry-run-key' };
 
 function committed(withKind: boolean): CommitScriptResult {
-  const step = (index: number, name: string, method: string, values: Record<string, number>) => ({
+  const step = (index: number, name: string, method: string, values: Record<string, Uid>) => ({
     index,
     let: name,
     target: STATE,
@@ -45,20 +46,20 @@ function committed(withKind: boolean): CommitScriptResult {
   };
 }
 
-const GOAL_STEPS = (kindUid: number | string) => [
+const GOAL_STEPS = (kindUid: Uid) => [
   { let: 'goal', target: STATE, method: 'createState', args: { name: 'Be debt-free', kindUid } },
   { let: 'intention', target: '$goal', method: 'addQualifiedAspect', args: { aspectKindUid: INTENTION, qualificationUid: ACTIVE } },
 ];
 const SUBJECT_STEP = { target: '$goal', method: 'setIntendedSubject', args: { subjectUid: SUBJECT } };
 
-function subjectRefused(lhUid: number): DryRunScriptResult {
+function subjectRefused(lhUid: Uid): DryRunScriptResult {
   return {
     ...DRY_RUN_OK,
     validation: {
       valid: false,
       checked: 6,
       validationErrors: [
-        { index: 5, lh_object_uid: lhUid, rel_type_uid: 1900000900, field: 'role1', message: "(x) can't play role1 (adopter of state) of relation (intended being in state)" },
+        { index: 5, lh_object_uid: lhUid, rel_type_uid: '1900000900', field: 'role1', message: "(x) can't play role1 (adopter of state) of relation (intended being in state)" },
       ],
     },
   };
@@ -82,7 +83,7 @@ describe('GoalOperations — set()', () => {
     ];
     const [dryRun] = portal.getCallsTo('dryRunScript');
     expect(dryRun.args[1]).toEqual(steps);
-    expect(dryRun.args[3]).toEqual({ collectionUid: 100 });
+    expect(dryRun.args[3]).toEqual({ collectionUid: '100' });
     const [commit] = portal.getCallsTo('commitScript');
     expect(commit.args[1]).toEqual(steps);
     expect(commit.args[2]).toBe('dry-run-key');
@@ -102,11 +103,11 @@ describe('GoalOperations — set()', () => {
   });
 
   it('puts a new state kind under a given state kind, after checking it is one', async () => {
-    const SUPER = 1900000602;
+    const SUPER = '1900000602';
     const { portal, sdk } = setup({
       dryRunScriptResult: DRY_RUN_OK,
       commitScriptResult: committed(true),
-      pullData: { [SUPER]: { _uid: SUPER, name: { value: 'financial state' }, _taxonomy: [SUPER, STATE, 730000] } },
+      pullData: { [SUPER]: { _uid: SUPER, name: { value: 'financial state' }, _taxonomy: [SUPER, STATE, '730000'] } },
     });
 
     await sdk.goals.set({ name: 'x', newStateKind: { name: 'debt-free', supertypeUid: SUPER } });
@@ -116,10 +117,10 @@ describe('GoalOperations — set()', () => {
 
   it("refuses a new state kind under a kind that isn't a state, before the dry run", async () => {
     const { portal, sdk } = setup({
-      pullData: { 730044: { _uid: 730044, name: { value: 'physical object' }, _taxonomy: [730044, 730000] } },
+      pullData: { 730044: { _uid: '730044', name: { value: 'physical object' }, _taxonomy: ['730044', '730000'] } },
     });
 
-    await expect(sdk.goals.set({ name: 'x', newStateKind: { name: 'y', supertypeUid: 730044 } })).rejects.toThrow(
+    await expect(sdk.goals.set({ name: 'x', newStateKind: { name: 'y', supertypeUid: '730044' } })).rejects.toThrow(
       `'physical object' (730044) is not a kind of state (${STATE})`
     );
     expect(portal.getCallsTo('dryRunScript')).toHaveLength(0);
@@ -196,7 +197,7 @@ describe('GoalOperations — set()', () => {
     const failedStep = { index: 0, target: STATE, method: 'createState', message: 'kindInCategoryOf failed' };
     const { portal, sdk } = setup({ dryRunScriptResult: { ok: false, steps: [], wouldCreate: [], wouldDelete: [], failedStep } });
 
-    await expect(sdk.goals.set({ name: 'x', stateKindUid: 193671, subjectUid: SUBJECT })).rejects.toBeInstanceOf(ScriptRefusedError);
+    await expect(sdk.goals.set({ name: 'x', stateKindUid: '193671', subjectUid: SUBJECT })).rejects.toBeInstanceOf(ScriptRefusedError);
     expect(portal.getCallsTo('dryRunScript')).toHaveLength(1);
   });
 
@@ -208,7 +209,7 @@ describe('GoalOperations — set()', () => {
 
   it("refuses to set a goal when the intention's values aren't found", async () => {
     const { portal, sdk } = setup({
-      queryExecuteResults: { [QUALIFICATIONS_QUERY]: facts({ fact_uid: 1, lh_object_uid: ACTIVE, lh_object_name: 'active' }) },
+      queryExecuteResults: { [QUALIFICATIONS_QUERY]: facts({ fact_uid: '1', lh_object_uid: ACTIVE, lh_object_name: 'active' }) },
     });
 
     await expect(sdk.goals.set({ name: 'x', stateKindUid: STATE_KIND })).rejects.toThrow('missing: fulfilled, abandoned');
@@ -221,10 +222,10 @@ describe('GoalOperations — set()', () => {
       commitScriptResult: committed(false),
       queryExecuteResults: {
         [QUALIFICATIONS_QUERY]: facts(
-          { fact_uid: 9, lh_object_uid: 1900000899, lh_object_name: 'active' },
-          { fact_uid: 1, lh_object_uid: ACTIVE, lh_object_name: 'active' },
-          { fact_uid: 2, lh_object_uid: 1900000802, lh_object_name: 'fulfilled' },
-          { fact_uid: 3, lh_object_uid: 1900000803, lh_object_name: 'abandoned' }
+          { fact_uid: '9', lh_object_uid: '1900000899', lh_object_name: 'active' },
+          { fact_uid: '1', lh_object_uid: ACTIVE, lh_object_name: 'active' },
+          { fact_uid: '2', lh_object_uid: '1900000802', lh_object_name: 'fulfilled' },
+          { fact_uid: '3', lh_object_uid: '1900000803', lh_object_name: 'abandoned' }
         ),
       },
     });

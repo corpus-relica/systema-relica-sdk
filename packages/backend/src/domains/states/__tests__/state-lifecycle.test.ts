@@ -15,10 +15,10 @@ import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
 /** Test UIDs */
-const FROM_STATE_UID = 87001;
-const TO_STATE_UID = 87002;
-const VIA_OCCURRENCE_UID = 44001;
-const MOCK_FACT_UIDS = [77001, 77002];
+const FROM_STATE_UID = '87001';
+const TO_STATE_UID = '87002';
+const VIA_OCCURRENCE_UID = '44001';
+const MOCK_FACT_UIDS = ['77001', '77002'];
 
 describe('StateOperations - Lifecycle', () => {
   function createSdk() {
@@ -58,7 +58,7 @@ describe('StateOperations - Lifecycle', () => {
       expect(params.viaOccurrenceUid).toBe(VIA_OCCURRENCE_UID);
       expect(params.atMs).toBeUndefined();
       expect(params.collectionUid).toBeUndefined();
-      expect(options).toEqual({ collectionUid: 100 });
+      expect(options).toEqual({ collectionUid: '100' });
 
       expect(result.toStateUid).toBe(TO_STATE_UID);
       expect(result.factUids).toEqual(MOCK_FACT_UIDS);
@@ -77,11 +77,11 @@ describe('StateOperations - Lifecycle', () => {
 
   describe('transitionStateAt() — composed enterState + transitionState', () => {
     it('should call enterState then transitionState and merge fact UIDs', async () => {
-      const PO_UID = 10001;
-      const TO_KIND_UID = 790125;
-      const NEW_STATE_UID = 87099;
-      const ENTER_FACTS = [78001, 78002];
-      const TRANSITION_FACTS = [78003, 78004, 78005];
+      const PO_UID = '10001';
+      const TO_KIND_UID = '790125';
+      const NEW_STATE_UID = '87099';
+      const ENTER_FACTS = ['78001', '78002'];
+      const TRANSITION_FACTS = ['78003', '78004', '78005'];
 
       // Mock keyed by archivist method name; enterState returns the new
       // state UID inline, transitionState returns its own factUids.
@@ -139,7 +139,7 @@ describe('StateOperations - Lifecycle', () => {
       expect(params.atMs).toBeUndefined();
       expect(params.viaOccurrenceUid).toBeUndefined();
       expect(params.collectionUid).toBeUndefined();
-      expect(options).toEqual({ collectionUid: 100 });
+      expect(options).toEqual({ collectionUid: '100' });
     });
 
     it('should forward atMs only', async () => {

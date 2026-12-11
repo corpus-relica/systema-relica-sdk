@@ -3,10 +3,11 @@
  */
 
 import type { QuintessentialTypeName } from './methods';
+import type { Uid } from './uid';
 
-/** A kind that can play a role (`kind > 4714 > role`). */
+/** A kind that can play a role (`kind > 5343 > role`, or the library's `role > 5343 > kind`). */
 export interface RolePlayer {
-  uid: number;
+  uid: Uid;
   name: string;
   /** The player kind's quintessential category, e.g. 'physicalObject'. */
   category: QuintessentialTypeName;
@@ -14,7 +15,7 @@ export interface RolePlayer {
    * The role it was found through: the asked role for the players of it and
    * its subtype roles, or the role above it that declares this player.
    */
-  roleUid: number;
+  roleUid: Uid;
 }
 
 export interface GetPossiblePlayersOptions {

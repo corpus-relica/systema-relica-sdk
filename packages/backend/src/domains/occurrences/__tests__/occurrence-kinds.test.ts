@@ -19,8 +19,8 @@ describe('OccurrenceOperations — kind discovery', () => {
   describe('getKinds()', () => {
     it('returns all subtypes of OCCURRENCE via portal.subtypes', async () => {
       const subtypesFacts = [
-        { lh_object_uid: 200001, lh_object_name: 'startup event' },
-        { lh_object_uid: 200002, lh_object_name: 'maintenance window' },
+        { lh_object_uid: '200001', lh_object_name: 'startup event' },
+        { lh_object_uid: '200002', lh_object_name: 'maintenance window' },
       ];
 
       const mockPortal = createTestPortalClient({
@@ -35,14 +35,14 @@ describe('OccurrenceOperations — kind discovery', () => {
       const result = await sdk.occurrences.getKinds();
 
       expect(result).toHaveLength(2);
-      expect(result[0].lh_object_uid).toBe(200001);
+      expect(result[0].lh_object_uid).toBe('200001');
       expect(result[0].lh_object_name).toBe('startup event');
 
       const calls = mockPortal.getCallsTo('subtypes');
       expect(calls).toHaveLength(1);
       expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
       expect(calls[0].args[1]).toBe(QuintessentialTypes.OCCURRENCE);
-      expect(calls[0].args[1]).toBe(193671);
+      expect(calls[0].args[1]).toBe('193671');
     });
 
     it('returns empty array when no subtypes exist', async () => {
@@ -62,7 +62,7 @@ describe('OccurrenceOperations — kind discovery', () => {
 
   describe('searchKinds()', () => {
     it('issues a GEL specialization query scoped to OCCURRENCE', async () => {
-      const facts = [{ lh_object_uid: 200001, lh_object_name: 'startup' }];
+      const facts = [{ lh_object_uid: '200001', lh_object_name: 'startup' }];
       const mockPortal = createTestPortalClient({});
       jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
         success: true,

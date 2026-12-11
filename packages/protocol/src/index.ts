@@ -6,6 +6,7 @@
 
 // Core types
 export * from './uid';
+export * from './numbers';
 export * from './types';
 
 // Commands

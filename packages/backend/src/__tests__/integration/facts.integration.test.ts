@@ -15,13 +15,14 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const IS_CONTAINED_IN = 4692;
+const IS_CONTAINED_IN = '4692';
 
 describe('Facts integration (#185)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  const testEntityUids: number[] = [];
+  const testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();

@@ -11,8 +11,8 @@ import { RelicaBackendSDK } from '../core/backend-sdk';
 import { createTestPortalClient, createTestCacheAdapter, createTestPubSubAdapter } from './utils/test-helpers';
 import { TEST_USER_TOKEN } from './fixtures/entities';
 
-const FLANGE_UID = 30001;
-const PUMP_UID = 30002;
+const FLANGE_UID = '30001';
+const PUMP_UID = '30002';
 
 describe('Mock Portal invoke refusals (#195)', () => {
   it('throws a configured Error instead of answering it', async () => {
@@ -26,12 +26,12 @@ describe('Mock Portal invoke refusals (#195)', () => {
   it('a per-method refusal takes precedence, and other methods still answer', async () => {
     const refusal = new MethodInvokeError('You do not own collection 7', 'connect', FLANGE_UID, 403);
     const portal = createTestPortalClient({
-      invokeMethodResult: { createdFacts: [1] },
+      invokeMethodResult: { createdFacts: ['1'] },
       invokeMethodResults: { connect: refusal },
     });
 
     await expect(portal.invokeMethod(TEST_USER_TOKEN, FLANGE_UID, 'connect')).rejects.toBe(refusal);
-    await expect(portal.invokeMethod(TEST_USER_TOKEN, FLANGE_UID, 'rename')).resolves.toEqual({ createdFacts: [1] });
+    await expect(portal.invokeMethod(TEST_USER_TOKEN, FLANGE_UID, 'rename')).resolves.toEqual({ createdFacts: ['1'] });
   });
 
   it('a domain operation surfaces the refusal with its status', async () => {

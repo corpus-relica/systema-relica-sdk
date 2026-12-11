@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: Physical Object Location Operations
  *
@@ -14,15 +15,16 @@ import {
   createIntegrationTestSdk,
   TestEntitySpec,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 describe('Physical Object Location Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
-  let testEntityUids: number[] = [];
-  let roomUid: number;
-  let tableUid: number;
-  let chairUid: number;
-  let room2Uid: number;
+  let testEntityUids: Uid[] = [];
+  let roomUid: Uid;
+  let tableUid: Uid;
+  let chairUid: Uid;
+  let room2Uid: Uid;
 
   beforeAll(async () => {
     // 1. Login to Portal
@@ -41,10 +43,10 @@ describe('Physical Object Location Integration Tests', () => {
 
     // 3. Create test entities (rooms and furniture)
     const entitySpecs: TestEntitySpec[] = [
-      { kind: 730044, name: 'test-room-001' },
-      { kind: 730044, name: 'test-table-001' },
-      { kind: 730044, name: 'test-chair-001' },
-      { kind: 730044, name: 'test-room-002' },
+      { kind: '730044', name: 'test-room-001' },
+      { kind: '730044', name: 'test-table-001' },
+      { kind: '730044', name: 'test-chair-001' },
+      { kind: '730044', name: 'test-room-002' },
     ];
 
     const entities = await createTestEntities(portalClient, entitySpecs);
@@ -70,7 +72,7 @@ describe('Physical Object Location Integration Tests', () => {
       const result = await sdk.physicalObjectOps.locate(tableUid, roomUid);
 
       expect(result).toBeDefined();
-      expect(result.factUid).toBeGreaterThan(0);
+      expect(isUid(result.factUid)).toBe(true);
 
       // Verify location relationship exists
       const isLocatedResult = await sdk.physicalObjectOps.isLocatedIn(tableUid, roomUid);
@@ -192,7 +194,7 @@ describe('Physical Object Location Integration Tests', () => {
       await sdk.physicalObjectOps.locate(chairUid, roomUid);
 
       const locatedObjects = await sdk.physicalObjectOps.getLocatedIn(roomUid, {
-        kindUid: 730044, // PHYSICAL_OBJECT
+        kindUid: '730044', // PHYSICAL_OBJECT
       });
 
       expect(locatedObjects).toBeDefined();
@@ -209,10 +211,10 @@ describe('Physical Object Location Integration Tests', () => {
 
   describe('Entity Creation Validation', () => {
     test('entities should exist in Portal', () => {
-      expect(roomUid).toBeGreaterThan(0);
-      expect(tableUid).toBeGreaterThan(0);
-      expect(chairUid).toBeGreaterThan(0);
-      expect(room2Uid).toBeGreaterThan(0);
+      expect(isUid(roomUid)).toBe(true);
+      expect(isUid(tableUid)).toBe(true);
+      expect(isUid(chairUid)).toBe(true);
+      expect(isUid(room2Uid)).toBe(true);
     });
 
     test('test entities should have unique UIDs', () => {

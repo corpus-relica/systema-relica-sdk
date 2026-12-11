@@ -18,32 +18,32 @@ import { MockPortalConfig } from '../../../adapters/__mocks__/portal-adapter.moc
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
-const NOTE_UID = 1000007014;
-const PERSON = 1000000087;
+const NOTE_UID = '1000007014';
+const PERSON = '1000000087';
 
 /** The model getEntity answers for a note since systema-relica#1360 (trimmed from dev). */
 const NOTE_MODEL: EntityData = {
   _uid: NOTE_UID,
-  _factUid: 2000008704,
-  _taxonomy: [490217, 910003, 970002, 790229, 730000],
-  name: { _factUid: 2000008704, value: 'Demo runthrough feedback' },
-  text: { _factUid: 2000008704, value: 'the runthrough went well, but Mike prefers morning meetings' },
+  _factUid: '2000008704',
+  _taxonomy: ['490217', '910003', '970002', '790229', '730000'],
+  name: { _factUid: '2000008704', value: 'Demo runthrough feedback' },
+  text: { _factUid: '2000008704', value: 'the runthrough went well, but Mike prefers morning meetings' },
   kinds: [
     {
-      _uid: 490217,
-      _factUid: 2000008704,
-      uid: { _factUid: 2000008704, value: 490217 },
-      name: { _factUid: 2000008704, value: 'note' },
+      _uid: '490217',
+      _factUid: '2000008704',
+      uid: { _factUid: '2000008704', value: '490217' },
+      name: { _factUid: '2000008704', value: 'note' },
     },
   ],
   subjects: [
     {
       _uid: PERSON,
-      _factUid: 2000008706,
-      uid: { _factUid: 2000008706, value: PERSON },
-      name: { _factUid: 2000008706, value: 'Theo Hale' },
-      relationUid: { _factUid: 2000008706, value: 5046 },
-      relation: { _factUid: 2000008706, value: 'is described in' },
+      _factUid: '2000008706',
+      uid: { _factUid: '2000008706', value: PERSON },
+      name: { _factUid: '2000008706', value: 'Theo Hale' },
+      relationUid: { _factUid: '2000008706', value: '5046' },
+      relation: { _factUid: '2000008706', value: 'is described in' },
     },
   ],
   carriers: [],
@@ -64,8 +64,8 @@ describe('InformationOperations — read pieces of information', () => {
         uid: NOTE_UID,
         name: 'Demo runthrough feedback',
         text: 'the runthrough went well, but Mike prefers morning meetings',
-        kinds: [{ uid: 490217, name: 'note' }],
-        subjects: [{ uid: PERSON, name: 'Theo Hale', relationUid: 5046, relation: 'is described in' }],
+        kinds: [{ uid: '490217', name: 'note' }],
+        subjects: [{ uid: PERSON, name: 'Theo Hale', relationUid: '5046', relation: 'is described in' }],
         carriers: [],
       });
     });
@@ -80,10 +80,10 @@ describe('InformationOperations — read pieces of information', () => {
     });
 
     it('throws for a thing that is not a piece of information', async () => {
-      const pump: EntityData = { _uid: 42, _taxonomy: [730044], name: { value: 'pump' } };
+      const pump: EntityData = { _uid: '42', _taxonomy: ['730044'], name: { value: 'pump' } };
       const { sdk } = setup({ invokeMethodResults: { getEntity: makeGetEntityResponse(pump) } });
 
-      await expect(sdk.information.getPiece(42)).rejects.toThrow('42 is not a piece of information');
+      await expect(sdk.information.getPiece('42')).rejects.toThrow('42 is not a piece of information');
     });
   });
 
@@ -92,10 +92,10 @@ describe('InformationOperations — read pieces of information', () => {
 
     it('runs one GEL query with the 1726 filter first, answering each piece with its relation', async () => {
       const aboutFact = {
-        fact_uid: 2000008706,
+        fact_uid: '2000008706',
         lh_object_uid: PERSON,
         lh_object_name: 'Theo Hale',
-        rel_type_uid: 5046,
+        rel_type_uid: '5046',
         rel_type_name: 'is described in',
         rh_object_uid: NOTE_UID,
         rh_object_name: 'Demo runthrough feedback',
@@ -108,7 +108,7 @@ describe('InformationOperations — read pieces of information', () => {
       const result = await sdk.information.getAbout(PERSON);
 
       expect(result).toEqual([
-        { uid: NOTE_UID, name: 'Demo runthrough feedback', relationUid: 5046, relation: 'is described in' },
+        { uid: NOTE_UID, name: 'Demo runthrough feedback', relationUid: '5046', relation: 'is described in' },
       ]);
       const [call] = portal.getCallsTo('queryExecute');
       expect(call.args[1]).toBe(QUERY);

@@ -18,10 +18,11 @@ import {
 } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const OCCURRENCE_UID = 50001;
-const PARTICIPANT_UID = 50002;
-const MOCK_FACT_UID = 94001;
+const OCCURRENCE_UID = '50001';
+const PARTICIPANT_UID = '50002';
+const MOCK_FACT_UID = '94001';
 
 const REMOVED_INVOLVEMENT: ResolvedFact = {
   _factUid: MOCK_FACT_UID,
@@ -33,9 +34,9 @@ const REMOVED_INVOLVEMENT: ResolvedFact = {
 describe('OccurrenceOperations', () => {
   describe('createOccurrence()', () => {
     it('should delegate to createOccurrence method runtime and extract UID', async () => {
-      const OCC_UID = 600501;
+      const OCC_UID = '600501';
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { entityUid: OCC_UID, createdFacts: [77001] },
+        invokeMethodResult: { entityUid: OCC_UID, createdFacts: ['77001'] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -54,14 +55,14 @@ describe('OccurrenceOperations', () => {
         name: 'test-occ',
         kindUid: QuintessentialTypes.OCCURRENCE,
       });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
       expect(result).toBe(OCC_UID);
     });
 
     it('should pass custom kindUid when provided', async () => {
-      const MEETING_KIND = 900042;
+      const MEETING_KIND = '900042';
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { entityUid: 600502, createdFacts: [77002] },
+        invokeMethodResult: { entityUid: '600502', createdFacts: ['77002'] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -77,7 +78,7 @@ describe('OccurrenceOperations', () => {
     });
 
     it('should fall back through model._uid when entityUid absent (PROJECT_LORE gotcha)', async () => {
-      const OCC_UID = 600503;
+      const OCC_UID = '600503';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: {
           entities: [
@@ -88,7 +89,7 @@ describe('OccurrenceOperations', () => {
               model: { _uid: OCC_UID, name: { value: 'fallback-test' }, _taxonomy: [] },
             } as ResolvedEntity,
           ],
-          createdFacts: [77003],
+          createdFacts: ['77003'],
         },
       });
 
@@ -122,7 +123,7 @@ describe('OccurrenceOperations', () => {
   describe('setOccurrencePeriod()', () => {
     it('should delegate to setOccurrencePeriod method runtime', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { createdFacts: [88001, 88002, 88003] },
+        invokeMethodResult: { createdFacts: ['88001', '88002', '88003'] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -144,15 +145,15 @@ describe('OccurrenceOperations', () => {
         beginMs: 1700000000000,
         endMs: 1700000600000,
       });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
-      expect(result.factUids).toEqual([88001, 88002, 88003]);
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
+      expect(result.factUids).toEqual(['88001', '88002', '88003']);
     });
   });
 
   describe('setOccurrencePoint()', () => {
     it('should delegate to setOccurrencePoint method runtime (4800 direct-point)', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { createdFacts: [88100, 88101, 88102, 88103] },
+        invokeMethodResult: { createdFacts: ['88100', '88101', '88102', '88103'] },
       });
 
       const sdk = new RelicaBackendSDK(
@@ -172,14 +173,14 @@ describe('OccurrenceOperations', () => {
       expect(calls[0].args[3]).toEqual({
         atMs: 1700000000000,
       });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
       expect(result.factUids).toHaveLength(4);
     });
   });
 
   describe('addInvolvement() — occurrence perspective', () => {
     it('should delegate to addInvolvement with objectUid + involvementRelUid', async () => {
-      const OBJECT_UID = 50100;
+      const OBJECT_UID = '50100';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: { createdFacts: [MOCK_FACT_UID] },
       });
@@ -203,14 +204,14 @@ describe('OccurrenceOperations', () => {
         objectUid: OBJECT_UID,
         involvementRelUid: IS_INVOLVED_IN,
       });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
       expect(result.factUids).toEqual([MOCK_FACT_UID]);
     });
   });
 
   describe('removeInvolvement() — occurrence perspective', () => {
     it('should delegate to removeInvolvement with the full triple (query-based)', async () => {
-      const OBJECT_UID = 50101;
+      const OBJECT_UID = '50101';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: { deletedFacts: [MOCK_FACT_UID], returnMap: { removed: [REMOVED_INVOLVEMENT] } },
       });
@@ -261,7 +262,7 @@ describe('OccurrenceOperations', () => {
         objectUid: PARTICIPANT_UID,
         involvementRelUid: INVOLVEMENT_AS_PARTICIPANT,
       });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
       expect(result).toEqual({ factUids: [MOCK_FACT_UID] });
     });
   });
@@ -296,17 +297,17 @@ describe('OccurrenceOperations', () => {
   describe('createKind()', () => {
     it('should call invokeMethod with correct createKind params', async () => {
       const createdKind = {
-        _uid: 900001,
+        _uid: '900001',
         name: { value: 'Workshop' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.OCCURRENCE, 900001],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.OCCURRENCE, '900001'],
       };
 
       const mockPortalClient = createTestPortalClient({
         pullData: {
-          [900001]: createdKind,
+          ['900001']: createdKind,
         },
         invokeMethodResults: {
-          createKind: { createdFacts: [99030], entityUid: 900001 },
+          createKind: { createdFacts: ['99030'], entityUid: '900001' },
         },
       });
 
@@ -333,22 +334,22 @@ describe('OccurrenceOperations', () => {
         supertypeUid: QuintessentialTypes.OCCURRENCE,
         description: 'Educational session',
       });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
     });
 
     it('should omit description when not provided', async () => {
       const createdKind = {
-        _uid: 900002,
+        _uid: '900002',
         name: { value: 'Meeting' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.OCCURRENCE, 900002],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.OCCURRENCE, '900002'],
       };
 
       const mockPortalClient = createTestPortalClient({
         pullData: {
-          [900002]: createdKind,
+          ['900002']: createdKind,
         },
         invokeMethodResults: {
-          createKind: { createdFacts: [99031], entityUid: 900002 },
+          createKind: { createdFacts: ['99031'], entityUid: '900002' },
         },
       });
 
@@ -376,7 +377,7 @@ describe('OccurrenceOperations', () => {
   });
 
   describe('createEvent() — deprecated wrapper over atomic primitives', () => {
-    const MOCK_EVENT_UID = 60001;
+    const MOCK_EVENT_UID = '60001';
 
     function createEventSdk(overrides?: any) {
       const mockPortalClient = createTestPortalClient({
@@ -388,9 +389,9 @@ describe('OccurrenceOperations', () => {
           },
         },
         invokeMethodResults: {
-          createOccurrence: { entityUid: MOCK_EVENT_UID, createdFacts: [88001] },
-          setOccurrencePeriod: { createdFacts: [88010, 88011, 88012] },
-          addInvolvement: { createdFacts: [88020] },
+          createOccurrence: { entityUid: MOCK_EVENT_UID, createdFacts: ['88001'] },
+          setOccurrencePeriod: { createdFacts: ['88010', '88011', '88012'] },
+          addInvolvement: { createdFacts: ['88020'] },
         },
         ...overrides,
       });
@@ -411,7 +412,7 @@ describe('OccurrenceOperations', () => {
         name: 'Team Standup',
         startMs: 1000000,
         endMs: 2000000,
-        participants: [123, 456],
+        participants: ['123', '456'],
       });
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
@@ -430,15 +431,15 @@ describe('OccurrenceOperations', () => {
         beginMs: 1000000,
         endMs: 2000000,
       });
-      expect(periodCall.args[5]).toEqual({ collectionUid: 100 });
+      expect(periodCall.args[5]).toEqual({ collectionUid: '100' });
 
       const firstInvolvementCall = calls[2];
       expect(firstInvolvementCall.args[1]).toBe(MOCK_EVENT_UID);
       expect(firstInvolvementCall.args[3]).toEqual({
-        objectUid: 123,
+        objectUid: '123',
         involvementRelUid: INVOLVEMENT_AS_PARTICIPANT,
       });
-      expect(firstInvolvementCall.args[5]).toEqual({ collectionUid: 100 });
+      expect(firstInvolvementCall.args[5]).toEqual({ collectionUid: '100' });
     });
 
     it('should skip setOccurrencePeriod when startMs not provided', async () => {
@@ -484,7 +485,7 @@ describe('OccurrenceOperations', () => {
   });
 
   describe('getParticipants()', () => {
-    function mockResolved(uid: number, name: string): ResolvedEntity {
+    function mockResolved(uid: Uid, name: string): ResolvedEntity {
       return {
         uid,
         quintType: 'physicalObject',
@@ -494,15 +495,15 @@ describe('OccurrenceOperations', () => {
     }
 
     function resolvedResponse(entities: ResolvedEntity[]) {
-      return { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] };
+      return { createdFacts: [] as Uid[], deletedFacts: [] as Uid[], entities, facts: [] };
     }
 
     it('should return participants via invokeMethod', async () => {
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getParticipants: resolvedResponse([
-            mockResolved(50010, 'Alice'),
-            mockResolved(50011, 'Bob'),
+            mockResolved('50010', 'Alice'),
+            mockResolved('50011', 'Bob'),
           ]),
         },
       });
@@ -512,8 +513,8 @@ describe('OccurrenceOperations', () => {
       const result = await sdk.occurrences.getParticipants(OCCURRENCE_UID);
 
       expect(result).toHaveLength(2);
-      expect(result[0]._uid).toBe(50010);
-      expect(result[1]._uid).toBe(50011);
+      expect(result[0]._uid).toBe('50010');
+      expect(result[1]._uid).toBe('50011');
 
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls[0].args[2]).toBe('getParticipants');

@@ -41,10 +41,10 @@ describe('AspectOperations - findKindByQualification', () => {
       data: {
         facts: [
           {
-            lh_object_uid: 456,
+            lh_object_uid: '456',
             lh_object_name: 'blue',
-            rel_type_uid: 1726,
-            rh_object_uid: 123,
+            rel_type_uid: '1726',
+            rh_object_uid: '123',
             rh_object_name: 'colour',
           },
         ],
@@ -55,8 +55,8 @@ describe('AspectOperations - findKindByQualification', () => {
 
     expect(results).toHaveLength(1);
     expect(results[0]).toEqual({
-      aspectKind: { uid: 123, name: 'colour' },
-      qualification: { uid: 456, name: 'blue' },
+      aspectKind: { uid: '123', name: 'colour' },
+      qualification: { uid: '456', name: 'blue' },
     });
 
     // Verify the GEL query was correct
@@ -85,17 +85,17 @@ describe('AspectOperations - findKindByQualification', () => {
       data: {
         facts: [
           {
-            lh_object_uid: 201,
+            lh_object_uid: '201',
             lh_object_name: 'high',
-            rel_type_uid: 1726,
-            rh_object_uid: 301,
+            rel_type_uid: '1726',
+            rh_object_uid: '301',
             rh_object_name: 'priority',
           },
           {
-            lh_object_uid: 202,
+            lh_object_uid: '202',
             lh_object_name: 'high',
-            rel_type_uid: 1726,
-            rh_object_uid: 302,
+            rel_type_uid: '1726',
+            rh_object_uid: '302',
             rh_object_name: 'temperature range',
           },
         ],
@@ -106,12 +106,12 @@ describe('AspectOperations - findKindByQualification', () => {
 
     expect(results).toHaveLength(2);
     expect(results[0]).toEqual({
-      aspectKind: { uid: 301, name: 'priority' },
-      qualification: { uid: 201, name: 'high' },
+      aspectKind: { uid: '301', name: 'priority' },
+      qualification: { uid: '201', name: 'high' },
     });
     expect(results[1]).toEqual({
-      aspectKind: { uid: 302, name: 'temperature range' },
-      qualification: { uid: 202, name: 'high' },
+      aspectKind: { uid: '302', name: 'temperature range' },
+      qualification: { uid: '202', name: 'high' },
     });
   });
 
@@ -142,17 +142,17 @@ describe('AspectOperations - findKindByQualification', () => {
 describe('AspectOperations - createKind', () => {
   it('should call invokeMethod with correct createKind params', async () => {
     const createdKind = {
-      _uid: 800001,
+      _uid: '800001',
       name: { value: 'pressure' },
-      _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ASPECT, 800001],
+      _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ASPECT, '800001'],
     };
 
     const mockPortalClient = createTestPortalClient({
       pullData: {
-        [800001]: createdKind,
+        ['800001']: createdKind,
       },
       invokeMethodResults: {
-        createKind: { createdFacts: [99020], entityUid: 800001 },
+        createKind: { createdFacts: ['99020'], entityUid: '800001' },
       },
     });
 
@@ -179,22 +179,22 @@ describe('AspectOperations - createKind', () => {
       supertypeUid: QuintessentialTypes.ASPECT,
       description: 'Force per unit area',
     });
-    expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
+    expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
   });
 
   it('should omit description when not provided', async () => {
     const createdKind = {
-      _uid: 800002,
+      _uid: '800002',
       name: { value: 'temperature' },
-      _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ASPECT, 800002],
+      _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ASPECT, '800002'],
     };
 
     const mockPortalClient = createTestPortalClient({
       pullData: {
-        [800002]: createdKind,
+        ['800002']: createdKind,
       },
       invokeMethodResults: {
-        createKind: { createdFacts: [99021], entityUid: 800002 },
+        createKind: { createdFacts: ['99021'], entityUid: '800002' },
       },
     });
 

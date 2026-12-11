@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: kind-discovery umbrella (#172) + createKind (#174)
  *
@@ -18,11 +19,12 @@ import {
   createPortalTestClient,
   createIntegrationTestSdk,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 describe('Kind-discovery umbrella integration (#172, #174)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  const createdKindUids: number[] = [];
+  const createdKindUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -75,7 +77,7 @@ describe('Kind-discovery umbrella integration (#172, #174)', () => {
         createdKindUids.push(kind._uid);
 
         expect(kind).toBeDefined();
-        expect(kind._uid).toBeGreaterThan(0);
+        expect(isUid(kind._uid)).toBe(true);
         expect(kind._taxonomy).toBeDefined();
         expect(kind._taxonomy).toContain(QuintessentialTypes.STATE);
 
@@ -129,7 +131,7 @@ describe('Kind-discovery umbrella integration (#172, #174)', () => {
         createdKindUids.push(kind._uid);
 
         expect(kind).toBeDefined();
-        expect(kind._uid).toBeGreaterThan(0);
+        expect(isUid(kind._uid)).toBe(true);
         expect(kind._taxonomy).toBeDefined();
         expect(kind._taxonomy).toContain(QuintessentialTypes.ROLE);
 
@@ -164,7 +166,7 @@ describe('Kind-discovery umbrella integration (#172, #174)', () => {
         createdKindUids.push(kind._uid);
 
         expect(kind).toBeDefined();
-        expect(kind._uid).toBeGreaterThan(0);
+        expect(isUid(kind._uid)).toBe(true);
         expect(kind._taxonomy).toBeDefined();
         expect(kind._taxonomy).toContain(QuintessentialTypes.RELATION);
 

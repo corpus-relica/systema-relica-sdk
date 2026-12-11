@@ -15,8 +15,8 @@ describe('RelationOperations — kind discovery', () => {
   describe('getKinds()', () => {
     it('returns all subtypes of RELATION', async () => {
       const subtypesFacts = [
-        { lh_object_uid: 400001, lh_object_name: 'is connected to' },
-        { lh_object_uid: 400002, lh_object_name: 'is part of' },
+        { lh_object_uid: '400001', lh_object_name: 'is connected to' },
+        { lh_object_uid: '400002', lh_object_name: 'is part of' },
       ];
 
       const mockPortal = createTestPortalClient({
@@ -31,13 +31,13 @@ describe('RelationOperations — kind discovery', () => {
       const result = await sdk.relations.getKinds();
 
       expect(result).toHaveLength(2);
-      expect(result[0].lh_object_uid).toBe(400001);
+      expect(result[0].lh_object_uid).toBe('400001');
 
       const calls = mockPortal.getCallsTo('subtypes');
       expect(calls).toHaveLength(1);
       expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
       expect(calls[0].args[1]).toBe(QuintessentialTypes.RELATION);
-      expect(calls[0].args[1]).toBe(2850);
+      expect(calls[0].args[1]).toBe('2850');
     });
 
     it('returns empty array when no subtypes exist', async () => {
@@ -57,7 +57,7 @@ describe('RelationOperations — kind discovery', () => {
 
   describe('searchKinds()', () => {
     it('issues a GEL specialization query scoped to RELATION', async () => {
-      const facts = [{ lh_object_uid: 400001, lh_object_name: 'is connected to' }];
+      const facts = [{ lh_object_uid: '400001', lh_object_name: 'is connected to' }];
       const mockPortal = createTestPortalClient({});
       jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
         success: true,
@@ -122,16 +122,16 @@ describe('RelationOperations — kind discovery', () => {
   describe('createKind()', () => {
     it('calls invokeMethod with correct createKind params', async () => {
       const createdKind = {
-        _uid: 400005,
+        _uid: '400005',
         name: { value: 'is connected to' },
         description: { value: 'Structural connection' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.RELATION, 400005],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.RELATION, '400005'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [400005]: createdKind },
+        pullData: { ['400005']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99001], entityUid: 400005 },
+          createKind: { createdFacts: ['99001'], entityUid: '400005' },
         },
       });
 
@@ -147,7 +147,7 @@ describe('RelationOperations — kind discovery', () => {
       });
 
       expect(result).toEqual(createdKind);
-      expect(result._uid).toBe(400005);
+      expect(result._uid).toBe('400005');
 
       const calls = mockPortal.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(2);
@@ -158,20 +158,20 @@ describe('RelationOperations — kind discovery', () => {
         supertypeUid: QuintessentialTypes.RELATION,
         description: 'Structural connection',
       });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
     });
 
     it('omits description when not provided', async () => {
       const createdKind = {
-        _uid: 400006,
+        _uid: '400006',
         name: { value: 'is part of' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.RELATION, 400006],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.RELATION, '400006'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [400006]: createdKind },
+        pullData: { ['400006']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99002], entityUid: 400006 },
+          createKind: { createdFacts: ['99002'], entityUid: '400006' },
         },
       });
 
@@ -203,15 +203,15 @@ describe('RelationOperations — kind discovery', () => {
 
     it('dispatches on RELATION quintessential type (2850)', async () => {
       const createdKind = {
-        _uid: 400007,
+        _uid: '400007',
         name: { value: 'test-relation' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.RELATION, 400007],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.RELATION, '400007'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [400007]: createdKind },
+        pullData: { ['400007']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99003], entityUid: 400007 },
+          createKind: { createdFacts: ['99003'], entityUid: '400007' },
         },
       });
 
@@ -224,23 +224,23 @@ describe('RelationOperations — kind discovery', () => {
       await sdk.relations.createKind({ name: 'test-relation' });
 
       const calls = mockPortal.getCallsTo('invokeMethod');
-      expect(calls[0].args[1]).toBe(2850);
+      expect(calls[0].args[1]).toBe('2850');
       expect(calls[0].args[2]).toBe('createKind');
-      expect(calls[0].args[3]).toHaveProperty('supertypeUid', 2850);
+      expect(calls[0].args[3]).toHaveProperty('supertypeUid', '2850');
     });
 
     it('returns entity with taxonomy containing RELATION', async () => {
       const createdKind = {
-        _uid: 400008,
+        _uid: '400008',
         name: { value: 'is adjacent to' },
         description: { value: 'Spatial adjacency' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.RELATION, 400008],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.RELATION, '400008'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [400008]: createdKind },
+        pullData: { ['400008']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99004], entityUid: 400008 },
+          createKind: { createdFacts: ['99004'], entityUid: '400008' },
         },
       });
 
@@ -258,7 +258,7 @@ describe('RelationOperations — kind discovery', () => {
       expect(result).toHaveProperty('_uid');
       expect(result).toHaveProperty('name');
       expect(result._taxonomy).toContain(QuintessentialTypes.RELATION);
-      expect(typeof result._uid).toBe('number');
+      expect(typeof result._uid).toBe('string');
     });
   });
 });

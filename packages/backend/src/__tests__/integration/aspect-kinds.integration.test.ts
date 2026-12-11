@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Aspect Kinds Integration Tests
  *
@@ -20,11 +21,12 @@ import {
 } from './test-setup';
 import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK } from '../../core/backend-sdk';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 describe('Aspect Kinds Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  const createdKindUids: number[] = [];
+  const createdKindUids: Uid[] = [];
 
   beforeAll(async () => {
     // Login to Portal
@@ -78,7 +80,7 @@ describe('Aspect Kinds Integration Tests', () => {
   });
 
   describe('getKind()', () => {
-    let testKindUid: number;
+    let testKindUid: Uid;
 
     beforeAll(async () => {
       // Create a test kind to fetch
@@ -110,7 +112,7 @@ describe('Aspect Kinds Integration Tests', () => {
     }, 10000);
 
     it('should throw error for non-existent kind', async () => {
-      const nonExistentUid = 999999999;
+      const nonExistentUid = '999999999';
 
       await expect(sdk.aspects.getKind(nonExistentUid)).rejects.toThrow();
 
@@ -137,7 +139,7 @@ describe('Aspect Kinds Integration Tests', () => {
       createdKindUids.push(kind._uid);
 
       expect(kind).toBeDefined();
-      expect(kind._uid).toBeGreaterThan(0);
+      expect(isUid(kind._uid)).toBe(true);
       expect(kind.name?.value || kind.name).toBe(name);
 
       console.log(`✓ Created kind with name only: UID ${kind._uid}`);
@@ -151,7 +153,7 @@ describe('Aspect Kinds Integration Tests', () => {
       createdKindUids.push(kind._uid);
 
       expect(kind).toBeDefined();
-      expect(kind._uid).toBeGreaterThan(0);
+      expect(isUid(kind._uid)).toBe(true);
 
       console.log(`✓ Created kind with description: UID ${kind._uid}`);
     }, 15000);
@@ -183,7 +185,7 @@ describe('Aspect Kinds Integration Tests', () => {
   });
 
   describe('searchKinds()', () => {
-    let searchableKindUid: number;
+    let searchableKindUid: Uid;
     const uniqueSearchTerm = `uniqueaspect${Date.now()}`;
 
     beforeAll(async () => {
@@ -257,7 +259,7 @@ describe('Aspect Kinds Integration Tests', () => {
       });
       const kindUid = created._uid;
 
-      expect(kindUid).toBeGreaterThan(0);
+      expect(isUid(kindUid)).toBe(true);
       console.log(`✓ Created: ${kindUid}`);
 
       // Retrieve via getKind

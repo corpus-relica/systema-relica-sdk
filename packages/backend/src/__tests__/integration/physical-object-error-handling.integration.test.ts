@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: Physical Object Error Handling
  *
@@ -12,11 +13,12 @@ import {
   cleanupTestEntities,
   TestEntitySpec,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 describe('Physical Object Error Handling Integration Tests', () => {
   let portalClient: PortalAPITestClient;
-  let testEntityUids: number[] = [];
-  let tableUid: number;
+  let testEntityUids: Uid[] = [];
+  let tableUid: Uid;
 
   beforeAll(async () => {
     // 1. Login to Portal
@@ -31,7 +33,7 @@ describe('Physical Object Error Handling Integration Tests', () => {
 
     // 2. Create minimal test entities
     const entitySpecs: TestEntitySpec[] = [
-      { kind: 730044, name: 'test-table-error-001' },
+      { kind: '730044', name: 'test-table-error-001' },
     ];
 
     const entities = await createTestEntities(portalClient, entitySpecs);
@@ -57,14 +59,14 @@ describe('Physical Object Error Handling Integration Tests', () => {
       // - No event published on error
       // - Cache not affected
 
-      expect(tableUid).toBeGreaterThan(0);
-      expect(invalidUid).toBe(999999);
+      expect(isUid(tableUid)).toBe(true);
+      expect(invalidUid).toBe('999999');
     });
 
     test('should handle operating on deleted entity', async () => {
       // TODO: Test operations on entity that was deleted
       // Create entity, delete it, then try to operate on it
-      expect(tableUid).toBeGreaterThan(0);
+      expect(isUid(tableUid)).toBe(true);
     });
   });
 
@@ -73,7 +75,7 @@ describe('Physical Object Error Handling Integration Tests', () => {
       // TODO: Test duplicate connection scenario
       // Verify Portal behavior (accept idempotent or reject)
       // SDK should handle response appropriately
-      expect(tableUid).toBeGreaterThan(0);
+      expect(isUid(tableUid)).toBe(true);
     });
   });
 
@@ -82,7 +84,7 @@ describe('Physical Object Error Handling Integration Tests', () => {
       const missingUid = 888888;
 
       // TODO: Test Portal 404 error handling
-      expect(missingUid).toBe(888888);
+      expect(missingUid).toBe('888888');
     });
   });
 
@@ -96,7 +98,7 @@ describe('Physical Object Error Handling Integration Tests', () => {
 
     test('should return proper error structure on failure', async () => {
       // TODO: Test error structure contains meaningful info
-      expect(tableUid).toBeGreaterThan(0);
+      expect(isUid(tableUid)).toBe(true);
     });
   });
 
@@ -114,18 +116,18 @@ describe('Physical Object Error Handling Integration Tests', () => {
   describe('Cache and Event Integrity', () => {
     test('should not publish events on failed operations', async () => {
       // TODO: Verify no events published when operation fails
-      expect(tableUid).toBeGreaterThan(0);
+      expect(isUid(tableUid)).toBe(true);
     });
 
     test('should not update cache on failed operations', async () => {
       // TODO: Verify cache remains unchanged when operation fails
-      expect(tableUid).toBeGreaterThan(0);
+      expect(isUid(tableUid)).toBe(true);
     });
   });
 
   describe('Entity Creation Validation', () => {
     test('table entity should exist in Portal', () => {
-      expect(tableUid).toBeGreaterThan(0);
+      expect(isUid(tableUid)).toBe(true);
     });
   });
 });

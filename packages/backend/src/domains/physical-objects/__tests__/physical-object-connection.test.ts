@@ -14,15 +14,16 @@ import {
 } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 // Test entity UIDs
-const ENTITY_A_UID = 10001;
-const ENTITY_B_UID = 10002;
-const ENTITY_C_UID = 10003;
-const ENTITY_D_UID = 10004;
+const ENTITY_A_UID = '10001';
+const ENTITY_B_UID = '10002';
+const ENTITY_C_UID = '10003';
+const ENTITY_D_UID = '10004';
 
 /** Helper: build a resolved entity for mock responses */
-function mockResolved(uid: number, name: string, taxonomy: number[] = []): ResolvedEntity {
+function mockResolved(uid: Uid, name: string, taxonomy: Uid[] = []): ResolvedEntity {
   return {
     uid,
     quintType: 'physicalObject',
@@ -38,8 +39,8 @@ function mockResolved(uid: number, name: string, taxonomy: number[] = []): Resol
 /** Helper: wrap resolved entities in an invokeMethod response */
 function resolvedResponse(entities: ResolvedEntity[]) {
   return {
-    createdFacts: [] as number[],
-    deletedFacts: [] as number[],
+    createdFacts: [] as Uid[],
+    deletedFacts: [] as Uid[],
     entities,
     facts: [],
   };
@@ -49,7 +50,7 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
   describe('connect()', () => {
     it('should call portal.invokeMethod with correct arguments', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { createdFacts: [90001] },
+        invokeMethodResult: { createdFacts: ['90001'] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -63,20 +64,20 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
       expect(calls[0].args[3]).toEqual({
         targetUid: ENTITY_B_UID,
       });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
     });
   });
 
   describe('disconnect()', () => {
     it('invokes disconnect on the first end with the other as targetUid', async () => {
       const removedFact = {
-        _factUid: 99001,
+        _factUid: '99001',
         lh: { _uid: ENTITY_A_UID, name: 'a' },
-        rel: { _uid: 1487, name: 'is connected to' },
+        rel: { _uid: '1487', name: 'is connected to' },
         rh: { _uid: ENTITY_B_UID, name: 'b' },
       };
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { deletedFacts: [99001], returnMap: { removed: [removedFact] } },
+        invokeMethodResult: { deletedFacts: ['99001'], returnMap: { removed: [removedFact] } },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -141,12 +142,12 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
     });
 
     it('filters by kind when kindUid is given', async () => {
-      const PUMP_KIND_UID = 100001;
+      const PUMP_KIND_UID = '100001';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getConnected: resolvedResponse([
             mockResolved(ENTITY_B_UID, 'Pump', [PUMP_KIND_UID]),
-            mockResolved(ENTITY_C_UID, 'Pipe', [100003]),
+            mockResolved(ENTITY_C_UID, 'Pipe', ['100003']),
           ]),
         },
       });
@@ -182,12 +183,12 @@ describe('PhysicalObjectOperations - Connection Operations', () => {
     });
 
     it('filters by kind when kindUid is given', async () => {
-      const FLANGE_KIND_UID = 100005;
+      const FLANGE_KIND_UID = '100005';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getConnections: resolvedResponse([
             mockResolved(ENTITY_B_UID, 'Flange', [FLANGE_KIND_UID]),
-            mockResolved(ENTITY_D_UID, 'Coupling', [100006]),
+            mockResolved(ENTITY_D_UID, 'Coupling', ['100006']),
           ]),
         },
       });

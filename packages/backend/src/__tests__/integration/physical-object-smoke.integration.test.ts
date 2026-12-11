@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Smoke Test
  *
@@ -9,10 +10,11 @@ import {
   IntegrationTestClient,
   createPortalTestClient,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 describe('Physical Object Integration Smoke Test', () => {
   let portalClient: IntegrationTestClient;
-  let createdEntityUid: number | null = null;
+  let createdEntityUid: Uid | null = null;
 
   afterAll(async () => {
     // Cleanup: Delete test entity if created
@@ -46,11 +48,11 @@ describe('Physical Object Integration Smoke Test', () => {
     // Step 1: Scaffold domain object to fact drafts
     const scaffoldResponse = await portalClient.scaffold({
       spec: {
-        _type: [1225, 730044], // IS_CLASSIFIED_AS PHYSICAL_OBJECT
+        _type: ['1225', '730044'], // IS_CLASSIFIED_AS PHYSICAL_OBJECT
         name: { _field: 'lh_object_name' },
       },
       payload: {
-        _uid: 1, // Temp UID for scaffold (will be replaced by Portal on persist)
+        _uid: '1', // Temp UID for scaffold (will be replaced by Portal on persist)
         name: 'smoke-test-entity-001',
       },
     });
@@ -79,7 +81,7 @@ describe('Physical Object Integration Smoke Test', () => {
     createdEntityUid = persistResponse.created[0]?.lh_object_uid;
 
     expect(createdEntityUid).toBeDefined();
-    expect(createdEntityUid).toBeGreaterThan(0);
+    expect(isUid(createdEntityUid)).toBe(true);
     expect(createdEntityUid).not.toBe(1); // Should not be temp UID
 
     console.log(`✓ Persist successful: Created entity UID ${createdEntityUid}`);
@@ -87,7 +89,7 @@ describe('Physical Object Integration Smoke Test', () => {
 
   it('should delete the created entity', async () => {
     expect(createdEntityUid).toBeDefined();
-    expect(createdEntityUid).toBeGreaterThan(0);
+    expect(isUid(createdEntityUid)).toBe(true);
 
     const deleteResponse = await portalClient.deleteEntities({
       uids: [createdEntityUid!],
@@ -95,7 +97,7 @@ describe('Physical Object Integration Smoke Test', () => {
 
     expect(deleteResponse.success).toBe(true);
     expect(deleteResponse.deletedUids).toBeDefined();
-    expect(deleteResponse.deletedUids.length).toBeGreaterThan(0);
+    expect(isUid(deleteResponse.deletedUids.length)).toBe(true);
     expect(deleteResponse.deletedUids).toContain(createdEntityUid);
 
     console.log(`✓ Delete successful: Removed entity ${createdEntityUid}`);

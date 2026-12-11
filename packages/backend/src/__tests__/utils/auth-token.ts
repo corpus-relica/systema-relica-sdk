@@ -1,8 +1,9 @@
+import type { Uid } from '@corpus-relica/sdk-protocol';
 interface TestTokenClaims {
   userId?: string;
   sub?: string;
-  defaultCollectionId?: number;
-  visibleCollections?: number[];
+  defaultCollectionId?: Uid;
+  visibleCollections?: Uid[];
   environmentId?: string;
 }
 
@@ -18,8 +19,8 @@ export function createTestJwtToken(claims: TestTokenClaims = {}): string {
   const payload = {
     userId: claims.userId,
     sub: claims.sub,
-    defaultCollectionId: claims.defaultCollectionId ?? 100,
-    visibleCollections: claims.visibleCollections ?? [claims.defaultCollectionId ?? 100],
+    defaultCollectionId: claims.defaultCollectionId ?? '100',
+    visibleCollections: claims.visibleCollections ?? [claims.defaultCollectionId ?? '100'],
     environmentId: claims.environmentId,
   };
 

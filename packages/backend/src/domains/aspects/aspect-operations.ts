@@ -15,11 +15,12 @@ import {
 import { DomainOperations } from '../base/domain-operations';
 import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * Gellish relation UID for qualification queries
  */
-const IS_A_QUALIFICATION_OF = 1726;
+const IS_A_QUALIFICATION_OF = '1726';
 
 /**
  * Aspect domain operation class
@@ -38,7 +39,7 @@ export class AspectOperations extends DomainOperations {
    * @example
    * ```typescript
    * const kinds = await sdk.aspects.getKinds();
-   * // [{ lh_object_uid: 123, lh_object_name: 'temperature', ... }, ...]
+   * // [{ lh_object_uid: '123', lh_object_name: 'temperature', ... }, ...]
    * ```
    */
   async getKinds(): Promise<any[]> {
@@ -66,7 +67,7 @@ export class AspectOperations extends DomainOperations {
    * console.log(temperatureKind.name); // 'temperature'
    * ```
    */
-  async getKind(kindUid: number): Promise<EntityData> {
+  async getKind(kindUid: Uid): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
     const entity = response.entities?.[0];
@@ -111,7 +112,7 @@ export class AspectOperations extends DomainOperations {
    * ```typescript
    * // Default contains search
    * const results = await sdk.aspects.searchKinds('temp');
-   * // [{ lh_object_uid: 123, lh_object_name: 'temperature', ... }]
+   * // [{ lh_object_uid: '123', lh_object_name: 'temperature', ... }]
    *
    * // Prefix search
    * const prefixResults = await sdk.aspects.searchKinds('press', { mode: 'prefix' });
@@ -165,14 +166,14 @@ export class AspectOperations extends DomainOperations {
    * ```typescript
    * // Qualified aspect (color)
    * const colors = await sdk.aspects.getQualificationsForKind(colorKindUid);
-   * // [{ uid: 123, name: 'red' }, { uid: 456, name: 'blue' }, ...]
+   * // [{ uid: '123', name: 'red' }, { uid: '456', name: 'blue' }, ...]
    *
    * // Quantified aspect (mass)
    * const massQualifications = await sdk.aspects.getQualificationsForKind(massKindUid);
    * // [] (empty - mass uses numeric values with UOMs)
    * ```
    */
-  async getQualificationsForKind(aspectKindUid: number): Promise<Qualification[]> {
+  async getQualificationsForKind(aspectKindUid: Uid): Promise<Qualification[]> {
     // GEL query: "? > IS_A_QUALIFICATION_OF > {aspectKindUid}"
     // This finds all things that qualify this aspect kind
     const query = `?1 > ${IS_A_QUALIFICATION_OF} > ${aspectKindUid}`;
@@ -216,7 +217,7 @@ export class AspectOperations extends DomainOperations {
    * // false
    * ```
    */
-  async isQualifiedAspect(aspectKindUid: number): Promise<boolean> {
+  async isQualifiedAspect(aspectKindUid: Uid): Promise<boolean> {
     const qualifications = await this.getQualificationsForKind(aspectKindUid);
     return qualifications.length > 0;
   }
@@ -238,19 +239,19 @@ export class AspectOperations extends DomainOperations {
    * @example
    * ```typescript
    * const results = await sdk.aspects.findKindByQualification('blue');
-   * // [{ aspectKind: { uid: 123, name: 'colour' }, qualification: { uid: 456, name: 'blue' } }]
+   * // [{ aspectKind: { uid: '123', name: 'colour' }, qualification: { uid: '456', name: 'blue' } }]
    *
    * const multi = await sdk.aspects.findKindByQualification('high');
-   * // [{ aspectKind: { uid: 111, name: 'priority' }, qualification: { uid: 222, name: 'high' } },
-   * //  { aspectKind: { uid: 333, name: 'temperature range' }, qualification: { uid: 444, name: 'high' } }]
+   * // [{ aspectKind: { uid: '111', name: 'priority' }, qualification: { uid: '222', name: 'high' } },
+   * //  { aspectKind: { uid: '333', name: 'temperature range' }, qualification: { uid: '444', name: 'high' } }]
    * ```
    */
   async findKindByQualification(
     qualificationName: string,
     options?: SearchKindsOptions
   ): Promise<Array<{
-    aspectKind: { uid: number; name: string };
-    qualification: { uid: number; name: string };
+    aspectKind: { uid: Uid; name: string };
+    qualification: { uid: Uid; name: string };
   }>> {
     // GEL query: "? > IS_A_QUALIFICATION_OF > ?"
     // Finds all "is a qualification of" relations, filtered by qualification name

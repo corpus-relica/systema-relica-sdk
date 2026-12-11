@@ -17,23 +17,24 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 // Known Gellish UIDs
-const PHYSICAL_OBJECT_KIND = 730044;
-const WIDTH_KIND_UID = 550464;
-const CM_UNIT = 570399;
+const PHYSICAL_OBJECT_KIND = '730044';
+const WIDTH_KIND_UID = '550464';
+const CM_UNIT = '570399';
 
-const HAS_AS_ASPECT = 1727;
-const IS_CLASSIFIED_AS = 1225;
-const HAS_ON_SCALE_AS_VALUE = 5025;
+const HAS_AS_ASPECT = '1727';
+const IS_CLASSIFIED_AS = '1225';
+const HAS_ON_SCALE_AS_VALUE = '5025';
 
 describe('sdk.pull(uid, spec) Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  let testEntityUids: number[] = [];
-  let tableUid: number;
-  let widthAspectUid: number;
-  let widthFactUid: number;
+  let testEntityUids: Uid[] = [];
+  let tableUid: Uid;
+  let widthAspectUid: Uid;
+  let widthFactUid: Uid | null;
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -98,7 +99,7 @@ describe('sdk.pull(uid, spec) Integration Tests', () => {
         _array: true,
         name: { _field: 'rh_object_name' },
         kind: {
-          _via: IS_CLASSIFIED_AS as number,
+          _via: IS_CLASSIFIED_AS as Uid,
           name: { _field: 'rh_object_name' },
         },
         value: {

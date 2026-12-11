@@ -1,3 +1,4 @@
+import type { Uid } from './uid';
 /**
  * Making kinds (#202)
  *
@@ -13,7 +14,7 @@ export interface CreateKindInput {
    * under it. Defaults to the category's top kind (e.g. physical object
    * 730044).
    */
-  supertypeUid?: number;
+  supertypeUid?: Uid;
   /** The discriminator clause ("that …"), stored as its definition. */
   description?: string;
 }
@@ -29,6 +30,6 @@ export interface CreateWithNewKindInput {
 
 /** What `physicalObjectOps.createWithNewKind` answers. */
 export interface CreateWithNewKindResult {
-  kindUid: number;
-  uid: number;
+  kindUid: Uid;
+  uid: Uid;
 }

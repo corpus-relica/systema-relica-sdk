@@ -99,7 +99,7 @@ import { PortalAPITestClient, createPortalTestClient, createTestEntities, cleanu
 
 describe('Physical Object Integration', () => {
   let portalClient: PortalAPITestClient;
-  let testEntityUids: number[] = [];
+  let testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     // 1. Login to Portal

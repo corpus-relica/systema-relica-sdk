@@ -22,11 +22,11 @@ import { MockPortalConfig } from '../../../adapters/__mocks__/portal-adapter.moc
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
-const NOTE = 490217;
-const FAUCET = 1000000101;
-const SINK = 1000000102;
-const WHITEBOARD = 1000000103;
-const NEW_INFO = 1900000001;
+const NOTE = '490217';
+const FAUCET = '1000000101';
+const SINK = '1000000102';
+const WHITEBOARD = '1000000103';
+const NEW_INFO = '1900000001';
 
 const VALID = { valid: true, validationErrors: [], checked: 3 };
 
@@ -64,7 +64,7 @@ describe('InformationOperations — record a piece of information', () => {
         name: 'Kitchen leak note',
         kindUid: NOTE,
         text: 'Dripping under the sink since Tuesday.',
-        about: [FAUCET, { subjectUid: SINK, relationUid: 1000004332 }],
+        about: [FAUCET, { subjectUid: SINK, relationUid: '1000004332' }],
         carriers: [WHITEBOARD],
       });
 
@@ -77,18 +77,18 @@ describe('InformationOperations — record a piece of information', () => {
           method: 'recordInformation',
           args: { name: 'Kitchen leak note', text: 'Dripping under the sink since Tuesday.' },
         },
-        { target: FAUCET, method: 'relateTo', args: { relationUid: 5046, targetUid: '$info' } },
-        { target: SINK, method: 'relateTo', args: { relationUid: 1000004332, targetUid: '$info' } },
+        { target: FAUCET, method: 'relateTo', args: { relationUid: '5046', targetUid: '$info' } },
+        { target: SINK, method: 'relateTo', args: { relationUid: '1000004332', targetUid: '$info' } },
         { target: '$info', method: 'presentOn', args: { carrierUid: WHITEBOARD } },
       ];
       const [dryRun] = portal.getCallsTo('dryRunScript');
       expect(dryRun.args[1]).toEqual(expected);
-      expect(dryRun.args[3]).toEqual({ collectionUid: 100 });
+      expect(dryRun.args[3]).toEqual({ collectionUid: '100' });
 
       const [commit] = portal.getCallsTo('commitScript');
       expect(commit.args[1]).toEqual(expected);
       expect(commit.args[2]).toBe('dry-run-key');
-      expect(commit.args[4]).toEqual({ collectionUid: 100 });
+      expect(commit.args[4]).toEqual({ collectionUid: '100' });
     });
 
     it('records with no subjects, carriers or text as one recordInformation step', async () => {
@@ -116,7 +116,7 @@ describe('InformationOperations — record a piece of information', () => {
       const { portal, sdk } = setup();
 
       await expect(sdk.information.record({ name: '  ', kindUid: NOTE })).rejects.toThrow('Name is required');
-      await expect(sdk.information.record({ name: 'x', kindUid: 0 })).rejects.toThrow('kindUid is required');
+      await expect(sdk.information.record({ name: 'x', kindUid: '0' })).rejects.toThrow('kindUid is required');
       expect(portal.getCallsTo('dryRunScript')).toHaveLength(0);
     });
 
@@ -132,7 +132,7 @@ describe('InformationOperations — record a piece of information', () => {
       });
 
       const error = await sdk.information
-        .record({ name: 'x', kindUid: NOTE, about: [{ subjectUid: FAUCET, relationUid: 1190 }] })
+        .record({ name: 'x', kindUid: NOTE, about: [{ subjectUid: FAUCET, relationUid: '1190' }] })
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(ScriptRefusedError);
@@ -189,14 +189,14 @@ describe('InformationOperations — record a piece of information', () => {
 
   describe('describe()', () => {
     it("invokes the piece's describes (5046) by default, answering the facts written", async () => {
-      const { portal, sdk } = setup({ invokeMethodResults: { describes: { createdFacts: [7001] } } });
+      const { portal, sdk } = setup({ invokeMethodResults: { describes: { createdFacts: ['7001'] } } });
 
       const result = await sdk.information.describe(NEW_INFO, FAUCET);
 
-      expect(result).toEqual({ factUids: [7001] });
+      expect(result).toEqual({ factUids: ['7001'] });
       const [call] = portal.getCallsTo('invokeMethod');
       expect(call.args.slice(1, 4)).toEqual([NEW_INFO, 'describes', { subjectUid: FAUCET }]);
-      expect(call.args[5]).toEqual({ collectionUid: 100 });
+      expect(call.args[5]).toEqual({ collectionUid: '100' });
     });
 
     it('answers no facts when the description already exists', async () => {
@@ -206,23 +206,23 @@ describe('InformationOperations — record a piece of information', () => {
     });
 
     it("invokes relateTo on the subject for another relation from the 1273 cone", async () => {
-      const { portal, sdk } = setup({ invokeMethodResults: { relateTo: { createdFacts: [7002] } } });
+      const { portal, sdk } = setup({ invokeMethodResults: { relateTo: { createdFacts: ['7002'] } } });
 
-      const result = await sdk.information.describe(NEW_INFO, SINK, { relationUid: 1000004332 });
+      const result = await sdk.information.describe(NEW_INFO, SINK, { relationUid: '1000004332' });
 
-      expect(result).toEqual({ factUids: [7002] });
+      expect(result).toEqual({ factUids: ['7002'] });
       const [call] = portal.getCallsTo('invokeMethod');
-      expect(call.args.slice(1, 4)).toEqual([SINK, 'relateTo', { relationUid: 1000004332, targetUid: NEW_INFO }]);
+      expect(call.args.slice(1, 4)).toEqual([SINK, 'relateTo', { relationUid: '1000004332', targetUid: NEW_INFO }]);
     });
   });
 
   describe('presentOn()', () => {
     it("invokes the piece's presentOn (4996)", async () => {
-      const { portal, sdk } = setup({ invokeMethodResults: { presentOn: { createdFacts: [7003] } } });
+      const { portal, sdk } = setup({ invokeMethodResults: { presentOn: { createdFacts: ['7003'] } } });
 
       const result = await sdk.information.presentOn(NEW_INFO, WHITEBOARD);
 
-      expect(result).toEqual({ factUids: [7003] });
+      expect(result).toEqual({ factUids: ['7003'] });
       const [call] = portal.getCallsTo('invokeMethod');
       expect(call.args.slice(1, 4)).toEqual([NEW_INFO, 'presentOn', { carrierUid: WHITEBOARD }]);
     });

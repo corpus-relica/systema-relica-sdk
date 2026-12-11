@@ -32,7 +32,7 @@ export class RelationOperations extends DomainOperations {
    *
    * @example
    * const kinds = await sdk.relations.getKinds();
-   * // [{ lh_object_uid: 400001, lh_object_name: 'is connected to', ... }, ...]
+   * // [{ lh_object_uid: '400001', lh_object_name: 'is connected to', ... }, ...]
    */
   async getKinds(): Promise<any[]> {
     const response = await this.portal.subtypes(

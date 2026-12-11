@@ -10,6 +10,7 @@ import {
   FactBatchResult,
 } from '@corpus-relica/sdk-protocol';
 import { DomainOperations, WriteResult } from '../base/domain-operations';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * Default spec for fact queries
@@ -35,7 +36,7 @@ export class FactOperations extends DomainOperations {
    * @throws MethodInvokeError (422) when refused; the reason is in its
    *   message and `refusals`
    */
-  async relateTo(uid: number, relationUid: number, targetUid: number): Promise<WriteResult> {
+  async relateTo(uid: Uid, relationUid: Uid, targetUid: Uid): Promise<WriteResult> {
     const result = await this.invokeWrite(uid, 'relateTo', { relationUid, targetUid }, [targetUid]);
     return { factUids: result.createdFacts ?? [] };
   }

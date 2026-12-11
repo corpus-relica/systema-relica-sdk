@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Event Creation Integration Tests
  *
@@ -18,11 +19,12 @@ import {
 } from './test-setup';
 import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK } from '../../core/backend-sdk';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 describe('Event Creation Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  const testEntityUids: number[] = [];
+  const testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -47,8 +49,8 @@ describe('Event Creation Integration Tests', () => {
       });
 
       expect(event).toBeDefined();
-      expect(event._uid).toBeGreaterThan(0);
-      testEntityUids.push(event._uid as number);
+      expect(isUid(event._uid)).toBe(true);
+      testEntityUids.push(event._uid as Uid);
 
       console.log('Created simple event:', { uid: event._uid });
     }, 15000);
@@ -64,8 +66,8 @@ describe('Event Creation Integration Tests', () => {
       });
 
       expect(event).toBeDefined();
-      expect(event._uid).toBeGreaterThan(0);
-      testEntityUids.push(event._uid as number);
+      expect(isUid(event._uid)).toBe(true);
+      testEntityUids.push(event._uid as Uid);
 
       console.log('Created timed event:', { uid: event._uid, startMs, endMs });
     }, 15000);
@@ -86,8 +88,8 @@ describe('Event Creation Integration Tests', () => {
       });
 
       expect(event).toBeDefined();
-      expect(event._uid).toBeGreaterThan(0);
-      testEntityUids.push(event._uid as number);
+      expect(isUid(event._uid)).toBe(true);
+      testEntityUids.push(event._uid as Uid);
 
       console.log('Created event with participants:', {
         uid: event._uid,
@@ -112,8 +114,8 @@ describe('Event Creation Integration Tests', () => {
       });
 
       expect(event).toBeDefined();
-      expect(event._uid).toBeGreaterThan(0);
-      testEntityUids.push(event._uid as number);
+      expect(isUid(event._uid)).toBe(true);
+      testEntityUids.push(event._uid as Uid);
 
       console.log('Created full event:', { uid: event._uid });
     }, 20000);
@@ -125,16 +127,16 @@ describe('Event Creation Integration Tests', () => {
       const kindResult = await sdk.occurrences.createKind({
         name: 'test-meeting-kind-001',
       });
-      testEntityUids.push(kindResult._uid as number);
+      testEntityUids.push(kindResult._uid as Uid);
 
       const event = await sdk.occurrences.createEvent({
         name: 'test-typed-event-001',
-        kindUid: kindResult._uid as number,
+        kindUid: kindResult._uid as Uid,
       });
 
       expect(event).toBeDefined();
-      expect(event._uid).toBeGreaterThan(0);
-      testEntityUids.push(event._uid as number);
+      expect(isUid(event._uid)).toBe(true);
+      testEntityUids.push(event._uid as Uid);
 
       console.log('Created typed event:', {
         uid: event._uid,

@@ -16,19 +16,20 @@ import {
 } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const OCCURRENCE_UID = 44001;
-const STATE_UID = 87001;
+const OCCURRENCE_UID = '44001';
+const STATE_UID = '87001';
 
-function createSdk(relUid: number) {
+function createSdk(relUid: Uid) {
   const removedFact = {
-    _factUid: 99001,
+    _factUid: '99001',
     lh: { _uid: OCCURRENCE_UID, name: 'occurrence' },
     rel: { _uid: relUid, name: 'cause' },
     rh: { _uid: STATE_UID, name: 'state' },
   };
   const mockPortalClient = createTestPortalClient({
-    invokeMethodResult: { deletedFacts: [99001], returnMap: { removed: [removedFact] } },
+    invokeMethodResult: { deletedFacts: ['99001'], returnMap: { removed: [removedFact] } },
   });
   const sdk = new RelicaBackendSDK(
     mockPortalClient,
@@ -40,8 +41,8 @@ function createSdk(relUid: number) {
 
 describe('OccurrenceOperations - causes of begin and end', () => {
   it.each([
-    ['removeCauseBeginOf', 4671],
-    ['removeCauseEndOf', 4672],
+    ['removeCauseBeginOf', '4671'],
+    ['removeCauseEndOf', '4672'],
   ] as const)('%s invokes on the occurrence with stateUid and answers removed', async (method, relUid) => {
     const { sdk, mockPortalClient, removedFact } = createSdk(relUid);
 

@@ -19,15 +19,16 @@ import {
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 import { IS_INVOLVED_IN, ResolvedEntity } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const OCCURRENCE_UID = 44001;
-const PO_UID = 10001;
-const RELATED_OCCURRENCE_UID = 44002;
-const PERIOD_UID = 80001;
-const POINT_UID = 80002;
-const PERFORMER_RELATION_UID = 5644;
+const OCCURRENCE_UID = '44001';
+const PO_UID = '10001';
+const RELATED_OCCURRENCE_UID = '44002';
+const PERIOD_UID = '80001';
+const POINT_UID = '80002';
+const PERFORMER_RELATION_UID = '5644';
 
-function makeEntity(uid: number, taxonomy: number[] = []): ResolvedEntity {
+function makeEntity(uid: Uid, taxonomy: number[] = []): ResolvedEntity {
   return {
     uid,
     quintType: 'physicalObject',

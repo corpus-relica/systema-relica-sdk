@@ -10,6 +10,7 @@
  */
 
 import { RemoveResult } from './methods';
+import type { Uid } from './uid';
 
 /**
  * Entity command types
@@ -81,9 +82,9 @@ export enum EntityCommandType {
  */
 export interface AspectValueData {
   value?: any;
-  unit?: number;
+  unit?: Uid;
   unitName?: string;
-  qualification?: number;
+  qualification?: Uid;
 }
 
 /**
@@ -93,49 +94,49 @@ export interface CommandArgs {
   [EntityCommandType.SET_NAME]: { name: string };
 
   /** Replaces the object's locations with this one. */
-  [EntityCommandType.SET_LOCATION]: { locationUid: number };
-  [EntityCommandType.ADD_PART]: { partUid: number };
+  [EntityCommandType.SET_LOCATION]: { locationUid: Uid };
+  [EntityCommandType.ADD_PART]: { partUid: Uid };
   /** Sent to the whole. */
-  [EntityCommandType.REMOVE_PART]: { partUid: number };
-  [EntityCommandType.ADD_ASPECT]: { aspectKindUid: number; data: AspectValueData };
+  [EntityCommandType.REMOVE_PART]: { partUid: Uid };
+  [EntityCommandType.ADD_ASPECT]: { aspectKindUid: Uid; data: AspectValueData };
   /** Sent to the owner. */
-  [EntityCommandType.REMOVE_ASPECT]: { aspectUid: number };
+  [EntityCommandType.REMOVE_ASPECT]: { aspectUid: Uid };
   /** Sent to a connection assembly (340022): only assemblies connect. */
-  [EntityCommandType.CONNECT]: { targetUid: number };
+  [EntityCommandType.CONNECT]: { targetUid: Uid };
   /** The other end, either direction. */
-  [EntityCommandType.DISCONNECT]: { targetUid: number };
-  [EntityCommandType.PUT_IN]: { itemUid: number; containerUid: number };
+  [EntityCommandType.DISCONNECT]: { targetUid: Uid };
+  [EntityCommandType.PUT_IN]: { itemUid: Uid; containerUid: Uid };
   /** From either end. */
-  [EntityCommandType.TAKE_OUT]: { itemUid: number; containerUid: number };
+  [EntityCommandType.TAKE_OUT]: { itemUid: Uid; containerUid: Uid };
   /** Removes every location of the object. */
   [EntityCommandType.UNLOCATE]: Record<string, never>;
-  [EntityCommandType.REMOVE_FROM_LOCATION]: { locationUid: number };
+  [EntityCommandType.REMOVE_FROM_LOCATION]: { locationUid: Uid };
 
-  [EntityCommandType.ADD_PARTICIPANT]: { participantUid: number };
-  [EntityCommandType.REMOVE_PARTICIPANT]: { participantUid: number };
+  [EntityCommandType.ADD_PARTICIPANT]: { participantUid: Uid };
+  [EntityCommandType.REMOVE_PARTICIPANT]: { participantUid: Uid };
   [EntityCommandType.UPDATE_INFORMATION]: { note: string };
 
   /** `entityUid` is not used. `kindUid` defaults to occurrence (193671). */
-  [EntityCommandType.CREATE_OCCURRENCE]: { name: string; kindUid?: number };
+  [EntityCommandType.CREATE_OCCURRENCE]: { name: string; kindUid?: Uid };
   [EntityCommandType.SET_OCCURRENCE_PERIOD]: { beginMs: number; endMs: number };
   [EntityCommandType.SET_OCCURRENCE_POINT]: { atMs: number };
 
-  [EntityCommandType.ADD_INVOLVEMENT]: { objectUid: number; involvementRelUid: number };
-  [EntityCommandType.REMOVE_INVOLVEMENT]: { objectUid: number; involvementRelUid: number };
+  [EntityCommandType.ADD_INVOLVEMENT]: { objectUid: Uid; involvementRelUid: Uid };
+  [EntityCommandType.REMOVE_INVOLVEMENT]: { objectUid: Uid; involvementRelUid: Uid };
 
   [EntityCommandType.CREATE_STATE]: Record<string, never>;
-  [EntityCommandType.ADD_ASPECT_TO_ENTITY]: { aspectUid: number };
+  [EntityCommandType.ADD_ASPECT_TO_ENTITY]: { aspectUid: Uid };
   /** Sent to the old state. */
-  [EntityCommandType.SUCCEED_STATE]: { newStateUid: number };
-  [EntityCommandType.STATE_ADD_ASPECT_KIND]: { aspectKindUid: number; data: AspectValueData };
+  [EntityCommandType.SUCCEED_STATE]: { newStateUid: Uid };
+  [EntityCommandType.STATE_ADD_ASPECT_KIND]: { aspectKindUid: Uid; data: AspectValueData };
   /** Sent to the state. */
-  [EntityCommandType.STATE_REMOVE_ASPECT]: { aspectUid: number };
+  [EntityCommandType.STATE_REMOVE_ASPECT]: { aspectUid: Uid };
 
   /** Without `beginAtMs`, the state begins now. */
-  [EntityCommandType.ENTER_STATE]: { stateKindUid: number; beginAtMs?: number };
+  [EntityCommandType.ENTER_STATE]: { stateKindUid: Uid; beginAtMs?: number };
   /** Sent to the state being left. */
-  [EntityCommandType.TRANSITION_STATE]: { toStateUid: number; viaOccurrenceUid: number; atMs?: number };
-  [EntityCommandType.EXIT_STATE]: { atMs?: number; viaOccurrenceUid?: number };
+  [EntityCommandType.TRANSITION_STATE]: { toStateUid: Uid; viaOccurrenceUid: Uid; atMs?: number };
+  [EntityCommandType.EXIT_STATE]: { atMs?: number; viaOccurrenceUid?: Uid };
   [EntityCommandType.SET_OCCURRENCE_BEGIN]: { atMs: number };
   [EntityCommandType.SET_OCCURRENCE_END]: { atMs: number };
 }
@@ -146,36 +147,38 @@ export interface CommandArgs {
 
 /** The fact a relate wrote. */
 export interface FactUidResult {
-  factUid: number;
+  /** The fact written, or null when the method answered none. */
+  factUid: Uid | null;
 }
 
 /** The facts a write made. */
 export interface FactUidsResult {
-  factUids: number[];
+  factUids: Uid[];
 }
 
 /** A new aspect and its 1727 fact. */
 export interface CreatedAspectResult {
-  aspectUid: number;
-  factUid: number;
+  aspectUid: Uid;
+  /** The possession fact (1727), or null when the method answered none. */
+  factUid: Uid | null;
 }
 
 export interface CreatedStateResult {
-  stateUid: number;
+  stateUid: Uid;
 }
 
 export interface EnteredStateResult {
-  stateUid: number;
-  factUids: number[];
+  stateUid: Uid;
+  factUids: Uid[];
 }
 
 export interface TransitionedStateResult {
-  toStateUid: number;
-  factUids: number[];
+  toStateUid: Uid;
+  factUids: Uid[];
 }
 
 export interface CreatedOccurrenceResult {
-  occurrenceUid: number;
+  occurrenceUid: Uid;
 }
 
 /**
@@ -239,7 +242,7 @@ export type EntityCommand<T extends EntityCommandType = EntityCommandType> =
   T extends EntityCommandType
     ? {
         type: T;
-        entityUid: number;
+        entityUid: Uid;
         args: CommandArgs[T];
         metadata?: CommandMetadata;
       }

@@ -1,4 +1,5 @@
 import type { DryRunValidation, ScriptCommitRefusal, ScriptFailedStep } from './methods';
+import type { Uid } from './uid';
 
 /**
  * Authentication error thrown when a user token is required but not provided.
@@ -100,7 +101,7 @@ export function parseFactRefusals(message: string): { refusals: FactRefusal[]; m
 export interface DuplicateFact {
   /** The fact as Archivist describes it: "lh rel rh" by name. */
   description: string;
-  factUid: number;
+  factUid: Uid;
 }
 
 /**
@@ -120,7 +121,7 @@ export function parseDuplicateFacts(message: string): { duplicates: DuplicateFac
     }
     const duplicate = /^(.+) already exists \(fact (\d+)\)$/.exec(part);
     if (duplicate) {
-      duplicates.push({ description: duplicate[1], factUid: Number(duplicate[2]) });
+      duplicates.push({ description: duplicate[1], factUid: duplicate[2] });
     }
   }
   return { duplicates, more };
@@ -147,7 +148,7 @@ export class MethodInvokeError extends Error {
   constructor(
     message: string,
     public readonly methodName: string,
-    public readonly entityUid: number,
+    public readonly entityUid: Uid,
     public readonly statusCode?: number,
   ) {
     super(message);

@@ -15,9 +15,9 @@ import {
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
-const OCCURRENCE_UID = 44001;
-const STATE_UID = 87001;
-const MOCK_FACT_UIDS = [77001];
+const OCCURRENCE_UID = '44001';
+const STATE_UID = '87001';
+const MOCK_FACT_UIDS = ['77001'];
 const AT = 1700000000000;
 
 describe('OccurrenceOperations - Time-Point Helpers', () => {
@@ -25,7 +25,7 @@ describe('OccurrenceOperations - Time-Point Helpers', () => {
     const mockPortalClient = createTestPortalClient({
       invokeMethodResult: {
         createdFacts: MOCK_FACT_UIDS,
-        entityUid: 0,
+        entityUid: '0',
       },
     });
 
@@ -50,7 +50,7 @@ describe('OccurrenceOperations - Time-Point Helpers', () => {
       expect(params.atMs).toBe(AT);
       expect(params.timeUnit).toBeUndefined();
       expect(params.collectionUid).toBeUndefined();
-      expect(options).toEqual({ collectionUid: 100 });
+      expect(options).toEqual({ collectionUid: '100' });
 
       expect(result.factUids).toEqual(MOCK_FACT_UIDS);
     });
@@ -77,7 +77,7 @@ describe('OccurrenceOperations - Time-Point Helpers', () => {
       expect(methodName).toBe('setOccurrenceEnd');
       expect(params.atMs).toBe(AT);
       expect(params.collectionUid).toBeUndefined();
-      expect(options).toEqual({ collectionUid: 100 });
+      expect(options).toEqual({ collectionUid: '100' });
     });
 
     it('should pass a State UID through (dual-mount)', async () => {

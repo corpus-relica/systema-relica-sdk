@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: method list, dry runs and scripts (#185 §2, §3)
  *
@@ -13,13 +14,14 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const PHYSICAL_OBJECT = 730044;
+const PHYSICAL_OBJECT = '730044';
 
 describe('Method runtime integration (#185)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  const testEntityUids: number[] = [];
+  const testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -87,8 +89,8 @@ describe('Method runtime integration (#185)', () => {
       expect(commit.outcome).toBe('committed');
       if (commit.outcome !== 'committed') return;
 
-      const thingUid = Number(commit.steps[0].values?.newEntity ?? commit.steps[0].values?.thing);
-      expect(thingUid).toBeGreaterThan(0);
+      const thingUid = commit.steps[0].values?.newEntity ?? commit.steps[0].values?.thing;
+      if (!isUid(thingUid)) throw new Error(`the step answered no UID: ${JSON.stringify(thingUid)}`);
       testEntityUids.push(thingUid);
 
       const thing = await sdk.get(thingUid);

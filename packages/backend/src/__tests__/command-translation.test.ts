@@ -22,13 +22,13 @@ import {
 import { RelicaBackendSDK } from '../core/backend-sdk';
 import { TEST_USER_TOKEN } from './fixtures/entities';
 
-const A_UID = 10001;
-const B_UID = 10002;
+const A_UID = '10001';
+const B_UID = '10002';
 
 const REMOVED_FACT: ResolvedFact = {
-  _factUid: 99001,
+  _factUid: '99001',
   lh: { _uid: A_UID, name: 'a' },
-  rel: { _uid: 1487, name: 'is connected to' },
+  rel: { _uid: '1487', name: 'is connected to' },
   rh: { _uid: B_UID, name: 'b' },
 };
 
@@ -132,10 +132,10 @@ describe('execute() command translation', () => {
  * mapped type, so a new command without a case doesn't compile.
  */
 describe('execute() answers each command\'s CommandResultData', () => {
-  const WRITTEN = [50001, 50002];
-  const NEW_UID = 70001;
-  const RELATED_FACT_UID = 60001;
-  const LOCATION_UID = 10003;
+  const WRITTEN = ['50001', '50002'];
+  const NEW_UID = '70001';
+  const RELATED_FACT_UID = '60001';
+  const LOCATION_UID = '10003';
 
   function createAnsweringSdk() {
     const mockPortalClient = createTestPortalClient({
@@ -154,7 +154,7 @@ describe('execute() answers each command\'s CommandResultData', () => {
         },
         getEntity: {
           entities: [
-            { uid: 790123, quintType: 'state', nature: 'kind', model: { _uid: 790123, name: { value: 'state' } } },
+            { uid: '790123', quintType: 'state', nature: 'kind', model: { _uid: '790123', name: { value: 'state' } } },
           ],
         },
       },
@@ -199,7 +199,7 @@ describe('execute() answers each command\'s CommandResultData', () => {
     [T.ADD_PART]: { command: cmd(T.ADD_PART, { partUid: B_UID }), invokes: ['makePartOf'], data: one },
     [T.REMOVE_PART]: { command: cmd(T.REMOVE_PART, { partUid: B_UID }), invokes: ['removePart'], data: removed },
     [T.ADD_ASPECT]: {
-      command: cmd(T.ADD_ASPECT, { aspectKindUid: B_UID, data: { qualification: 30001 } }),
+      command: cmd(T.ADD_ASPECT, { aspectKindUid: B_UID, data: { qualification: '30001' } }),
       invokes: ['addQualifiedAspect'],
       data: { aspectUid: NEW_UID, factUid: WRITTEN[0] },
     },
@@ -249,12 +249,12 @@ describe('execute() answers each command\'s CommandResultData', () => {
       data: written,
     },
     [T.ADD_INVOLVEMENT]: {
-      command: cmd(T.ADD_INVOLVEMENT, { objectUid: B_UID, involvementRelUid: 5644 }),
+      command: cmd(T.ADD_INVOLVEMENT, { objectUid: B_UID, involvementRelUid: '5644' }),
       invokes: ['addInvolvement'],
       data: written,
     },
     [T.REMOVE_INVOLVEMENT]: {
-      command: cmd(T.REMOVE_INVOLVEMENT, { objectUid: B_UID, involvementRelUid: 5644 }),
+      command: cmd(T.REMOVE_INVOLVEMENT, { objectUid: B_UID, involvementRelUid: '5644' }),
       invokes: ['removeInvolvement'],
       data: removed,
     },
@@ -270,7 +270,7 @@ describe('execute() answers each command\'s CommandResultData', () => {
       data: { factUid: RELATED_FACT_UID },
     },
     [T.STATE_ADD_ASPECT_KIND]: {
-      command: cmd(T.STATE_ADD_ASPECT_KIND, { aspectKindUid: B_UID, data: { value: 3, unit: 570423 } }),
+      command: cmd(T.STATE_ADD_ASPECT_KIND, { aspectKindUid: B_UID, data: { value: 3, unit: '570423' } }),
       invokes: ['addQuantitativeAspect'],
       data: { aspectUid: NEW_UID, factUid: WRITTEN[0] },
     },
@@ -285,7 +285,7 @@ describe('execute() answers each command\'s CommandResultData', () => {
       data: { stateUid: NEW_UID, factUids: WRITTEN },
     },
     [T.TRANSITION_STATE]: {
-      command: cmd(T.TRANSITION_STATE, { toStateUid: B_UID, viaOccurrenceUid: 10009 }),
+      command: cmd(T.TRANSITION_STATE, { toStateUid: B_UID, viaOccurrenceUid: '10009' }),
       invokes: ['transitionState'],
       data: { toStateUid: B_UID, factUids: WRITTEN },
     },

@@ -39,6 +39,8 @@ import type {
   BackendAuthSwitchEnvironmentInput,
   PortalRequestContext,
 } from '../core/backend-sdk';
+import { pathUid } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * A Portal answer. On failure `error` is the reason, `statusCode` the HTTP
@@ -78,8 +80,8 @@ export function reasonOf(body: unknown): string | undefined {
  */
 export const SCRIPT_TIMEOUT_MS = 150_000;
 
-/** The body's `collectionUid`, only when one is given (0 included). */
-function collectionOf(options?: MethodInvokeOptions): { collectionUid?: number } {
+/** The body's `collectionUid`, only when one is given. */
+function collectionOf(options?: MethodInvokeOptions): { collectionUid?: Uid } {
   return options?.collectionUid != null ? { collectionUid: options.collectionUid } : {};
 }
 
@@ -278,12 +280,12 @@ export class PortalClient {
    */
   async classified(
     userToken: string,
-    kindUid: number,
+    kindUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
       'GET',
-      `/fact/classified?uid=${kindUid}&recursive=true`,
+      `/fact/classified?uid=${pathUid(kindUid)}&recursive=true`,
       undefined,
       userToken,
       true,
@@ -297,7 +299,7 @@ export class PortalClient {
    */
   async modelPull(
     userToken: string,
-    rootUid: number,
+    rootUid: Uid,
     spec?: any,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
@@ -342,10 +344,10 @@ export class PortalClient {
    */
   async deleteFact(
     userToken: string,
-    factUid: number,
+    factUid: Uid,
     requestContext?: PortalRequestContext
-  ): Promise<PortalResponse<{ fact_uid: number }>> {
-    return this.makeRequest('DELETE', `/fact/${factUid}`, undefined, userToken, true, requestContext);
+  ): Promise<PortalResponse<{ fact_uid: Uid }>> {
+    return this.makeRequest('DELETE', `/fact/${pathUid(factUid)}`, undefined, userToken, true, requestContext);
   }
 
   /**
@@ -373,7 +375,7 @@ export class PortalClient {
    */
   async deleteEntities(
     userToken: string,
-    uids: number[],
+    uids: Uid[],
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
@@ -392,9 +394,9 @@ export class PortalClient {
    */
   async relate(
     userToken: string,
-    lhUid: number,
-    relTypeUid: number,
-    rhUid: number,
+    lhUid: Uid,
+    relTypeUid: Uid,
+    rhUid: Uid,
     additionalFields?: Record<string, any>,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<{ success: boolean; fact?: Fact }>> {
@@ -419,9 +421,9 @@ export class PortalClient {
    */
   async unrelate(
     userToken: string,
-    lhUid: number,
-    relTypeUid: number,
-    rhUid: number,
+    lhUid: Uid,
+    relTypeUid: Uid,
+    rhUid: Uid,
     additionalFields?: Record<string, any>,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
@@ -476,12 +478,12 @@ export class PortalClient {
    */
   async subtypes(
     userToken: string,
-    kindUid: number,
+    kindUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<{ success: boolean; subtypes: any[] }>> {
     const response = await this.makeRequest<{ success: boolean; subtypes: any[] }>(
       'GET',
-      `/fact/subtypes?uid=${kindUid}`,
+      `/fact/subtypes?uid=${pathUid(kindUid)}`,
       undefined,
       userToken,
       true,
@@ -580,29 +582,29 @@ export class PortalClient {
    */
 
   async getModel(
-    uid: number,
+    uid: Uid,
     userToken: string,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
-    return this.makeRequest('GET', `/model/${uid}`, undefined, userToken, true, requestContext);
+    return this.makeRequest('GET', `/model/${pathUid(uid)}`, undefined, userToken, true, requestContext);
   }
 
   async getKindModel(
-    uid: number,
+    uid: Uid,
     userToken: string,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
-    return this.makeRequest('GET', `/model/kind/${uid}`, undefined, userToken, true, requestContext);
+    return this.makeRequest('GET', `/model/kind/${pathUid(uid)}`, undefined, userToken, true, requestContext);
   }
 
   async getIndividualModel(
-    uid: number,
+    uid: Uid,
     userToken: string,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
       'GET',
-      `/model/individual/${uid}`,
+      `/model/individual/${pathUid(uid)}`,
       undefined,
       userToken,
       true,
@@ -611,13 +613,13 @@ export class PortalClient {
   }
 
   async getClassifiedModels(
-    kindUid: number,
+    kindUid: Uid,
     userToken: string,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
       'GET',
-      `/model/kinds/classified-as/${kindUid}`,
+      `/model/kinds/classified-as/${pathUid(kindUid)}`,
       undefined,
       userToken,
       true,
@@ -626,14 +628,14 @@ export class PortalClient {
   }
 
   async getRelatedOnUidSubtypeCone(
-    subjectUid: number,
-    relationUid: number,
+    subjectUid: Uid,
+    relationUid: Uid,
     userToken: string,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
       'GET',
-      `/fact/related-subtypes-cone/?lh_object_uid=${subjectUid}&rel_type_uid=${relationUid}`,
+      `/fact/related-subtypes-cone/?lh_object_uid=${pathUid(subjectUid)}&rel_type_uid=${pathUid(relationUid)}`,
       undefined,
       userToken,
       true,
@@ -769,13 +771,13 @@ export class PortalClient {
    */
   async invokeMethod(
     userToken: string,
-    entityUid: number,
+    entityUid: Uid,
     methodName: string,
     params?: Record<string, unknown>,
     requestContext?: PortalRequestContext,
     options?: MethodInvokeOptions
   ): Promise<MethodInvokeResult> {
-    const response = await this.makeRequest<{ createdFacts?: number[]; deletedFacts?: number[]; entityUid?: number }>(
+    const response = await this.makeRequest<{ createdFacts?: number[]; deletedFacts?: number[]; entityUid?: Uid }>(
       'POST',
       '/method/invoke',
       {
@@ -805,15 +807,15 @@ export class PortalClient {
       );
     }
 
-    // Portal returns UIDs as strings from the REST endpoint — coerce to numbers.
+    // UIDs stay the text Portal answers (systema-relica-public#30).
     // The resolution layer wraps results: { type, facts, entities, raw: { createdFacts, ... } }
     // Support both the new resolved shape and the legacy flat shape.
     const responseData = response.data as any;
     const raw = responseData?.raw ?? responseData;
     return {
-      createdFacts: raw?.createdFacts?.map(Number),
-      deletedFacts: raw?.deletedFacts?.map(Number),
-      entityUid: raw?.entityUid != null ? Number(raw.entityUid) : undefined,
+      createdFacts: raw?.createdFacts,
+      deletedFacts: raw?.deletedFacts,
+      entityUid: raw?.entityUid != null ? raw.entityUid : undefined,
       // Pass through resolution layer data for read operations.
       entities: responseData?.entities,
       facts: responseData?.facts,
@@ -863,11 +865,11 @@ export class PortalClient {
    */
   async collectionReferences(
     userToken: string,
-    collectionUid: number,
+    collectionUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<CollectionReferences> {
     const response = await this.makeRequest<CollectionReferences>(
-      'GET', `/api/collections/${collectionUid}/references`, undefined, userToken, true, requestContext
+      'GET', `/api/collections/${pathUid(collectionUid)}/references`, undefined, userToken, true, requestContext
     );
     return dataOrThrow(response, `Reading collection ${collectionUid}'s references`);
   }
@@ -881,13 +883,13 @@ export class PortalClient {
    */
   async emptyCollection(
     userToken: string,
-    collectionUid: number,
+    collectionUid: Uid,
     options?: CollectionRemoveOptions,
     requestContext?: PortalRequestContext
   ): Promise<CollectionEmptied> {
     const response = await this.makeRequest<CollectionEmptied>(
       'POST',
-      `/api/collections/${collectionUid}/empty${confirmQuery(options)}`,
+      `/api/collections/${pathUid(collectionUid)}/empty${confirmQuery(options)}`,
       undefined,
       userToken,
       true,
@@ -905,13 +907,13 @@ export class PortalClient {
    */
   async dropCollection(
     userToken: string,
-    collectionUid: number,
+    collectionUid: Uid,
     options?: CollectionRemoveOptions,
     requestContext?: PortalRequestContext
   ): Promise<CollectionDropped> {
     const response = await this.makeRequest<CollectionDropped>(
       'DELETE',
-      `/api/collections/${collectionUid}${confirmQuery(options)}`,
+      `/api/collections/${pathUid(collectionUid)}${confirmQuery(options)}`,
       undefined,
       userToken,
       true,
@@ -962,14 +964,14 @@ export class PortalClient {
    */
   async listMethods(
     userToken: string,
-    entityUid: number,
+    entityUid: Uid,
     options?: { forIndividuals?: boolean },
     requestContext?: PortalRequestContext
   ): Promise<MethodList> {
     const query = options?.forIndividuals ? '?forIndividuals=true' : '';
     const response = await this.makeRequest<MethodList>(
       'GET',
-      `/method/list/${entityUid}${query}`,
+      `/method/list/${pathUid(entityUid)}${query}`,
       undefined,
       userToken,
       true,
@@ -996,7 +998,7 @@ export class PortalClient {
    */
   async dryRun(
     userToken: string,
-    entityUid: number,
+    entityUid: Uid,
     methodName: string,
     params?: Record<string, unknown>,
     requestContext?: PortalRequestContext,

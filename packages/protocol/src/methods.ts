@@ -1,3 +1,4 @@
+import type { Uid } from './uid';
 /**
  * Method Runtime Types
  *
@@ -29,7 +30,7 @@ export type MethodActionType = (typeof MethodActions)[keyof typeof MethodActions
  * Parameters for invoking a method on an entity.
  */
 export interface MethodInvokeParams {
-  entityUid: number;
+  entityUid: Uid;
   methodName: string;
   params?: Record<string, unknown>;
 }
@@ -45,16 +46,16 @@ export interface MethodInvokeOptions {
    * they own; anything else is refused with a 403. Omitted → Portal falls
    * back to the caller's default collection.
    */
-  collectionUid?: number;
+  collectionUid?: Uid;
 }
 
 /**
  * Result of a successful method invocation (write operations).
  */
 export interface MethodInvokeResult {
-  createdFacts?: number[];
-  deletedFacts?: number[];
-  entityUid?: number;
+  createdFacts?: Uid[];
+  deletedFacts?: Uid[];
+  entityUid?: Uid;
   /** Hydrated entities from the resolution layer (read operations). */
   entities?: ResolvedEntity[];
   /** Resolved facts from the resolution layer (read operations). */
@@ -91,7 +92,7 @@ export type EntityNature = 'individual' | 'kind';
  * hydrated model pulled with the canonical spec.
  */
 export interface ResolvedEntity {
-  uid: number;
+  uid: Uid;
   quintType: QuintessentialTypeName;
   nature: EntityNature;
   /** Hydrated model from Pull with canonical spec. */
@@ -102,10 +103,10 @@ export interface ResolvedEntity {
  * A resolved fact from the method runtime resolution layer.
  */
 export interface ResolvedFact {
-  _factUid: number;
-  lh: { _uid: number; name: string };
-  rel: { _uid: number; name: string };
-  rh: { _uid: number; name: string };
+  _factUid: Uid;
+  lh: { _uid: Uid; name: string };
+  rel: { _uid: Uid; name: string };
+  rh: { _uid: Uid; name: string };
 }
 
 /** A single hydrated return-map value — either an entity or a fact. */
@@ -140,7 +141,7 @@ export interface MethodParamDef {
  */
 export interface MethodInfo {
   name: string;
-  definedOn: number;
+  definedOn: Uid;
   params: MethodParamDef[];
   inherited: boolean;
   description?: string;
@@ -162,7 +163,7 @@ export interface MethodReturnEntry {
  * `forIndividuals` for those its individuals are offered.
  */
 export interface MethodList {
-  entityUid: number;
+  entityUid: Uid;
   methods: MethodInfo[];
 }
 
@@ -179,12 +180,12 @@ export type FactRow = Record<string, unknown>;
  */
 export interface FactValidationError {
   index: number;
-  fact_uid?: number;
-  lh_object_uid?: number;
+  fact_uid?: Uid;
+  lh_object_uid?: Uid;
   lh_object_name?: string;
-  rel_type_uid?: number;
+  rel_type_uid?: Uid;
   rel_type_name?: string;
-  rh_object_uid?: number;
+  rh_object_uid?: Uid;
   rh_object_name?: string;
   field?: 'lh' | 'rel' | 'rh' | 'valid_ctx' | 'role1' | 'role2' | 'general';
   expected?: string;
@@ -224,7 +225,8 @@ export const MAX_SCRIPT_STEPS = 500;
  */
 export interface ScriptStep {
   let?: string;
-  target: number | string;
+  /** A UID, or a reference: `$name`, `$name.key`. */
+  target: string;
   method: string;
   args?: Record<string, unknown>;
 }
@@ -234,12 +236,12 @@ export interface ScriptStepResult {
   index: number;
   let?: string;
   /** The entity the method ran on, references filled in. */
-  target: number;
+  target: Uid;
   method: string;
   wouldCreate: FactRow[];
   wouldDelete: FactRow[];
   /** Return values as UIDs: what `$name` and `$name.key` stand for. */
-  values?: Record<string, number | number[]>;
+  values?: Record<string, Uid | Uid[]>;
   returnMap?: Record<string, unknown>;
 }
 
@@ -247,7 +249,8 @@ export interface ScriptStepResult {
 export interface ScriptFailedStep {
   index: number;
   let?: string;
-  target: number | string;
+  /** A UID, or a reference: `$name`, `$name.key`. */
+  target: string;
   method: string;
   message: string;
 }
@@ -272,18 +275,18 @@ export interface DryRunScriptResult {
 export interface CommittedStep {
   index: number;
   let?: string;
-  target: number;
+  target: Uid;
   method: string;
   /** The facts the step made, with real UIDs. */
   created: FactRow[];
   /** The UIDs of the facts it deleted. */
-  deleted: number[];
+  deleted: Uid[];
   /**
    * Return values as real UIDs, by the method's declared `returns` key: a
    * thing the step made is here (e.g. `values.information` for
    * `recordInformation`), not in `created`.
    */
-  values?: Record<string, number | number[]>;
+  values?: Record<string, Uid | Uid[]>;
   returnMap?: Record<string, unknown>;
 }
 
@@ -310,7 +313,7 @@ export type CommitScriptResult =
       outcome: 'committed';
       steps: CommittedStep[];
       created: FactRow[];
-      deleted: number[];
+      deleted: Uid[];
       validation: DryRunValidation;
     }
   | {

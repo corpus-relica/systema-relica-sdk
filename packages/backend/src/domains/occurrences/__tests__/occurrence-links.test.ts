@@ -14,12 +14,12 @@ import {
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 
-const SELF = 44001;
-const OTHER = 44002;
+const SELF = '44001';
+const OTHER = '44002';
 
 function createSdk() {
   const mockPortal = createTestPortalClient({
-    invokeMethodResult: { createdFacts: [6001] },
+    invokeMethodResult: { createdFacts: ['6001'] },
   });
   const sdk = new RelicaBackendSDK(mockPortal, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(
     TEST_USER_TOKEN
@@ -39,7 +39,7 @@ describe('OccurrenceOperations links', () => {
     const { sdk, mockPortal } = createSdk();
     const invalidate = jest.spyOn(sdk, 'invalidateCache');
 
-    await expect((sdk.occurrences as any)[method](SELF, OTHER)).resolves.toEqual({ factUids: [6001] });
+    await expect((sdk.occurrences as any)[method](SELF, OTHER)).resolves.toEqual({ factUids: ['6001'] });
 
     const calls = mockPortal.getCallsTo('invokeMethod');
     expect(calls).toHaveLength(1);
@@ -48,7 +48,7 @@ describe('OccurrenceOperations links', () => {
       entityUid: SELF,
       methodName: method,
       sent: params,
-      options: { collectionUid: 100 },
+      options: { collectionUid: '100' },
     });
     expect(invalidate.mock.calls.map(([uid]) => uid)).toEqual([SELF, OTHER]);
   });

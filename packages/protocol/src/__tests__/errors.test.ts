@@ -54,7 +54,7 @@ describe('parseFactRefusals', () => {
 
 describe('MethodInvokeError', () => {
   it('keeps the status and parses a 422 into refusals', () => {
-    const error = new MethodInvokeError(`${HEADLINE}\na / b / c: bad\nand 2 more`, 'relateTo', 7, 422);
+    const error = new MethodInvokeError(`${HEADLINE}\na / b / c: bad\nand 2 more`, 'relateTo', '7', 422);
 
     expect(error.statusCode).toBe(422);
     expect(error.refusals).toEqual([{ lh: 'a', rel: 'b', rh: 'c', reason: 'bad' }]);
@@ -63,7 +63,7 @@ describe('MethodInvokeError', () => {
   });
 
   it('parses nothing for other statuses', () => {
-    const error = new MethodInvokeError('a / b / c: not a refusal', 'relateTo', 7, 403);
+    const error = new MethodInvokeError('a / b / c: not a refusal', 'relateTo', '7', 403);
 
     expect(error.statusCode).toBe(403);
     expect(error.refusals).toEqual([]);
@@ -78,8 +78,8 @@ describe('parseDuplicateFacts (systema-relica#810, #1324)', () => {
 
     expect(parseDuplicateFacts(message)).toEqual({
       duplicates: [
-        { description: 'pump P-1 is contained by box', factUid: 2000040815 },
-        { description: 'pump P-1 is classified as pump', factUid: 77 },
+        { description: 'pump P-1 is contained by box', factUid: '2000040815' },
+        { description: 'pump P-1 is classified as pump', factUid: '77' },
       ],
       more: 3,
     });
@@ -90,9 +90,9 @@ describe('parseDuplicateFacts (systema-relica#810, #1324)', () => {
   });
 
   it('a 422 MethodInvokeError carries the duplicates', () => {
-    const error = new MethodInvokeError('Not written: a b c already exists (fact 5).', 'relateTo', 7, 422);
+    const error = new MethodInvokeError('Not written: a b c already exists (fact 5).', 'relateTo', '7', 422);
 
-    expect(error.duplicates).toEqual([{ description: 'a b c', factUid: 5 }]);
+    expect(error.duplicates).toEqual([{ description: 'a b c', factUid: '5' }]);
     expect(error.refusals).toEqual([]);
   });
 });

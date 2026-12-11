@@ -8,7 +8,7 @@ import { IBackendSDK } from '../../core/backend-sdk';
 import { PortalRequestError } from '@corpus-relica/sdk-protocol';
 import { createPortalTestClient, createIntegrationTestSdk } from './test-setup';
 
-const PHYSICAL_OBJECT = 730044;
+const PHYSICAL_OBJECT = '730044';
 
 describe('Search integration (#185)', () => {
   let sdk: IBackendSDK;
@@ -51,7 +51,7 @@ describe('Search integration (#185)', () => {
   }, 30000);
 
   test('a collection that is not one of the caller\'s is refused', async () => {
-    const failure = await sdk.search('pump', { collectionUid: 999999999 }).catch((e) => e);
+    const failure = await sdk.search('pump', { collectionUid: '999999999' }).catch((e) => e);
 
     expect(failure).toBeInstanceOf(PortalRequestError);
     expect(failure.message).toContain('not one of your collections');

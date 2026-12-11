@@ -16,7 +16,7 @@ import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
 import { CommitScriptResult, ScriptStep } from '@corpus-relica/sdk-protocol';
 
 const STEPS: ScriptStep[] = [
-  { let: 'pump', target: 730044, method: 'create', args: { name: 'P-101' } },
+  { let: 'pump', target: '730044', method: 'create', args: { name: 'P-101' } },
   { target: '$pump', method: 'rename', args: { name: 'P-102' } },
 ];
 
@@ -31,15 +31,15 @@ describe('MethodOperations', () => {
   it('dryRun calls the method on the entity with its params and collection', async () => {
     const { sdk, mockPortal } = createSdk();
 
-    await sdk.methods.dryRun(730044, 'create', { name: 'P-101' }, { collectionUid: 77 });
+    await sdk.methods.dryRun('730044', 'create', { name: 'P-101' }, { collectionUid: '77' });
 
     const [token, entityUid, methodName, params, , options] = mockPortal.getCallsTo('dryRun')[0].args;
     expect([token, entityUid, methodName, params, options]).toEqual([
       TEST_USER_TOKEN,
-      730044,
+      '730044',
       'create',
       { name: 'P-101' },
-      { collectionUid: 77 },
+      { collectionUid: '77' },
     ]);
   });
 
@@ -77,10 +77,10 @@ describe('MethodOperations', () => {
 describe('MethodOperations.listMethods', () => {
   it('answers the methods, passing forIndividuals through', async () => {
     const { sdk, mockPortal } = createSdk();
-    const methods = [{ name: 'rename', definedOn: 730000, params: [], inherited: true }];
-    jest.spyOn(mockPortal, 'listMethods').mockResolvedValue({ entityUid: 730044, methods });
+    const methods = [{ name: 'rename', definedOn: '730000', params: [], inherited: true }];
+    jest.spyOn(mockPortal, 'listMethods').mockResolvedValue({ entityUid: '730044', methods });
 
-    await expect(sdk.methods.listMethods(730044, { forIndividuals: true })).resolves.toEqual(methods);
-    expect(mockPortal.listMethods).toHaveBeenCalledWith(TEST_USER_TOKEN, 730044, { forIndividuals: true }, expect.anything());
+    await expect(sdk.methods.listMethods('730044', { forIndividuals: true })).resolves.toEqual(methods);
+    expect(mockPortal.listMethods).toHaveBeenCalledWith(TEST_USER_TOKEN, '730044', { forIndividuals: true }, expect.anything());
   });
 });

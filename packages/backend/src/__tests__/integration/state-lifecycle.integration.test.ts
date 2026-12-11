@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: State Lifecycle
  *
@@ -28,6 +29,7 @@ import {
   createIntegrationTestSdk,
   TestEntitySpec,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * Create a State subtype via the archivist's `createKind` method runtime
@@ -38,7 +40,7 @@ async function createStateKind(
   portal: PortalClient,
   token: string,
   name: string
-): Promise<number> {
+): Promise<Uid> {
   // A refusal throws MethodInvokeError
   const result = await portal.invokeMethod(
     token,
@@ -55,11 +57,11 @@ async function createStateKind(
 describe('State Lifecycle Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
-  let testEntityUids: number[] = [];
-  let pumpUid: number;
-  let occurrenceUid: number;
-  let openKindUid: number;
-  let closedKindUid: number;
+  let testEntityUids: Uid[] = [];
+  let pumpUid: Uid;
+  let occurrenceUid: Uid;
+  let openKindUid: Uid;
+  let closedKindUid: Uid;
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -104,8 +106,8 @@ describe('State Lifecycle Integration Tests', () => {
   }, 30000);
 
   describe('AC #1: Full lifecycle — enterStateAt → transitionState', () => {
-    let openStateUid: number;
-    let closedStateUid: number;
+    let openStateUid: Uid;
+    let closedStateUid: Uid;
 
     test('enterStateAt creates a classified state with begin-point facts', async () => {
       const t0 = Date.now();
@@ -116,9 +118,9 @@ describe('State Lifecycle Integration Tests', () => {
         t0
       );
 
-      expect(result.stateUid).toBeGreaterThan(0);
+      expect(isUid(result.stateUid)).toBe(true);
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(result.factUids.length).toBeGreaterThan(0);
+      expect(isUid(result.factUids.length)).toBe(true);
 
       openStateUid = result.stateUid;
       testEntityUids.push(openStateUid);
@@ -163,7 +165,7 @@ describe('State Lifecycle Integration Tests', () => {
         Date.now()
       );
 
-      expect(result.toStateUid).toBeGreaterThan(0);
+      expect(isUid(result.toStateUid)).toBe(true);
       expect(result.toStateUid).not.toBe(fromUid);
       // Combined facts: enterState (~2-3) + transitionState with atMs (~12)
       expect(result.factUids.length).toBeGreaterThanOrEqual(5);
@@ -172,7 +174,7 @@ describe('State Lifecycle Integration Tests', () => {
   });
 
   describe('AC #2: exitState — all four parameter combinations', () => {
-    async function freshState(): Promise<number> {
+    async function freshState(): Promise<Uid> {
       const result = await sdk.physicalObjectOps.enterState(
         pumpUid,
         openKindUid
@@ -191,7 +193,7 @@ describe('State Lifecycle Integration Tests', () => {
       const stateUid = await freshState();
       const result = await sdk.states.exitState(stateUid, { atMs: Date.now() });
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(result.factUids.length).toBeGreaterThan(0);
+      expect(isUid(result.factUids.length)).toBe(true);
     }, 30000);
 
     test('exitState with viaOccurrenceUid only succeeds and creates facts', async () => {
@@ -200,7 +202,7 @@ describe('State Lifecycle Integration Tests', () => {
         viaOccurrenceUid: occurrenceUid,
       });
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(result.factUids.length).toBeGreaterThan(0);
+      expect(isUid(result.factUids.length)).toBe(true);
     }, 30000);
 
     test('exitState with both atMs and viaOccurrenceUid succeeds', async () => {
@@ -210,7 +212,7 @@ describe('State Lifecycle Integration Tests', () => {
         viaOccurrenceUid: occurrenceUid,
       });
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(result.factUids.length).toBeGreaterThan(0);
+      expect(isUid(result.factUids.length)).toBe(true);
     }, 30000);
   });
 
@@ -221,7 +223,7 @@ describe('State Lifecycle Integration Tests', () => {
         Date.now()
       );
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(result.factUids.length).toBeGreaterThan(0);
+      expect(isUid(result.factUids.length)).toBe(true);
     }, 30000);
 
     test('setOccurrenceEnd works on an Occurrence UID', async () => {
@@ -230,7 +232,7 @@ describe('State Lifecycle Integration Tests', () => {
         Date.now() + 1000
       );
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(result.factUids.length).toBeGreaterThan(0);
+      expect(isUid(result.factUids.length)).toBe(true);
     }, 30000);
 
     test('setOccurrenceBegin works on a State UID (dual-mount)', async () => {
@@ -242,7 +244,7 @@ describe('State Lifecycle Integration Tests', () => {
 
       const result = await sdk.occurrences.setOccurrenceBegin(stateUid, Date.now());
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(result.factUids.length).toBeGreaterThan(0);
+      expect(isUid(result.factUids.length)).toBe(true);
     }, 30000);
   });
 });

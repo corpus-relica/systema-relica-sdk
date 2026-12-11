@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: Physical Object Containment Operations
  *
@@ -15,16 +16,17 @@ import {
   createIntegrationTestSdk,
   TestEntitySpec,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 describe('Physical Object Containment Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
   let pubsub: ReturnType<typeof createIntegrationTestSdk>['pubsub'];
-  let testEntityUids: number[] = [];
-  let boxUid: number;
-  let item1Uid: number;
-  let item2Uid: number;
-  let item3Uid: number;
+  let testEntityUids: Uid[] = [];
+  let boxUid: Uid;
+  let item1Uid: Uid;
+  let item2Uid: Uid;
+  let item3Uid: Uid;
 
   beforeAll(async () => {
     // 1. Login to Portal
@@ -44,10 +46,10 @@ describe('Physical Object Containment Integration Tests', () => {
 
     // 3. Create test entities (box and multiple items)
     const entitySpecs: TestEntitySpec[] = [
-      { kind: 730044, name: 'test-box-001' },
-      { kind: 730044, name: 'test-item-001' },
-      { kind: 730044, name: 'test-item-002' },
-      { kind: 730044, name: 'test-item-003' },
+      { kind: '730044', name: 'test-box-001' },
+      { kind: '730044', name: 'test-item-001' },
+      { kind: '730044', name: 'test-item-002' },
+      { kind: '730044', name: 'test-item-003' },
     ];
 
     const entities = await createTestEntities(portalClient, entitySpecs);
@@ -73,7 +75,7 @@ describe('Physical Object Containment Integration Tests', () => {
       const result = await sdk.physicalObjectOps.putIn(boxUid, item1Uid);
 
       expect(result).toBeDefined();
-      expect(result.factUid).toBeGreaterThan(0);
+      expect(isUid(result.factUid)).toBe(true);
 
       // Verify containment relationship exists
       const containsResult = await sdk.physicalObjectOps.contains(boxUid, item1Uid);
@@ -111,7 +113,7 @@ describe('Physical Object Containment Integration Tests', () => {
 
       expect(removed).toHaveLength(1);
       expect(removed[0].lh._uid).toBe(item1Uid);
-      expect(removed[0].rel._uid).toBe(4692);
+      expect(removed[0].rel._uid).toBe('4692');
       expect(removed[0].rh._uid).toBe(boxUid);
 
       // Verify relationship no longer exists
@@ -128,7 +130,7 @@ describe('Physical Object Containment Integration Tests', () => {
       const result = await sdk.physicalObjectOps.putInto(item2Uid, boxUid);
 
       expect(result).toBeDefined();
-      expect(result.factUid).toBeGreaterThan(0);
+      expect(isUid(result.factUid)).toBe(true);
 
       // Verify relationship
       const containsResult = await sdk.physicalObjectOps.contains(boxUid, item2Uid);
@@ -195,7 +197,7 @@ describe('Physical Object Containment Integration Tests', () => {
       try {
         const contents = await sdk.physicalObjectOps.getContents(boxUid);
         for (const c of contents) {
-          await sdk.physicalObjectOps.takeOut(boxUid, c._uid as number);
+          await sdk.physicalObjectOps.takeOut(boxUid, c._uid as Uid);
         }
       } catch (e) {
         // Ignore if already removed
@@ -229,7 +231,7 @@ describe('Physical Object Containment Integration Tests', () => {
       await sdk.physicalObjectOps.putIn(boxUid, item3Uid);
 
       const contents = await sdk.physicalObjectOps.getContents(boxUid, {
-        kindUid: 730044, // PHYSICAL_OBJECT
+        kindUid: '730044', // PHYSICAL_OBJECT
       });
 
       expect(contents).toBeDefined();
@@ -286,10 +288,10 @@ describe('Physical Object Containment Integration Tests', () => {
 
   describe('Entity Creation Validation', () => {
     test('entities should exist in Portal', () => {
-      expect(boxUid).toBeGreaterThan(0);
-      expect(item1Uid).toBeGreaterThan(0);
-      expect(item2Uid).toBeGreaterThan(0);
-      expect(item3Uid).toBeGreaterThan(0);
+      expect(isUid(boxUid)).toBe(true);
+      expect(isUid(item1Uid)).toBe(true);
+      expect(isUid(item2Uid)).toBe(true);
+      expect(isUid(item3Uid)).toBe(true);
     });
 
     test('test entities should have unique UIDs', () => {

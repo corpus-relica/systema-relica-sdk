@@ -1,3 +1,4 @@
+import type { Uid } from './uid';
 /**
  * Shared Protocol Types
  *
@@ -8,8 +9,8 @@
  * Raw entity data from Portal Pull API
  */
 export interface EntityData {
-  _uid: number;
-  _taxonomy: number[];
+  _uid: Uid;
+  _taxonomy: Uid[];
   name?: FactValue<string>;
   [key: string]: any; // Pull spec fields
 }
@@ -18,7 +19,7 @@ export interface EntityData {
  * Fact value wrapper from Pull API V2
  */
 export interface FactValue<T = any> {
-  _factUid?: number;
+  _factUid?: Uid;
   value: T;
 }
 
@@ -26,18 +27,18 @@ export interface FactValue<T = any> {
  * Pull specification for entity queries
  */
 export interface EntitySpec {
-  _type?: number[] | readonly number[]; // Classification filter (e.g., [1225, 1000000143])
-  [key: string]: SpecField | SpecRelation | number[] | readonly number[] | undefined;
+  _type?: Uid[] | readonly Uid[]; // Classification filter (e.g., ['1225', '1000000143'])
+  [key: string]: SpecField | SpecRelation | Uid[] | readonly Uid[] | undefined;
 }
 
 export interface SpecField {
   _field: string;
-  _type?: number[] | readonly number[]; // Classification filter for nested fields
+  _type?: Uid[] | readonly Uid[]; // Classification filter for nested fields
 }
 
 export interface SpecRelation {
-  _via: number;
-  _type?: number[] | readonly number[]; // Classification filter for relations
+  _via: Uid;
+  _type?: Uid[] | readonly Uid[]; // Classification filter for relations
   _array?: boolean;
   // Opt-in subtype-cone matching. When `true`, `_via` matches the relation's
   // full subtype cone (parent + transitive descendants, resolved from
@@ -53,7 +54,7 @@ export interface SpecRelation {
  * Entity query for fetching by kind
  */
 export interface EntityQuery {
-  kindUid: number;
+  kindUid: Uid;
   filters?: Record<string, any>;
   limit?: number;
   offset?: number;
@@ -67,8 +68,8 @@ export interface EntityQuery {
  * context-sensitive reads when applicable.
  */
 export interface CollectionContext {
-  visibleCollections: number[];
-  defaultCollectionId: number;
+  visibleCollections: Uid[];
+  defaultCollectionId: Uid;
 }
 
 /**
@@ -100,7 +101,7 @@ export interface CacheKeyComponents {
   userIdentity: string;
   collectionScope: string;
   environmentId?: string;
-  entityUid: number;
+  entityUid: Uid;
   specHash: string;
 }
 
@@ -117,8 +118,8 @@ export const WEBSOCKET_REAUTH_EVENT = 'auth:reauth';
  */
 export interface WebSocketReauthPayload {
   access_token: string;
-  defaultCollectionId?: number;
-  visibleCollections?: number[];
+  defaultCollectionId?: Uid;
+  visibleCollections?: Uid[];
   environmentId?: string;
 }
 
@@ -160,19 +161,19 @@ export interface ProtocolMessage {
  */
 export interface Fact {
   /** Left-hand object UID (subject) */
-  lh_object_uid: number;
+  lh_object_uid: Uid;
 
   /** Left-hand object name (subject name) - required for complete facts */
   lh_object_name?: string;
 
   /** Relation type UID (predicate) */
-  rel_type_uid: number;
+  rel_type_uid: Uid;
 
   /** Relation type name (predicate name) - required for complete facts */
   rel_type_name?: string;
 
   /** Right-hand object UID (object) */
-  rh_object_uid: number;
+  rh_object_uid: Uid;
 
   /** Right-hand object name (object name) - required for complete facts */
   rh_object_name?: string;
@@ -207,13 +208,13 @@ export interface Fact {
   // Optional fields for specific fact types
 
   /** Unit of measure UID (for aspect/measurement facts) */
-  uom_uid?: number;
+  uom_uid?: Uid;
 
   /** Unit of measure name (for aspect/measurement facts) */
   uom_name?: string;
 
   /** Unique fact identifier */
-  fact_uid?: number;
+  fact_uid?: Uid;
 
   /** Text value for full definition facts */
   full_definition?: string;
@@ -222,7 +223,7 @@ export interface Fact {
   partial_definition?: string;
 
   /** Collection UID for scoping facts to a specific collection */
-  collection_uid?: number;
+  collection_uid?: Uid;
 }
 
 /**
@@ -241,7 +242,7 @@ export interface FactBatchResult {
     totalFacts: number;
 
     /** Count of facts by relation type UID */
-    byRelationType: Record<number, number>;
+    byRelationType: Record<Uid, number>;
   };
 }
 
@@ -253,7 +254,7 @@ export interface FactBatchResult {
  */
 export interface UnitOfMeasure {
   /** Unique identifier for the unit of measure */
-  uid: number;
+  uid: Uid;
 
   /** Display name of the unit (e.g., "meter", "kilogram") */
   name: string;
@@ -274,7 +275,7 @@ export interface UnitOfMeasure {
  */
 export interface Qualification {
   /** Unique identifier for the qualification */
-  uid: number;
+  uid: Uid;
 
   /** Display name of the qualification (e.g., "red", "blue") */
   name: string;

@@ -1,3 +1,4 @@
+import type { Uid } from './uid';
 /**
  * Search Types (#185 §4)
  *
@@ -16,8 +17,8 @@
  */
 export interface SearchFilter {
   type: 'constraint' | 'individuals-of';
-  uid: number;
-  exclude?: number[];
+  uid: Uid;
+  exclude?: Uid[];
   withoutValues?: boolean;
 }
 
@@ -27,12 +28,12 @@ export interface SearchOptions {
    * Search the values of this kind and its subtypes. Values are left out
    * otherwise. With a `filter` too, both apply.
    */
-  valuesOf?: number;
+  valuesOf?: Uid;
   /**
    * Match only names stored in this collection, one of the caller's (another
    * is refused). Definitions and parents still come from all of them.
    */
-  collectionUid?: number;
+  collectionUid?: Uid;
   /** How many hits, 1–100 (20 by default). */
   limit?: number;
   /** `false`: names only, no meaning matches. Meaning matches are on by default. */
@@ -41,10 +42,10 @@ export interface SearchOptions {
 
 /** A parent of a found thing: the other side of one of its defining facts. */
 export interface SearchHitParent {
-  uid: number;
+  uid: Uid;
   name: string;
   /** The defining relation: 1146 (supertype), 1225 (kind), 1726 (value's kind). */
-  via: number;
+  via: Uid;
 }
 
 /**
@@ -55,10 +56,10 @@ export interface SearchHitParent {
  * side found it: `trgm` the name's similarity, `vector` the meaning's.
  */
 export interface SearchHit {
-  uid: number;
+  uid: Uid;
   name: string;
   matchedName: string;
-  matchedVia: number;
+  matchedVia: Uid;
   nature: string;
   category: string;
   /** The defining fact's partial definition, "" when it has none. */

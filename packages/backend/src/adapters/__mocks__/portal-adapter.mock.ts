@@ -35,13 +35,13 @@ import {
  * first (occurrence is under state, and state under relation), as the
  * resolution layer reports it on `getEntity`. No taxonomy: physical object.
  */
-const QUINT_TYPE_ORDER: Array<[number, QuintessentialTypeName]> = [
-  [193671, 'occurrence'],
-  [790123, 'state'],
-  [160170, 'role'],
-  [2850, 'relation'],
-  [790229, 'aspect'],
-  [730044, 'physicalObject'],
+const QUINT_TYPE_ORDER: Array<[Uid, QuintessentialTypeName]> = [
+  ['193671', 'occurrence'],
+  ['790123', 'state'],
+  ['160170', 'role'],
+  ['2850', 'relation'],
+  ['790229', 'aspect'],
+  ['730044', 'physicalObject'],
 ];
 
 function quintTypeOf(taxonomy: unknown): QuintessentialTypeName {
@@ -57,19 +57,29 @@ import {
   PortalRequestContext,
 } from '../../core/backend-sdk';
 import type { PortalResponse } from '../portal-client';
+import { isTempUid } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /** What the mock's invokeMethod() answers, or throws when it's an `Error` */
 export type MockInvokeAnswer = MethodInvokeResult | Error;
 
 /** What the mock's queryExecute() answers for a query, in PortalClient's shape */
+/**
+ * A UID the mock makes up: digit text from 1000 up, so it is never a
+ * temporary UID ("1"–"99") and never has a leading zero.
+ */
+export function mockUid(): Uid {
+  return String(1000 + Math.floor(Math.random() * 1000000));
+}
+
 export type MockQueryAnswer = PortalResponse<{ facts?: Fact[]; totalCount?: number }>;
 
 export interface MockPortalConfig {
   /** Mock data to return from classified() queries - facts with lh_object_uid */
-  classifiedData?: Record<number, Array<{ lh_object_uid: number }>>;
+  classifiedData?: Record<Uid, Array<{ lh_object_uid: Uid }>>;
 
   /** Mock data to return from modelPull() queries */
-  pullData?: Record<number, EntityData | null>;
+  pullData?: Record<Uid, EntityData | null>;
 
   /** Mock data to return from modelScaffold() */
   scaffoldData?: EntityData;
@@ -81,7 +91,7 @@ export interface MockPortalConfig {
   relateResult?: { success: boolean; data?: { success: boolean; fact?: Fact }; error?: string };
 
   /** Mock data to return from subtypes() queries */
-  subtypesData?: Record<number, any[]>;
+  subtypesData?: Record<Uid, any[]>;
 
   /**
    * Mock answer for invokeMethod(). An `Error` is thrown instead, the way
@@ -186,7 +196,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async modelPull(
     userToken: string,
-    rootUid: number,
+    rootUid: Uid,
     spec?: any,
     requestContext?: PortalRequestContext
   ): Promise<any> {
@@ -218,7 +228,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async classified(
     userToken: string,
-    kindUid: number,
+    kindUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<any> {
     this.recordCall('classified', [userToken, kindUid, requestContext]);
@@ -254,7 +264,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
     // Default: return scaffolded entity with generated UID
     return {
-      uid: Math.floor(Math.random() * 1000000),
+      uid: mockUid(),
       name: data.name || 'Unnamed Entity',
       ...data,
     };
@@ -271,7 +281,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async deleteEntities(
     userToken: string,
-    uids: number[],
+    uids: Uid[],
     requestContext?: PortalRequestContext
   ): Promise<any> {
     this.recordCall('deleteEntities', [userToken, uids, requestContext]);
@@ -280,7 +290,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async deleteFact(
     userToken: string,
-    factUid: number,
+    factUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<any> {
     this.recordCall('deleteFact', [userToken, factUid, requestContext]);
@@ -289,9 +299,9 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async relate(
     userToken: string,
-    lhUid: number,
-    relTypeUid: number,
-    rhUid: number,
+    lhUid: Uid,
+    relTypeUid: Uid,
+    rhUid: Uid,
     additionalFields?: Record<string, any>,
     requestContext?: PortalRequestContext
   ): Promise<{ success: boolean; data?: { success: boolean; fact?: Fact }; error?: string }> {
@@ -307,7 +317,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
       data: {
         success: true,
         fact: {
-          fact_uid: Math.floor(Math.random() * 1000000),
+          fact_uid: mockUid(),
           lh_object_uid: lhUid,
           rel_type_uid: relTypeUid,
           rh_object_uid: rhUid,
@@ -319,9 +329,9 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async unrelate(
     userToken: string,
-    lhUid: number,
-    relTypeUid: number,
-    rhUid: number,
+    lhUid: Uid,
+    relTypeUid: Uid,
+    rhUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<any> {
     this.recordCall('unrelate', [userToken, lhUid, relTypeUid, rhUid, requestContext]);
@@ -341,18 +351,14 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
     // Default: return success with fact submission results
     // Map temp UIDs (1-99) to real UIDs for simulation
-    const uidMap: Record<number, number> = {};
+    const uidMap: Record<Uid, Uid> = {};
     facts.forEach((fact) => {
-      if (fact.lh_object_uid < 100) {
-        uidMap[fact.lh_object_uid] = Math.floor(Math.random() * 1000000);
-      }
-      if (typeof fact.rh_object_uid === 'number' && fact.rh_object_uid < 100) {
-        uidMap[fact.rh_object_uid] = Math.floor(Math.random() * 1000000);
-      }
+      if (isTempUid(fact.lh_object_uid)) uidMap[fact.lh_object_uid] = mockUid();
+      if (isTempUid(fact.rh_object_uid)) uidMap[fact.rh_object_uid] = mockUid();
     });
 
     // Count facts by relation type for summary
-    const byRelationType: Record<number, number> = {};
+    const byRelationType: Record<Uid, number> = {};
     facts.forEach((fact) => {
       byRelationType[fact.rel_type_uid] = (byRelationType[fact.rel_type_uid] || 0) + 1;
     });
@@ -362,9 +368,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
       facts: facts.map(f => ({
         ...f,
         lh_object_uid: uidMap[f.lh_object_uid] || f.lh_object_uid,
-        rh_object_uid: typeof f.rh_object_uid === 'number'
-          ? (uidMap[f.rh_object_uid] || f.rh_object_uid)
-          : f.rh_object_uid,
+        rh_object_uid: uidMap[f.rh_object_uid] || f.rh_object_uid,
       })) as Fact[],
       summary: {
         totalFacts: facts.length,
@@ -375,7 +379,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async subtypes(
     userToken: string,
-    kindUid: number,
+    kindUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<any> {
     this.recordCall('subtypes', [userToken, kindUid, requestContext]);
@@ -442,12 +446,12 @@ export class MockPortalAPIClient implements PortalAPIClient {
     requestContext?: PortalRequestContext
   ): Promise<CreatedCollection> {
     this.recordCall('createCollection', [userToken, name, description, requestContext]);
-    return { uid: 9000001, name, description };
+    return { uid: '9000001', name, description };
   }
 
   async collectionReferences(
     userToken: string,
-    collectionUid: number,
+    collectionUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<CollectionReferences> {
     this.recordCall('collectionReferences', [userToken, collectionUid, requestContext]);
@@ -456,7 +460,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async emptyCollection(
     userToken: string,
-    collectionUid: number,
+    collectionUid: Uid,
     options?: CollectionRemoveOptions,
     requestContext?: PortalRequestContext
   ): Promise<CollectionEmptied> {
@@ -466,7 +470,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async dropCollection(
     userToken: string,
-    collectionUid: number,
+    collectionUid: Uid,
     options?: CollectionRemoveOptions,
     requestContext?: PortalRequestContext
   ): Promise<CollectionDropped> {
@@ -505,7 +509,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async listMethods(
     userToken: string,
-    entityUid: number,
+    entityUid: Uid,
     options?: { forIndividuals?: boolean },
     requestContext?: PortalRequestContext
   ): Promise<MethodList> {
@@ -515,7 +519,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async dryRun(
     userToken: string,
-    entityUid: number,
+    entityUid: Uid,
     methodName: string,
     params?: Record<string, unknown>,
     requestContext?: PortalRequestContext,
@@ -560,7 +564,7 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
   async invokeMethod(
     userToken: string,
-    entityUid: number,
+    entityUid: Uid,
     methodName: string,
     params?: Record<string, unknown>,
     requestContext?: PortalRequestContext,
@@ -599,8 +603,8 @@ export class MockPortalAPIClient implements PortalAPIClient {
 
     // Default: a mock entity UID
     return {
-      createdFacts: [Math.floor(Math.random() * 1000000)],
-      entityUid: Math.floor(Math.random() * 1000000),
+      createdFacts: [mockUid()],
+      entityUid: mockUid(),
     };
   }
 
@@ -619,8 +623,8 @@ export class MockPortalAPIClient implements PortalAPIClient {
         id: 1,
         username: input.username,
       },
-      defaultCollectionId: 100,
-      visibleCollections: [100],
+      defaultCollectionId: '100',
+      visibleCollections: ['100'],
       environmentId: 'env-a',
     };
   }
@@ -640,8 +644,8 @@ export class MockPortalAPIClient implements PortalAPIClient {
         id: 1,
         username: 'mock-user',
       },
-      defaultCollectionId: 100,
-      visibleCollections: [100],
+      defaultCollectionId: '100',
+      visibleCollections: ['100'],
       environmentId: 'env-a',
     };
   }
@@ -672,8 +676,8 @@ export class MockPortalAPIClient implements PortalAPIClient {
         id: 1,
         username: 'mock-user',
       },
-      defaultCollectionId: 100,
-      visibleCollections: [100],
+      defaultCollectionId: '100',
+      visibleCollections: ['100'],
       environmentId: input.environmentId,
     };
   }

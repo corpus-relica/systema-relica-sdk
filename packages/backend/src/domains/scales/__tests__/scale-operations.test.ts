@@ -29,12 +29,12 @@ describe('ScaleOperations', () => {
     const { sdk } = createSdk({
       success: true,
       data: {
-        facts: [{ lh_object_uid: 920245, lh_object_name: 'cm', partial_definition: 'centimeter' }],
+        facts: [{ lh_object_uid: '920245', lh_object_name: 'cm', partial_definition: 'centimeter' }],
       },
     });
 
     await expect(sdk.scales.getUOMs()).resolves.toEqual([
-      { uid: 920245, name: 'cm', description: 'centimeter' },
+      { uid: '920245', name: 'cm', description: 'centimeter' },
     ]);
   });
 
@@ -47,11 +47,11 @@ describe('ScaleOperations', () => {
   it('searchUOMs reads the facts one level down', async () => {
     const { sdk } = createSdk({
       success: true,
-      data: { facts: [{ lh_object_uid: 920245, lh_object_name: 'cm' }] },
+      data: { facts: [{ lh_object_uid: '920245', lh_object_name: 'cm' }] },
     });
 
     const result = await sdk.scales.searchUOMs('cm');
 
-    expect(result.map((u) => u.uid)).toEqual([920245]);
+    expect(result.map((u) => u.uid)).toEqual(['920245']);
   });
 });

@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Entity Creation Integration Tests
  *
@@ -19,11 +20,12 @@ import {
 } from './test-setup';
 import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK } from '../../core/backend-sdk';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 describe('Entity Creation Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  const createdUids: number[] = [];
+  const createdUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -56,7 +58,7 @@ describe('Entity Creation Integration Tests', () => {
       createdUids.push(kind._uid);
 
       expect(kind).toBeDefined();
-      expect(kind._uid).toBeGreaterThan(0);
+      expect(isUid(kind._uid)).toBe(true);
       expect(kind.name?.value || kind.name).toBe(name);
 
       console.log(`✓ PO createKind (name only): UID ${kind._uid}`);
@@ -70,7 +72,7 @@ describe('Entity Creation Integration Tests', () => {
       createdUids.push(kind._uid);
 
       expect(kind).toBeDefined();
-      expect(kind._uid).toBeGreaterThan(0);
+      expect(isUid(kind._uid)).toBe(true);
 
       console.log(`✓ PO createKind (with description): UID ${kind._uid}`);
     }, 15000);
@@ -83,7 +85,7 @@ describe('Entity Creation Integration Tests', () => {
   });
 
   describe('Physical Object - create()', () => {
-    let testKindUid: number;
+    let testKindUid: Uid;
 
     beforeAll(async () => {
       // Create a kind to instantiate under
@@ -104,7 +106,7 @@ describe('Entity Creation Integration Tests', () => {
       createdUids.push(instance._uid);
 
       expect(instance).toBeDefined();
-      expect(instance._uid).toBeGreaterThan(0);
+      expect(isUid(instance._uid)).toBe(true);
       expect(instance.name?.value || instance.name).toBe(name);
 
       console.log(`✓ PO create (instance): UID ${instance._uid}`);
@@ -144,7 +146,7 @@ describe('Entity Creation Integration Tests', () => {
       createdUids.push(kind._uid);
 
       expect(kind).toBeDefined();
-      expect(kind._uid).toBeGreaterThan(0);
+      expect(isUid(kind._uid)).toBe(true);
       expect(kind.name?.value || kind.name).toBe(name);
 
       console.log(`✓ Occurrence createKind (name only): UID ${kind._uid}`);
@@ -158,7 +160,7 @@ describe('Entity Creation Integration Tests', () => {
       createdUids.push(kind._uid);
 
       expect(kind).toBeDefined();
-      expect(kind._uid).toBeGreaterThan(0);
+      expect(isUid(kind._uid)).toBe(true);
 
       console.log(`✓ Occurrence createKind (with description): UID ${kind._uid}`);
     }, 15000);
@@ -178,7 +180,7 @@ describe('Entity Creation Integration Tests', () => {
         name: kindName,
         description: 'Lifecycle test kind',
       });
-      expect(kind._uid).toBeGreaterThan(0);
+      expect(isUid(kind._uid)).toBe(true);
       console.log(`  ✓ Created kind: ${kind._uid}`);
 
       // Create instance under that kind
@@ -187,7 +189,7 @@ describe('Entity Creation Integration Tests', () => {
         kindUid: kind._uid,
         name: instanceName,
       });
-      expect(instance._uid).toBeGreaterThan(0);
+      expect(isUid(instance._uid)).toBe(true);
       console.log(`  ✓ Created instance: ${instance._uid}`);
 
       // Verify instance can be retrieved

@@ -8,7 +8,7 @@
 import { MethodInvokeError } from '@corpus-relica/sdk-protocol';
 import { ABANDONED, ACTIVE, FULFILLED, GOAL, INTENTION_UID, facts, intentionQuery, intentionWith, setup } from './goal-fixtures';
 
-const REQUALIFIED = { createdFacts: [99001], deletedFacts: [99000] };
+const REQUALIFIED = { createdFacts: ['99001'], deletedFacts: ['99000'] };
 
 describe('GoalOperations — status changes', () => {
   it.each([
@@ -27,7 +27,7 @@ describe('GoalOperations — status changes', () => {
 
     const [call] = portal.getCallsTo('invokeMethod');
     expect([call.args[1], call.args[2], call.args[3]]).toEqual([INTENTION_UID, 'requalify', { qualificationUid }]);
-    expect(call.args[5]).toEqual({ collectionUid: 100 });
+    expect(call.args[5]).toEqual({ collectionUid: '100' });
     expect(invalidate).toHaveBeenCalledWith(INTENTION_UID);
     expect(invalidate).toHaveBeenCalledWith(GOAL);
   });
@@ -60,13 +60,13 @@ describe('GoalOperations — status changes', () => {
   it('throws for a thing with no intention', async () => {
     const { portal, sdk } = setup();
 
-    await expect(sdk.goals.fulfill(42)).rejects.toThrow('42 is not a goal: it has no intention (790700) with a value');
+    await expect(sdk.goals.fulfill('42')).rejects.toThrow('42 is not a goal: it has no intention (790700) with a value');
     expect(portal.getCallsTo('invokeMethod')).toHaveLength(0);
   });
 
   it('throws for an intention whose value is not a status', async () => {
     const { sdk } = setup({
-      queryExecuteResults: { [intentionQuery(GOAL)]: facts({ fact_uid: 1, lh_object_uid: INTENTION_UID, rh_object_name: 'postponed' }) },
+      queryExecuteResults: { [intentionQuery(GOAL)]: facts({ fact_uid: '1', lh_object_uid: INTENTION_UID, rh_object_name: 'postponed' }) },
     });
 
     await expect(sdk.goals.fulfill(GOAL)).rejects.toThrow(

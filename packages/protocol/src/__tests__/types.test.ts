@@ -3,20 +3,20 @@ import { Fact, FactBatchResult } from '../types';
 describe('Fact Type', () => {
   it('should create valid classification fact', () => {
     const fact: Fact = {
-      lh_object_uid: 123,
-      rel_type_uid: 1225,
-      rh_object_uid: 456,
+      lh_object_uid: '123',
+      rel_type_uid: '1225',
+      rh_object_uid: '456',
       effective_from: new Date().toISOString()
     };
     expect(fact.lh_object_uid).toBeDefined();
-    expect(fact.rel_type_uid).toBe(1225);
+    expect(fact.rel_type_uid).toBe('1225');
   });
 
   it('should support optional temporal metadata', () => {
     const fact: Fact = {
-      lh_object_uid: 123,
-      rel_type_uid: 1225,
-      rh_object_uid: 456,
+      lh_object_uid: '123',
+      rel_type_uid: '1225',
+      rh_object_uid: '456',
       effective_from: '2024-01-15T10:30:00Z',
       latest_update: '2024-01-15T10:30:00Z',
       created_at: '2024-01-15T10:30:00Z',
@@ -28,35 +28,35 @@ describe('Fact Type', () => {
 
   it('should support optional fields for aspects', () => {
     const fact: Fact = {
-      lh_object_uid: 123,
-      rel_type_uid: 5025,
-      rh_object_uid: 456,
-      uom_uid: 920245,
+      lh_object_uid: '123',
+      rel_type_uid: '5025',
+      rh_object_uid: '456',
+      uom_uid: '920245',
       uom_name: 'cm',
       full_definition: '10'
     };
-    expect(fact.uom_uid).toBe(920245);
+    expect(fact.uom_uid).toBe('920245');
   });
 
   it('should allow minimal fact with only required fields', () => {
     const fact: Fact = {
-      lh_object_uid: 123,
-      rel_type_uid: 1225,
-      rh_object_uid: 456
+      lh_object_uid: '123',
+      rel_type_uid: '1225',
+      rh_object_uid: '456'
     };
-    expect(fact.lh_object_uid).toBe(123);
-    expect(fact.rel_type_uid).toBe(1225);
-    expect(fact.rh_object_uid).toBe(456);
+    expect(fact.lh_object_uid).toBe('123');
+    expect(fact.rel_type_uid).toBe('1225');
+    expect(fact.rh_object_uid).toBe('456');
   });
 
   it('should support fact_uid field', () => {
     const fact: Fact = {
-      lh_object_uid: 123,
-      rel_type_uid: 1225,
-      rh_object_uid: 456,
-      fact_uid: 789
+      lh_object_uid: '123',
+      rel_type_uid: '1225',
+      rh_object_uid: '456',
+      fact_uid: '789'
     };
-    expect(fact.fact_uid).toBe(789);
+    expect(fact.fact_uid).toBe('789');
   });
 });
 
@@ -90,14 +90,14 @@ describe('FactBatchResult Type', () => {
   it('should contain array of Fact objects', () => {
     const facts: Fact[] = [
       {
-        lh_object_uid: 1,
-        rel_type_uid: 1225,
-        rh_object_uid: 100
+        lh_object_uid: '1',
+        rel_type_uid: '1225',
+        rh_object_uid: '100'
       },
       {
-        lh_object_uid: 2,
-        rel_type_uid: 1225,
-        rh_object_uid: 100
+        lh_object_uid: '2',
+        rel_type_uid: '1225',
+        rh_object_uid: '100'
       }
     ];
 
@@ -111,6 +111,6 @@ describe('FactBatchResult Type', () => {
     };
 
     expect(result.facts.length).toBe(2);
-    expect(result.facts[0].lh_object_uid).toBe(1);
+    expect(result.facts[0].lh_object_uid).toBe('1');
   });
 });

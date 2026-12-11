@@ -73,7 +73,7 @@ export function createMockPortalClient(): jest.Mocked<PortalAPIClient> {
  * ```typescript
  * const mockPortal = createConfiguredMockPortal({
  *   pullData: { 73: BLOCK_73_FIXTURE },
- *   classifiedData: { 790123: [{ lh_object_uid: 87 }] }
+ *   classifiedData: { 790123: [{ lh_object_uid: '87' }] }
  * });
  * ```
  */

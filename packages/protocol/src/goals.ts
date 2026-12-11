@@ -9,9 +9,10 @@
  */
 
 import type { CreateKindInput } from './kinds';
+import type { Uid } from './uid';
 
 /** INTENTION (790700): the aspect kind whose value is a goal's status. */
-export const INTENTION = 790700 as const;
+export const INTENTION = '790700' as const;
 
 /** A goal's status: the value of its intention. */
 export type GoalStatus = 'active' | 'fulfilled' | 'abandoned';
@@ -22,18 +23,18 @@ export interface SetGoalInput {
   name: string;
   description?: string;
   /** The state kind the goal is a state of. */
-  stateKindUid?: number;
+  stateKindUid?: Uid;
   /** A new state kind for it, under `supertypeUid` (default state 790123). */
   newStateKind?: CreateKindInput;
   /** The thing the goal is about, the one intended to be in the state. */
-  subjectUid?: number;
+  subjectUid?: Uid;
 }
 
 /** What `goals.set` answers. */
 export interface SetGoalResult {
-  goalUid: number;
-  stateKindUid: number;
-  intentionUid: number;
+  goalUid: Uid;
+  stateKindUid: Uid;
+  intentionUid: Uid;
   /**
    * Whether the subject was linked. False when no subject was given, or when
    * it was refused: the goal is made without it, and `subjectError` says why.
@@ -44,18 +45,18 @@ export interface SetGoalResult {
 
 /** A thing a goal refers to, by UID and name. */
 export interface GoalRef {
-  uid: number;
+  uid: Uid;
   name: string;
 }
 
 /** A goal as `goals.getGoal` answers it. */
 export interface Goal {
-  uid: number;
+  uid: Uid;
   name: string;
   /** Empty when it has none. */
   description: string;
-  stateKindUid: number;
-  intentionUid: number;
+  stateKindUid: Uid;
+  intentionUid: Uid;
   status: GoalStatus;
   /** The things it is about. */
   subjects: GoalRef[];
@@ -63,9 +64,9 @@ export interface Goal {
 
 /** A goal about a thing, as `goals.getGoalsAbout` answers it. */
 export interface GoalSummary {
-  uid: number;
+  uid: Uid;
   name: string;
-  intentionUid: number;
+  intentionUid: Uid;
   status: GoalStatus;
 }
 
@@ -76,7 +77,7 @@ export interface GetGoalsAboutOptions {
 
 /** What `goals.fulfill`, `abandon` and `reactivate` answer. */
 export interface GoalStatusChange {
-  goalUid: number;
+  goalUid: Uid;
   status: GoalStatus;
   /** False when the goal already had that status: nothing was written. */
   changed: boolean;

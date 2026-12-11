@@ -19,6 +19,8 @@ import {
 } from '@corpus-relica/sdk-protocol';
 import { mapResolvedToEntityData } from '../../utils/resolved-mapper';
 import type { IBackendSDK, PortalAPIClient } from '../../core/backend-sdk';
+import { isUid } from '@corpus-relica/sdk-protocol';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * The facts a remove method answered under its `removed` return key.
@@ -35,15 +37,15 @@ export function removedFactsOf(result: MethodInvokeResult): ResolvedFact[] {
  * resolution layer hydrates (`{ uid, quintType, nature, model }`) or leaves
  * a bare UID.
  */
-export function returnedUidOf(result: MethodInvokeResult, key: string): number | undefined {
+export function returnedUidOf(result: MethodInvokeResult, key: string): Uid | undefined {
   const value = result.returnMap?.[key] as unknown;
   const first = Array.isArray(value) ? value[0] : value;
-  if (typeof first === 'number') return first;
-  if (typeof first === 'string' && first.trim() !== '' && !Number.isNaN(Number(first))) return Number(first);
+  // UIDs are text (systema-relica-public#30): a bare UID, or a hydrated entry.
+  if (isUid(first)) return first;
   if (first && typeof first === 'object') {
     const entity = first as { uid?: unknown; _uid?: unknown; model?: { _uid?: unknown } };
     const uid = entity.uid ?? entity._uid ?? entity.model?._uid;
-    return uid != null ? Number(uid) : undefined;
+    return isUid(uid) ? uid : undefined;
   }
   return undefined;
 }
@@ -57,7 +59,7 @@ export function returnedEntitiesOf(result: MethodInvokeResult, key: string): Ent
   const value = result.returnMap?.[key] as unknown;
   const values = value == null ? [] : Array.isArray(value) ? value : [value];
   return values.flatMap((v): EntityData[] => {
-    if (typeof v === 'number') return [{ _uid: v } as EntityData];
+    if (isUid(v)) return [{ _uid: v, _taxonomy: [] } as EntityData];
     if (v && typeof v === 'object' && 'model' in v) return [mapResolvedToEntityData(v as ResolvedEntity)];
     return [];
   });
@@ -72,20 +74,20 @@ export function scriptLiteral(value: string): string {
 }
 
 /** The UID a committed step answered under `key`: a UID, or the first of a list. */
-export function committedValueOf(step: CommittedStep | undefined, key: string): number | undefined {
+export function committedValueOf(step: CommittedStep | undefined, key: string): Uid | undefined {
   const value = step?.values?.[key];
   return Array.isArray(value) ? value[0] : value;
 }
 
 /** A category whose `createKind` a domain wraps: its top kind. */
 export interface KindCategory {
-  uid: number;
+  uid: Uid;
   name: string;
 }
 
 /** What a write method made: the UIDs of the facts it created. */
 export interface WriteResult {
-  factUids: number[];
+  factUids: Uid[];
 }
 
 /**
@@ -132,7 +134,7 @@ export abstract class DomainOperations {
    */
   protected getMethodInvocationContext(): {
     token: string;
-    collectionUid?: number;
+    collectionUid?: Uid;
   } {
     const authContext = this.sdk._resolveAuthContext();
 
@@ -150,10 +152,10 @@ export abstract class DomainOperations {
    *   (422, with `refusals`) or the caller may not write there (403)
    */
   protected async invokeWrite(
-    selfUid: number,
+    selfUid: Uid,
     methodName: string,
     params: Record<string, unknown>,
-    touched: number[] = []
+    touched: Uid[] = []
   ): Promise<MethodInvokeResult> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const result = await this.portal.invokeMethod(token, selfUid, methodName, params, undefined, { collectionUid });
@@ -176,7 +178,7 @@ export abstract class DomainOperations {
    * @throws ScriptUncertainError when the commit may have been written.
    *   Don't retry it blindly: every new thing would be made twice.
    */
-  protected async runScript(steps: ScriptStep[], touched: number[]): Promise<CommittedStep[]> {
+  protected async runScript(steps: ScriptStep[], touched: Uid[]): Promise<CommittedStep[]> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const options = { collectionUid };
 
@@ -217,7 +219,7 @@ export abstract class DomainOperations {
    * Refuse a supertype that isn't `category`'s top kind or a kind under it.
    * `createKind` itself doesn't check yet (systema-relica#1362).
    */
-  protected async assertSupertypeIn(category: KindCategory, supertypeUid: number): Promise<void> {
+  protected async assertSupertypeIn(category: KindCategory, supertypeUid: Uid): Promise<void> {
     if (supertypeUid === category.uid) return;
 
     const response = await this.portal.invokeMethod(this.userToken, supertypeUid, 'getEntity', {});
@@ -226,7 +228,7 @@ export abstract class DomainOperations {
       throw new Error(`Supertype ${supertypeUid} not found`);
     }
     const taxonomy: unknown = supertype.model?._taxonomy;
-    if (!Array.isArray(taxonomy) || !taxonomy.map(Number).includes(category.uid)) {
+    if (!Array.isArray(taxonomy) || !taxonomy.includes(category.uid)) {
       const name = supertype.model?.name?.value ?? supertype.model?.name;
       const label = typeof name === 'string' ? `'${name}' (${supertypeUid})` : `${supertypeUid}`;
       throw new Error(`${label} is not a kind of ${category.name} (${category.uid})`);
@@ -274,10 +276,10 @@ export abstract class DomainOperations {
    * `removed: []`. Both ends' caches are invalidated.
    */
   protected async invokeRemove(
-    selfUid: number,
+    selfUid: Uid,
     methodName: string,
     params: Record<string, unknown>,
-    otherUid: number
+    otherUid: Uid
   ): Promise<RemoveResult> {
     const result = await this.portal.invokeMethod(this.userToken, selfUid, methodName, params);
 

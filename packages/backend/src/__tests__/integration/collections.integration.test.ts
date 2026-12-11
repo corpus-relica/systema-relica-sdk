@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: owned collections (#185 §5)
  *
@@ -9,8 +10,9 @@
 import { IBackendSDK } from '../../core/backend-sdk';
 import { PortalRequestError, ScriptStep } from '@corpus-relica/sdk-protocol';
 import { IntegrationTestClient, createPortalTestClient, createIntegrationTestSdk } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const PHYSICAL_OBJECT = 730044;
+const PHYSICAL_OBJECT = '730044';
 
 async function login(portalClient: IntegrationTestClient): Promise<IBackendSDK> {
   const loginResponse = await portalClient.login({ username: 'HugoEbris', password: '***REMOVED***' });
@@ -21,7 +23,7 @@ async function login(portalClient: IntegrationTestClient): Promise<IBackendSDK> 
 describe('Collections integration (#185)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  let collectionUid: number | undefined;
+  let collectionUid: Uid | undefined;
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -55,7 +57,7 @@ describe('Collections integration (#185)', () => {
   test('create, write into it, read references, empty, drop', async () => {
     const created = await sdk.collections.create(`test-collection-${Date.now()}`, 'SDK #185 integration test');
     collectionUid = created.uid;
-    expect(created.uid).toBeGreaterThan(0);
+    expect(isUid(created.uid)).toBe(true);
 
     // Owned at once, under the token that created it
     const listed = (await sdk.collections.list()).find((c) => c.uid === created.uid);
@@ -69,7 +71,7 @@ describe('Collections integration (#185)', () => {
     const commit = await sdk.methods.commitScript(steps, run.key!, { collectionUid: created.uid });
     expect(commit.outcome).toBe('committed');
     if (commit.outcome === 'committed') {
-      expect(commit.created.every((f) => Number(f.collection_uid) === created.uid)).toBe(true);
+      expect(commit.created.every((f) => f.collection_uid === created.uid)).toBe(true);
     }
 
     const references = await sdk.collections.references(created.uid);
@@ -84,9 +86,9 @@ describe('Collections integration (#185)', () => {
   }, 120000);
 
   test('a collection that does not exist cannot be dropped', async () => {
-    const failure = await sdk.collections.drop(999999999).catch((e) => e);
+    const failure = await sdk.collections.drop('999999999').catch((e) => e);
 
     expect(failure).toBeInstanceOf(PortalRequestError);
-    expect([403, 404]).toContain(failure.statusCode);
+    expect(['403', '404']).toContain(failure.statusCode);
   }, 15000);
 });

@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: recording and reading a piece of information (#200)
  *
@@ -16,16 +17,17 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const NOTE = 490217;
+const NOTE = '490217';
 
 describe('Information record integration (#200)', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
-  let made: number[] = [];
-  let subjectUid: number;
-  let otherSubjectUid: number;
-  let carrierUid: number;
+  let made: Uid[] = [];
+  let subjectUid: Uid;
+  let otherSubjectUid: Uid;
+  let carrierUid: Uid;
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -57,7 +59,7 @@ describe('Information record integration (#200)', () => {
       carriers: [carrierUid],
     });
     made.push(informationUid);
-    expect(informationUid).toBeGreaterThan(0);
+    expect(isUid(informationUid)).toBe(true);
 
     const piece = await sdk.information.getPiece(informationUid);
     expect(piece).toMatchObject({
@@ -65,12 +67,12 @@ describe('Information record integration (#200)', () => {
       name,
       text: 'Dripping under the sink since Tuesday.',
       kinds: [{ uid: NOTE, name: 'note' }],
-      subjects: [{ uid: subjectUid, relationUid: 5046, relation: 'is described in' }],
+      subjects: [{ uid: subjectUid, relationUid: '5046', relation: 'is described in' }],
       carriers: [{ uid: carrierUid }],
     });
 
     const about = await sdk.information.getAbout(subjectUid);
-    expect(about).toEqual([{ uid: informationUid, name, relationUid: 5046, relation: 'is described in' }]);
+    expect(about).toEqual([{ uid: informationUid, name, relationUid: '5046', relation: 'is described in' }]);
 
     // describe adds a subject; describing it again writes nothing
     const described = await sdk.information.describe(informationUid, otherSubjectUid);

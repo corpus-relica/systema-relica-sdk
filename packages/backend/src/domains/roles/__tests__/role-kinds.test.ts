@@ -15,8 +15,8 @@ describe('RoleOperations — kind discovery', () => {
   describe('getKinds()', () => {
     it('returns all subtypes of ROLE', async () => {
       const subtypesFacts = [
-        { lh_object_uid: 300001, lh_object_name: 'operator' },
-        { lh_object_uid: 300002, lh_object_name: 'subject' },
+        { lh_object_uid: '300001', lh_object_name: 'operator' },
+        { lh_object_uid: '300002', lh_object_name: 'subject' },
       ];
 
       const mockPortal = createTestPortalClient({
@@ -31,13 +31,13 @@ describe('RoleOperations — kind discovery', () => {
       const result = await sdk.roles.getKinds();
 
       expect(result).toHaveLength(2);
-      expect(result[0].lh_object_uid).toBe(300001);
+      expect(result[0].lh_object_uid).toBe('300001');
 
       const calls = mockPortal.getCallsTo('subtypes');
       expect(calls).toHaveLength(1);
       expect(calls[0].args[0]).toBe(TEST_USER_TOKEN);
       expect(calls[0].args[1]).toBe(QuintessentialTypes.ROLE);
-      expect(calls[0].args[1]).toBe(160170);
+      expect(calls[0].args[1]).toBe('160170');
     });
 
     it('returns empty array when no subtypes exist', async () => {
@@ -57,7 +57,7 @@ describe('RoleOperations — kind discovery', () => {
 
   describe('searchKinds()', () => {
     it('issues a GEL specialization query scoped to ROLE', async () => {
-      const facts = [{ lh_object_uid: 300001, lh_object_name: 'operator' }];
+      const facts = [{ lh_object_uid: '300001', lh_object_name: 'operator' }];
       const mockPortal = createTestPortalClient({});
       jest.spyOn(mockPortal, 'queryExecute').mockResolvedValue({
         success: true,
@@ -122,16 +122,16 @@ describe('RoleOperations — kind discovery', () => {
   describe('createKind()', () => {
     it('calls invokeMethod with correct createKind params', async () => {
       const createdKind = {
-        _uid: 300005,
+        _uid: '300005',
         name: { value: 'operator' },
         description: { value: 'Entity performing an operation' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ROLE, 300005],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ROLE, '300005'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [300005]: createdKind },
+        pullData: { ['300005']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99001], entityUid: 300005 },
+          createKind: { createdFacts: ['99001'], entityUid: '300005' },
         },
       });
 
@@ -147,7 +147,7 @@ describe('RoleOperations — kind discovery', () => {
       });
 
       expect(result).toEqual(createdKind);
-      expect(result._uid).toBe(300005);
+      expect(result._uid).toBe('300005');
 
       const calls = mockPortal.getCallsTo('invokeMethod');
       expect(calls).toHaveLength(2);
@@ -158,20 +158,20 @@ describe('RoleOperations — kind discovery', () => {
         supertypeUid: QuintessentialTypes.ROLE,
         description: 'Entity performing an operation',
       });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
     });
 
     it('omits description when not provided', async () => {
       const createdKind = {
-        _uid: 300006,
+        _uid: '300006',
         name: { value: 'subject' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ROLE, 300006],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ROLE, '300006'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [300006]: createdKind },
+        pullData: { ['300006']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99002], entityUid: 300006 },
+          createKind: { createdFacts: ['99002'], entityUid: '300006' },
         },
       });
 
@@ -203,15 +203,15 @@ describe('RoleOperations — kind discovery', () => {
 
     it('dispatches on ROLE quintessential type (160170)', async () => {
       const createdKind = {
-        _uid: 300007,
+        _uid: '300007',
         name: { value: 'test-role' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ROLE, 300007],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ROLE, '300007'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [300007]: createdKind },
+        pullData: { ['300007']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99003], entityUid: 300007 },
+          createKind: { createdFacts: ['99003'], entityUid: '300007' },
         },
       });
 
@@ -224,23 +224,23 @@ describe('RoleOperations — kind discovery', () => {
       await sdk.roles.createKind({ name: 'test-role' });
 
       const calls = mockPortal.getCallsTo('invokeMethod');
-      expect(calls[0].args[1]).toBe(160170);
+      expect(calls[0].args[1]).toBe('160170');
       expect(calls[0].args[2]).toBe('createKind');
-      expect(calls[0].args[3]).toHaveProperty('supertypeUid', 160170);
+      expect(calls[0].args[3]).toHaveProperty('supertypeUid', '160170');
     });
 
     it('returns entity with taxonomy containing ROLE', async () => {
       const createdKind = {
-        _uid: 300008,
+        _uid: '300008',
         name: { value: 'performer' },
         description: { value: 'Active role' },
-        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ROLE, 300008],
+        _taxonomy: [QuintessentialTypes.ANYTHING, QuintessentialTypes.ROLE, '300008'],
       };
 
       const mockPortal = createTestPortalClient({
-        pullData: { [300008]: createdKind },
+        pullData: { ['300008']: createdKind },
         invokeMethodResults: {
-          createKind: { createdFacts: [99004], entityUid: 300008 },
+          createKind: { createdFacts: ['99004'], entityUid: '300008' },
         },
       });
 
@@ -258,7 +258,7 @@ describe('RoleOperations — kind discovery', () => {
       expect(result).toHaveProperty('_uid');
       expect(result).toHaveProperty('name');
       expect(result._taxonomy).toContain(QuintessentialTypes.ROLE);
-      expect(typeof result._uid).toBe('number');
+      expect(typeof result._uid).toBe('string');
     });
   });
 });

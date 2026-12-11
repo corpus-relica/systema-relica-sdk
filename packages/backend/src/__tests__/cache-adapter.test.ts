@@ -17,10 +17,10 @@ import { TEST_USER_TOKEN } from './fixtures/entities';
 describe('InMemoryCacheAdapter.invalidate', () => {
   it('evicts a scoped key ending in the UID, and a legacy key', async () => {
     const cache = new InMemoryCacheAdapter();
-    await cache.set('user:u1:collection:visible:abc:environment:e1:entity:42', { _uid: 42 } as any);
-    await cache.set('entity:42:spec', { _uid: 42 } as any);
+    await cache.set('user:u1:collection:visible:abc:environment:e1:entity:42', { _uid: '42' } as any);
+    await cache.set('entity:42:spec', { _uid: '42' } as any);
 
-    await cache.invalidate(42);
+    await cache.invalidate('42');
 
     expect(await cache.get('user:u1:collection:visible:abc:environment:e1:entity:42')).toBeNull();
     expect(await cache.get('entity:42:spec')).toBeNull();
@@ -28,16 +28,16 @@ describe('InMemoryCacheAdapter.invalidate', () => {
 
   it('keeps entries for a UID that only starts with the same digits', async () => {
     const cache = new InMemoryCacheAdapter();
-    await cache.set('user:u1:entity:421', { _uid: 421 } as any);
+    await cache.set('user:u1:entity:421', { _uid: '421' } as any);
 
-    await cache.invalidate(42);
+    await cache.invalidate('42');
 
-    expect(await cache.get('user:u1:entity:421')).toEqual({ _uid: 421 });
+    expect(await cache.get('user:u1:entity:421')).toEqual({ _uid: '421' });
   });
 
   it('a scoped SDK reads fresh data after invalidating', async () => {
     const entity = (name: string): MethodInvokeResult => ({
-      entities: [{ uid: 42, quintType: 'physicalObject', nature: 'individual', model: { _uid: 42, name } }],
+      entities: [{ uid: '42', quintType: 'physicalObject', nature: 'individual', model: { _uid: '42', name } }],
     });
     const mockPortal = createTestPortalClient({});
     const invoke = jest
@@ -48,10 +48,10 @@ describe('InMemoryCacheAdapter.invalidate', () => {
       TEST_USER_TOKEN
     );
 
-    expect((await sdk.get(42)).name).toBe('before');
-    await sdk.invalidateCache(42);
+    expect((await sdk.get('42')).name).toBe('before');
+    await sdk.invalidateCache('42');
 
-    expect((await sdk.get(42)).name).toBe('after');
+    expect((await sdk.get('42')).name).toBe('after');
     expect(invoke).toHaveBeenCalledTimes(2);
   });
 });

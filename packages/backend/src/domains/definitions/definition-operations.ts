@@ -21,6 +21,7 @@
 import type { EntityData } from '@corpus-relica/sdk-protocol';
 import { extractResolvedEntities } from '../../utils/resolved-mapper';
 import { DomainOperations, WriteResult } from '../base/domain-operations';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 export class DefinitionOperations extends DomainOperations {
   /**
@@ -32,7 +33,7 @@ export class DefinitionOperations extends DomainOperations {
    *
    * @throws MethodInvokeError (422) when the platform refuses it
    */
-  async rename(uid: number, name: string): Promise<void> {
+  async rename(uid: Uid, name: string): Promise<void> {
     await this.invokeWrite(uid, 'rename', { name });
   }
 
@@ -42,7 +43,7 @@ export class DefinitionOperations extends DomainOperations {
    * @param relationUid - The name relation, e.g. 1981 (synonym)
    * @param languageUid - The phrase's language, when it has one
    */
-  async addAlias(uid: number, phrase: string, relationUid: number, languageUid?: number): Promise<WriteResult> {
+  async addAlias(uid: Uid, phrase: string, relationUid: Uid, languageUid?: Uid): Promise<WriteResult> {
     const params: Record<string, unknown> = { phrase, relationUid };
     if (languageUid != null) params.languageUid = languageUid;
     const result = await this.invokeWrite(uid, 'addAlias', params);
@@ -55,7 +56,7 @@ export class DefinitionOperations extends DomainOperations {
    * @throws MethodInvokeError (422) when it isn't classified as `fromKindUid`,
    *   or the change would leave it unclassified
    */
-  async reclassify(individualUid: number, fromKindUid: number, newKindUid: number): Promise<WriteResult> {
+  async reclassify(individualUid: Uid, fromKindUid: Uid, newKindUid: Uid): Promise<WriteResult> {
     const result = await this.invokeWrite(individualUid, 'reclassify', { fromKindUid, newKindUid }, [
       fromKindUid,
       newKindUid,
@@ -70,7 +71,7 @@ export class DefinitionOperations extends DomainOperations {
    * @throws MethodInvokeError (422) when `fromUid` isn't its supertype, or
    *   the change would leave it without one
    */
-  async changeSupertype(kindUid: number, fromUid: number, toUid: number, definition?: string): Promise<WriteResult> {
+  async changeSupertype(kindUid: Uid, fromUid: Uid, toUid: Uid, definition?: string): Promise<WriteResult> {
     const params: Record<string, unknown> = { fromUid, toUid };
     if (definition != null) params.definition = definition;
     const result = await this.invokeWrite(kindUid, 'changeSupertype', params, [fromUid, toUid]);
@@ -80,7 +81,7 @@ export class DefinitionOperations extends DomainOperations {
   /**
    * A kind's direct subtypes (`* > 1146 > kind`).
    */
-  async getSubtypes(kindUid: number): Promise<EntityData[]> {
+  async getSubtypes(kindUid: Uid): Promise<EntityData[]> {
     const response = await this.portal.invokeMethod(this.userToken, kindUid, 'getSubtypes', {});
     return extractResolvedEntities(response);
   }

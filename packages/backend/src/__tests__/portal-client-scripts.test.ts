@@ -26,7 +26,7 @@ const mockPost = jest.fn();
 const TOKEN = 'test-user-token';
 
 const STEPS: ScriptStep[] = [
-  { let: 'pump', target: 730044, method: 'create', args: { name: 'P-101' } },
+  { let: 'pump', target: '730044', method: 'create', args: { name: 'P-101' } },
   { target: '$pump', method: 'rename', args: { name: 'P-102' } },
 ];
 
@@ -52,15 +52,15 @@ beforeEach(() => {
 
 describe('PortalClient.dryRun', () => {
   it('posts the call with its collection and the script timeout, and answers the result', async () => {
-    const result = { wouldCreate: [{ fact_uid: 1 }], wouldDelete: [], validation: VALIDATION };
+    const result = { wouldCreate: [{ fact_uid: '1' }], wouldDelete: [], validation: VALIDATION };
     answer(result);
 
     await expect(
-      makeClient().dryRun(TOKEN, 730044, 'create', { name: 'P-101' }, undefined, { collectionUid: 77 })
+      makeClient().dryRun(TOKEN, '730044', 'create', { name: 'P-101' }, undefined, { collectionUid: '77' })
     ).resolves.toEqual(result);
 
     expect(sent().url).toBe('/method/dry-run');
-    expect(sent().body).toEqual({ entityUid: 730044, methodName: 'create', params: { name: 'P-101' }, collectionUid: 77 });
+    expect(sent().body).toEqual({ entityUid: '730044', methodName: 'create', params: { name: 'P-101' }, collectionUid: '77' });
     expect(sent().config.timeout).toBe(SCRIPT_TIMEOUT_MS);
   });
 
@@ -71,7 +71,7 @@ describe('PortalClient.dryRun', () => {
     });
 
     const failure = await makeClient()
-      .dryRun(TOKEN, 730044, 'nope')
+      .dryRun(TOKEN, '730044', 'nope')
       .catch((e) => e);
 
     expect(failure).toBeInstanceOf(MethodInvokeError);
@@ -119,14 +119,14 @@ describe('PortalClient.dryRunScript', () => {
 
 describe('PortalClient.commitScript', () => {
   it('posts the steps with the key and answers the outcome', async () => {
-    const committed = { outcome: 'committed', steps: [], created: [{ fact_uid: 9 }], deleted: [], validation: VALIDATION };
+    const committed = { outcome: 'committed', steps: [], created: [{ fact_uid: '9' }], deleted: [], validation: VALIDATION };
     answer(committed);
 
-    const result = await makeClient().commitScript(TOKEN, STEPS, 'k1', undefined, { collectionUid: 0 });
+    const result = await makeClient().commitScript(TOKEN, STEPS, 'k1', undefined, { collectionUid: '1000000007' });
 
     expect(result).toEqual(committed);
     expect(sent().url).toBe('/method/commit-script');
-    expect(sent().body).toEqual({ steps: STEPS, key: 'k1', collectionUid: 0 });
+    expect(sent().body).toEqual({ steps: STEPS, key: 'k1', collectionUid: '1000000007' });
     expect(sent().config.timeout).toBe(SCRIPT_TIMEOUT_MS);
   });
 
@@ -166,7 +166,7 @@ describe('request timeout (#185 §2)', () => {
   it('sends no timeout on other calls', async () => {
     mockPost.mockResolvedValueOnce({ status: 201, data: { type: 'resolved', entities: [] } });
 
-    await makeClient().invokeMethod(TOKEN, 1, 'getEntity', {});
+    await makeClient().invokeMethod(TOKEN, '1', 'getEntity', {});
 
     expect(sent().config).not.toHaveProperty('timeout');
   });
@@ -177,18 +177,18 @@ describe('PortalClient.listMethods (#185 §3)', () => {
     const methods = [
       { name: 'rename', definedOn: 730000, params: [], inherited: true, returns: [{ key: 'name' }] },
     ];
-    mockGet.mockResolvedValueOnce({ status: 200, data: { success: true, data: { entityUid: 730044, methods } } });
+    mockGet.mockResolvedValueOnce({ status: 200, data: { success: true, data: { entityUid: '730044', methods } } });
 
-    const list = await makeClient().listMethods(TOKEN, 730044, { forIndividuals: true });
+    const list = await makeClient().listMethods(TOKEN, '730044', { forIndividuals: true });
 
-    expect(list).toEqual({ entityUid: 730044, methods });
+    expect(list).toEqual({ entityUid: '730044', methods });
     expect(mockGet.mock.calls[0][0]).toBe('/method/list/730044?forIndividuals=true');
   });
 
   it('asks for the kind side by default', async () => {
-    mockGet.mockResolvedValueOnce({ status: 200, data: { success: true, data: { entityUid: 730044, methods: [] } } });
+    mockGet.mockResolvedValueOnce({ status: 200, data: { success: true, data: { entityUid: '730044', methods: [] } } });
 
-    await makeClient().listMethods(TOKEN, 730044);
+    await makeClient().listMethods(TOKEN, '730044');
 
     expect(mockGet.mock.calls[0][0]).toBe('/method/list/730044');
   });

@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: goals (#204)
  *
@@ -15,15 +16,16 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 describe('Goals integration (#204)', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
-  const made: number[] = [];
+  const made: Uid[] = [];
   const suffix = Date.now();
-  let subjectUid: number;
-  let stateKindUid: number;
-  let goalUid: number;
+  let subjectUid: Uid;
+  let stateKindUid: Uid;
+  let goalUid: Uid;
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();

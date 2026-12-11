@@ -22,7 +22,7 @@ const mockPost = jest.fn();
 });
 
 const TOKEN = 'test-user-token';
-const MODEL: ModellingPayload = { modelType: 'name', meta: { collection: { uid: 9, name: 'scratch' } } };
+const MODEL: ModellingPayload = { modelType: 'name', meta: { collection: { uid: '9', name: 'scratch' } } };
 
 function makeClient(): PortalClient {
   return new PortalClient({ baseUrl: 'http://portal.test' });
@@ -32,7 +32,7 @@ beforeEach(() => mockPost.mockReset());
 
 describe('PortalClient.previewModel', () => {
   it('sends the model under model and answers the preview', async () => {
-    const preview = { modelType: 'name', facts: [{ fact_uid: 1 }], key: 'k1' };
+    const preview = { modelType: 'name', facts: [{ fact_uid: '1' }], key: 'k1' };
     mockPost.mockResolvedValueOnce({ status: 201, data: preview });
 
     await expect(makeClient().previewModel(TOKEN, MODEL)).resolves.toEqual(preview);

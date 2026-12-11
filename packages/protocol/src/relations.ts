@@ -20,7 +20,7 @@
  * "my-office-table" IS_CLASSIFIED_AS "Table" (kind)
  * "project-alpha" IS_CLASSIFIED_AS "Software Project" (kind)
  */
-export const IS_CLASSIFIED_AS = 1225 as const;
+export const IS_CLASSIFIED_AS = '1225' as const;
 
 /**
  * IS_SPECIALIZATION_OF (1146)
@@ -32,7 +32,7 @@ export const IS_CLASSIFIED_AS = 1225 as const;
  * "Office Furniture" IS_SPECIALIZATION_OF "Furniture"
  * "Software Engineer" IS_SPECIALIZATION_OF "Engineer"
  */
-export const IS_SPECIALIZATION_OF = 1146 as const;
+export const IS_SPECIALIZATION_OF = '1146' as const;
 
 /**
  * IS_CHANGED_INTO (1199)
@@ -50,7 +50,7 @@ export const IS_SPECIALIZATION_OF = 1146 as const;
  * "candidate" IS_CHANGED_INTO "employee"
  * "pump-state-running" IS_CHANGED_INTO "pump-state-stopped"
  */
-export const IS_CHANGED_INTO = 1199 as const;
+export const IS_CHANGED_INTO = '1199' as const;
 
 // ============================================================================
 // PHYSICAL OBJECT RELATIONS
@@ -71,7 +71,7 @@ export const IS_CHANGED_INTO = 1199 as const;
  * "wheel-1" IS_PART_OF "car-123"
  * "CPU" IS_PART_OF "computer"
  */
-export const IS_PART_OF = 1190 as const;
+export const IS_PART_OF = '1190' as const;
 
 /**
  * IS_LOCATED_IN (5138)
@@ -83,7 +83,7 @@ export const IS_PART_OF = 1190 as const;
  * "desk-42" IS_LOCATED_IN "office-101"
  * "server-rack" IS_LOCATED_IN "data-center-A"
  */
-export const IS_LOCATED_IN = 5138 as const;
+export const IS_LOCATED_IN = '5138' as const;
 
 /**
  * IS_CONTAINED_BY (4692)
@@ -97,7 +97,7 @@ export const IS_LOCATED_IN = 5138 as const;
  * "document-bundle" IS_CONTAINED_BY "filing-cabinet"
  * "sample-A" IS_CONTAINED_BY "test-tube-5"
  */
-export const IS_CONTAINED_BY = 4692 as const;
+export const IS_CONTAINED_BY = '4692' as const;
 
 /**
  * CONNECTED_TO (1487)
@@ -109,7 +109,7 @@ export const IS_CONTAINED_BY = 4692 as const;
  * "pipe-A" CONNECTED_TO "pipe-B"
  * "cable-1" CONNECTED_TO "router-main"
  */
-export const CONNECTED_TO = 1487 as const;
+export const CONNECTED_TO = '1487' as const;
 
 /**
  * HAS_AS_ASPECT (1727)
@@ -121,7 +121,7 @@ export const CONNECTED_TO = 1487 as const;
  * "table-1" HAS_AS_ASPECT "width-measurement"
  * "room-42" HAS_AS_ASPECT "temperature-reading"
  */
-export const HAS_AS_ASPECT = 1727 as const;
+export const HAS_AS_ASPECT = '1727' as const;
 
 // ============================================================================
 // ASPECT RELATIONS
@@ -141,7 +141,7 @@ export const HAS_AS_ASPECT = 1727 as const;
  * "width-aspect" HAS_ON_SCALE_AS_VALUE "2.5" (with uom: meters)
  * "temperature-reading" HAS_ON_SCALE_AS_VALUE "23" (with uom: celsius)
  */
-export const HAS_ON_SCALE_AS_VALUE = 5025 as const;
+export const HAS_ON_SCALE_AS_VALUE = '5025' as const;
 
 /**
  * IS_QUALIFIED_AS (5020)
@@ -153,7 +153,7 @@ export const HAS_ON_SCALE_AS_VALUE = 5025 as const;
  * "color-aspect" IS_QUALIFIED_AS "blue"
  * "priority-aspect" IS_QUALIFIED_AS "high"
  */
-export const IS_QUALIFIED_AS = 5020 as const;
+export const IS_QUALIFIED_AS = '5020' as const;
 
 // ============================================================================
 // OCCURRENCE RELATIONS
@@ -169,7 +169,7 @@ export const IS_QUALIFIED_AS = 5020 as const;
  * "user-123" INVOLVEMENT_AS_PARTICIPANT "meeting-456"
  * "engineer-A" INVOLVEMENT_AS_PARTICIPANT "project-release"
  */
-export const INVOLVEMENT_AS_PARTICIPANT = 5644 as const;
+export const INVOLVEMENT_AS_PARTICIPANT = '5644' as const;
 
 /**
  * OCCURRENCE_DURING_PERIOD (4872)
@@ -185,7 +185,7 @@ export const INVOLVEMENT_AS_PARTICIPANT = 5644 as const;
  * "sprint-3" OCCURRENCE_DURING_PERIOD "q1-2026"
  * "maintenance-event" OCCURRENCE_DURING_PERIOD "weekend-schedule"
  */
-export const OCCURRENCE_DURING_PERIOD = 4872 as const;
+export const OCCURRENCE_DURING_PERIOD = '4872' as const;
 
 /**
  * LOCATION_IN_TIME (4800)
@@ -199,7 +199,7 @@ export const OCCURRENCE_DURING_PERIOD = 4872 as const;
  * // Temporocausal reads traverse this umbrella to collect both period and
  * // point-in-time anchors for a given occurrence.
  */
-export const LOCATION_IN_TIME = 4800 as const;
+export const LOCATION_IN_TIME = '4800' as const;
 
 /**
  * HAS_AS_START_POINT (1384)
@@ -211,7 +211,7 @@ export const LOCATION_IN_TIME = 4800 as const;
  * @example
  * "q1-2026" HAS_AS_START_POINT "2026-01-01T00:00:00Z"
  */
-export const HAS_AS_START_POINT = 1384 as const;
+export const HAS_AS_START_POINT = '1384' as const;
 
 /**
  * HAS_AS_END_POINT (1281)
@@ -223,7 +223,7 @@ export const HAS_AS_START_POINT = 1384 as const;
  * @example
  * "q1-2026" HAS_AS_END_POINT "2026-03-31T23:59:59Z"
  */
-export const HAS_AS_END_POINT = 1281 as const;
+export const HAS_AS_END_POINT = '1281' as const;
 
 // ============================================================================
 // INVOLVEMENT RELATIONS
@@ -240,7 +240,7 @@ export const HAS_AS_END_POINT = 1281 as const;
  * @example
  * // Temporocausal reads gather all involvement kinds under one call.
  */
-export const IS_INVOLVED_IN = 4767 as const;
+export const IS_INVOLVED_IN = '4767' as const;
 
 // ============================================================================
 // CAUSAL RELATIONS
@@ -256,7 +256,7 @@ export const IS_INVOLVED_IN = 4767 as const;
  * @example
  * "pressure-spike" HAS_AS_CAUSE "pump-failure"
  */
-export const HAS_AS_CAUSE = 1922 as const;
+export const HAS_AS_CAUSE = '1922' as const;
 
 /**
  * HAS_AS_CAUSE_OF_BEGIN (4671)
@@ -268,7 +268,7 @@ export const HAS_AS_CAUSE = 1922 as const;
  * @example
  * "state-running" HAS_AS_CAUSE_OF_BEGIN "start-event"
  */
-export const HAS_AS_CAUSE_OF_BEGIN = 4671 as const;
+export const HAS_AS_CAUSE_OF_BEGIN = '4671' as const;
 
 /**
  * HAS_AS_CAUSE_OF_END (4672)
@@ -280,7 +280,7 @@ export const HAS_AS_CAUSE_OF_BEGIN = 4671 as const;
  * @example
  * "state-running" HAS_AS_CAUSE_OF_END "stop-event"
  */
-export const HAS_AS_CAUSE_OF_END = 4672 as const;
+export const HAS_AS_CAUSE_OF_END = '4672' as const;
 
 // ============================================================================
 // STATE RELATIONS
@@ -296,7 +296,7 @@ export const HAS_AS_CAUSE_OF_END = 4672 as const;
  * "task-789" IS_IN_STATE "in-progress"
  * "document-v2" IS_IN_STATE "approved"
  */
-export const IS_IN_STATE = 5448 as const;
+export const IS_IN_STATE = '5448' as const;
 
 // ============================================================================
 // INTRINSIC PROPERTY RELATIONS
@@ -315,7 +315,7 @@ export const IS_IN_STATE = 5448 as const;
  * "entity-123" HAS_AS_NAME "Project Alpha"
  * "user-456" HAS_AS_NAME "Jane Smith"
  */
-export const HAS_AS_NAME = 5526 as const;
+export const HAS_AS_NAME = '5526' as const;
 
 /**
  * HAS_AS_DESCRIPTION (5191)
@@ -330,7 +330,7 @@ export const HAS_AS_NAME = 5526 as const;
  * "project-789" HAS_AS_DESCRIPTION "Q1 infrastructure modernization initiative"
  * "meeting-101" HAS_AS_DESCRIPTION "Weekly team sync and planning session"
  */
-export const HAS_AS_DESCRIPTION = 5191 as const;
+export const HAS_AS_DESCRIPTION = '5191' as const;
 
 // ============================================================================
 // INFORMATION RELATIONS
@@ -346,7 +346,7 @@ export const HAS_AS_DESCRIPTION = 5191 as const;
  * @example
  * "Kitchen leak note" IS_QUALIFICATION_OF "note"
  */
-export const IS_QUALIFICATION_OF = 1726 as const;
+export const IS_QUALIFICATION_OF = '1726' as const;
 
 /**
  * INFORMATION_ABOUT (1273)
@@ -355,7 +355,7 @@ export const IS_QUALIFICATION_OF = 1726 as const;
  * Written subject first: `subject > 1273-cone > information`. Its subtypes
  * include IS_DESCRIBED_IN (5046) and, under that, "is depicted in".
  */
-export const INFORMATION_ABOUT = 1273 as const;
+export const INFORMATION_ABOUT = '1273' as const;
 
 /**
  * IS_DESCRIBED_IN (5046)
@@ -365,7 +365,7 @@ export const INFORMATION_ABOUT = 1273 as const;
  * @example
  * "kitchen faucet" IS_DESCRIBED_IN "Kitchen leak note"
  */
-export const IS_DESCRIBED_IN = 5046 as const;
+export const IS_DESCRIBED_IN = '5046' as const;
 
 /**
  * IS_PRESENTER_OF (4996)
@@ -376,16 +376,24 @@ export const IS_DESCRIBED_IN = 5046 as const;
  * @example
  * "whiteboard-3" IS_PRESENTER_OF "Kitchen leak note"
  */
-export const IS_PRESENTER_OF = 4996 as const;
+export const IS_PRESENTER_OF = '4996' as const;
 
 /**
- * CAN_HAVE_A_ROLE_AS_A (4714)
+ * CAN_PLAY_A_ROLE_AS_A (5343)
  *
- * A kind can play a role: written player kind first. A role's possible
- * players are read in reverse (`? > 4714 > role`, which also answers its
- * subtype roles' players; `? > 4714 > =role` answers only its own).
+ * A kind can by definition play a role: the Gellish 2020 grant, with its
+ * subtypes 5817, 5847 and 5849. Relica writes it player kind first ("can by
+ * definition possibly play a role as a"); the library stores its own role
+ * first, with the inverse phrase "is by definition a role of a". So a
+ * reader looks both ways and tells the role from the phrase.
  *
  * @example
- * "material" CAN_HAVE_A_ROLE_AS_A "reference location"
+ * "material" CAN_PLAY_A_ROLE_AS_A "reference location"
  */
-export const CAN_HAVE_A_ROLE_AS_A = 4714 as const;
+export const CAN_PLAY_A_ROLE_AS_A = '5343' as const;
+
+/**
+ * @deprecated 4714 is the Gellish 2012 grant; on the 2020 library it is only
+ * 5343's ancestor and nothing writes it. Use CAN_PLAY_A_ROLE_AS_A (5343).
+ */
+export const CAN_HAVE_A_ROLE_AS_A = '4714' as const;

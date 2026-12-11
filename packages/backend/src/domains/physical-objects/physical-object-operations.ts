@@ -26,11 +26,12 @@ import {
   StructuredAspect,
 } from './aspects';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /** Keep only entities classified under `kindUid` (all when not given). */
-function filterByKind(entities: EntityData[], kindUid?: number): EntityData[] {
+function filterByKind(entities: EntityData[], kindUid?: Uid): EntityData[] {
   if (!kindUid) return entities;
-  return entities.filter(e => (e._taxonomy as number[])?.includes(kindUid));
+  return entities.filter(e => (e._taxonomy as Uid[])?.includes(kindUid));
 }
 
 /**
@@ -60,7 +61,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @returns Physical object entity data
    * @throws Error if not found or not a Physical Object instance
    */
-  async getPhysicalObject(uid: number): Promise<EntityData> {
+  async getPhysicalObject(uid: Uid): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, uid, 'getEntity', {});
     const entity = response.entities?.[0];
@@ -86,7 +87,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const pump = await sdk.physicalObjectOps.get(12345);
    * console.log(pump.name); // { value: "Pump #1" }
    */
-  async get(uid: number): Promise<EntityData> {
+  async get(uid: Uid): Promise<EntityData> {
     return this.getPhysicalObject(uid);
   }
 
@@ -99,7 +100,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * const kinds = await sdk.physicalObjects.getKinds();
-   * console.log(kinds); // [{ uid: 123, name: "Pump", ... }, ...]
+   * console.log(kinds); // [{ uid: '123', name: "Pump", ... }, ...]
    */
   async getKinds(): Promise<any[]> {
     const response = await this.portal.subtypes(
@@ -126,7 +127,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * ```typescript
    * // Default contains search
    * const results = await sdk.physicalObjectOps.searchKinds('pump');
-   * // [{ lh_object_uid: 123, lh_object_name: 'centrifugal pump', ... }]
+   * // [{ lh_object_uid: '123', lh_object_name: 'centrifugal pump', ... }]
    *
    * // Prefix search
    * const prefixResults = await sdk.physicalObjectOps.searchKinds('cent', { mode: 'prefix' });
@@ -177,7 +178,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const pumpKind = await sdk.physicalObjects.getKind(123);
    * console.log(pumpKind.name); // "Pump"
    */
-  async getKind(kindUid: number): Promise<EntityData> {
+  async getKind(kindUid: Uid): Promise<EntityData> {
     const token = this.sdk._resolveAuthContext().token;
     const response = await this.portal.invokeMethod(token, kindUid, 'getEntity', {});
     const entity = response.entities?.[0];
@@ -228,7 +229,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const secondPage = await sdk.physicalObjects.getByKind(PUMP_KIND_UID, { limit: 10, offset: 10 });
    */
   async getByKind(
-    kindUid: number,
+    kindUid: Uid,
     options?: { limit?: number; offset?: number }
   ): Promise<EntityData[]> {
     return this.sdk.getByKind({
@@ -261,7 +262,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * console.log(newPump._uid); // 67890
    */
   async create(data: {
-    kindUid: number;
+    kindUid: Uid;
     name: string;
     description?: string;
   }): Promise<EntityData> {
@@ -376,7 +377,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * await sdk.physicalObjectOps.connect(flangeUid, pumpUid);
    * await sdk.physicalObjectOps.connect(flangeUid, pipeUid);
    */
-  async connect(assemblyUid: number, targetUid: number): Promise<{ factUid: number }> {
+  async connect(assemblyUid: Uid, targetUid: Uid): Promise<{ factUid: Uid | null }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { targetUid };
 
@@ -387,7 +388,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     await this.sdk.invalidateCache(targetUid);
 
     return {
-      factUid: response.createdFacts?.[0] ?? 0,
+      factUid: response.createdFacts?.[0] ?? null,
     };
   }
 
@@ -404,7 +405,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @example
    * const { removed } = await sdk.physicalObjectOps.disconnect(flangeUid, pumpUid);
    */
-  async disconnect(aUid: number, bUid: number): Promise<RemoveResult> {
+  async disconnect(aUid: Uid, bUid: Uid): Promise<RemoveResult> {
     return this.invokeRemove(aUid, 'disconnect', { targetUid: bUid }, bUid);
   }
 
@@ -422,8 +423,8 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const joined = await sdk.physicalObjectOps.getConnected(flangeUid);
    */
   async getConnected(
-    assemblyUid: number,
-    options?: { kindUid?: number }
+    assemblyUid: Uid,
+    options?: { kindUid?: Uid }
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, assemblyUid, 'getConnected', {});
@@ -445,8 +446,8 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const assemblies = await sdk.physicalObjectOps.getConnections(pumpUid);
    */
   async getConnections(
-    uid: number,
-    options?: { kindUid?: number }
+    uid: Uid,
+    options?: { kindUid?: Uid }
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, uid, 'getConnections', {});
@@ -474,9 +475,9 @@ export class PhysicalObjectOperations extends DomainOperations {
    * console.log(result.factUid); // UID of the created fact
    */
   async makePartOf(
-    partUid: number,
-    wholeUid: number
-  ): Promise<{ factUid: number }> {
+    partUid: Uid,
+    wholeUid: Uid
+  ): Promise<{ factUid: Uid | null }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { wholeUid };
 
@@ -488,7 +489,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     await this.sdk.invalidateCache(wholeUid);
 
     return {
-      factUid: response.createdFacts?.[0] ?? 0,
+      factUid: response.createdFacts?.[0] ?? null,
     };
   }
 
@@ -508,9 +509,9 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const result = await sdk.physicalObjects.addPart(wheelUid, screwUid);
    */
   async addPart(
-    wholeUid: number,
-    partUid: number
-  ): Promise<{ factUid: number }> {
+    wholeUid: Uid,
+    partUid: Uid
+  ): Promise<{ factUid: Uid | null }> {
     return this.makePartOf(partUid, wholeUid);
   }
 
@@ -527,7 +528,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @example
    * const { removed } = await sdk.physicalObjectOps.removePart(carUid, wheelUid);
    */
-  async removePart(wholeUid: number, partUid: number): Promise<RemoveResult> {
+  async removePart(wholeUid: Uid, partUid: Uid): Promise<RemoveResult> {
     return this.invokeRemove(partUid, 'removePart', { wholeUid }, wholeUid);
   }
 
@@ -547,11 +548,11 @@ export class PhysicalObjectOperations extends DomainOperations {
    * }
    */
   async isPartOf(
-    partUid: number,
-    wholeUid: number
+    partUid: Uid,
+    wholeUid: Uid
   ): Promise<{ isPartOf: boolean }> {
     const parts = await this.getParts(wholeUid);
-    const isPartOf = parts.some(p => (p._uid as number) === partUid);
+    const isPartOf = parts.some(p => (p._uid as Uid) === partUid);
     return { isPartOf };
   }
 
@@ -580,10 +581,10 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const screws = await sdk.physicalObjects.getParts(wheelUid, { kindUid: SCREW_KIND_UID });
    */
   async getParts(
-    wholeUid: number,
+    wholeUid: Uid,
     options?: {
       depth?: number;
-      kindUid?: number;
+      kindUid?: Uid;
     }
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
@@ -593,7 +594,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     let parts = extractResolvedEntities(response);
 
     if (kindUid) {
-      parts = parts.filter(p => (p._taxonomy as number[])?.includes(kindUid));
+      parts = parts.filter(p => (p._taxonomy as Uid[])?.includes(kindUid));
     }
 
     return parts;
@@ -620,7 +621,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const allWholes = await sdk.physicalObjects.getWholes(screwUid, { depth: 3 });
    */
   async getWholes(
-    partUid: number,
+    partUid: Uid,
     options?: {
       depth?: number;
     }
@@ -652,9 +653,9 @@ export class PhysicalObjectOperations extends DomainOperations {
    * console.log(result.factUid); // UID of the created fact
    */
   async putIn(
-    containerUid: number,
-    itemUid: number
-  ): Promise<{ factUid: number }> {
+    containerUid: Uid,
+    itemUid: Uid
+  ): Promise<{ factUid: Uid | null }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { containerUid };
 
@@ -666,7 +667,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     await this.sdk.invalidateCache(containerUid);
 
     return {
-      factUid: response.createdFacts?.[0] ?? 0,
+      factUid: response.createdFacts?.[0] ?? null,
     };
   }
 
@@ -686,9 +687,9 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const result = await sdk.physicalObjects.putInto(toolUid, drawerUid);
    */
   async putInto(
-    itemUid: number,
-    containerUid: number
-  ): Promise<{ factUid: number }> {
+    itemUid: Uid,
+    containerUid: Uid
+  ): Promise<{ factUid: Uid | null }> {
     return this.putIn(containerUid, itemUid);
   }
 
@@ -705,7 +706,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @example
    * const { removed } = await sdk.physicalObjectOps.takeOut(boxUid, bookUid);
    */
-  async takeOut(containerUid: number, itemUid: number): Promise<RemoveResult> {
+  async takeOut(containerUid: Uid, itemUid: Uid): Promise<RemoveResult> {
     return this.invokeRemove(itemUid, 'takeOut', { containerUid }, containerUid);
   }
 
@@ -725,11 +726,11 @@ export class PhysicalObjectOperations extends DomainOperations {
    * }
    */
   async contains(
-    containerUid: number,
-    itemUid: number
+    containerUid: Uid,
+    itemUid: Uid
   ): Promise<{ contains: boolean }> {
     const contents = await this.getContents(containerUid);
-    const contains = contents.some(c => (c._uid as number) === itemUid);
+    const contains = contents.some(c => (c._uid as Uid) === itemUid);
     return { contains };
   }
 
@@ -758,10 +759,10 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const tools = await sdk.physicalObjects.getContents(drawerUid, { kindUid: TOOL_KIND_UID });
    */
   async getContents(
-    containerUid: number,
+    containerUid: Uid,
     options?: {
       depth?: number;
-      kindUid?: number;
+      kindUid?: Uid;
     }
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
@@ -771,7 +772,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     let contents = extractResolvedEntities(response);
 
     if (kindUid) {
-      contents = contents.filter(c => (c._taxonomy as number[])?.includes(kindUid));
+      contents = contents.filter(c => (c._taxonomy as Uid[])?.includes(kindUid));
     }
 
     return contents;
@@ -798,7 +799,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const allContainers = await sdk.physicalObjects.getContainers(toolUid, { depth: 3 });
    */
   async getContainers(
-    itemUid: number,
+    itemUid: Uid,
     options?: {
       depth?: number;
     }
@@ -829,9 +830,9 @@ export class PhysicalObjectOperations extends DomainOperations {
    * console.log(result.factUid); // UID of the created fact
    */
   async locate(
-    objectUid: number,
-    locatorUid: number
-  ): Promise<{ factUid: number }> {
+    objectUid: Uid,
+    locatorUid: Uid
+  ): Promise<{ factUid: Uid | null }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { locationUid: locatorUid };
 
@@ -843,7 +844,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     await this.sdk.invalidateCache(locatorUid);
 
     return {
-      factUid: response.createdFacts?.[0] ?? 0,
+      factUid: response.createdFacts?.[0] ?? null,
     };
   }
 
@@ -860,13 +861,13 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @example
    * const { removed } = await sdk.physicalObjectOps.unlocate(deskUid);
    */
-  async unlocate(objectUid: number): Promise<RemoveResult> {
+  async unlocate(objectUid: Uid): Promise<RemoveResult> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
 
     const removed: ResolvedFact[] = [];
     for (const location of extractResolvedEntities(response)) {
-      const result = await this.removeFromLocation(objectUid, location._uid as number);
+      const result = await this.removeFromLocation(objectUid, location._uid as Uid);
       removed.push(...result.removed);
     }
     return { removed };
@@ -887,7 +888,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @example
    * const { removed } = await sdk.physicalObjectOps.removeFromLocation(deskUid, officeUid);
    */
-  async removeFromLocation(objectUid: number, locationUid: number): Promise<RemoveResult> {
+  async removeFromLocation(objectUid: Uid, locationUid: Uid): Promise<RemoveResult> {
     return this.invokeRemove(objectUid, 'removeFromLocation', { locationUid }, locationUid);
   }
 
@@ -905,15 +906,15 @@ export class PhysicalObjectOperations extends DomainOperations {
    * }
    */
   async isLocatedIn(
-    objectUid: number,
-    locatorUid: number
+    objectUid: Uid,
+    locatorUid: Uid
   ): Promise<{ located: boolean }> {
     // Query all locations of the object via method runtime
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
     const locations = extractResolvedEntities(response);
 
-    return { located: locations.some(loc => (loc._uid as number) === locatorUid) };
+    return { located: locations.some(loc => (loc._uid as Uid) === locatorUid) };
   }
 
   /**
@@ -928,7 +929,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const location = await sdk.physicalObjects.getLocation(deskUid);
    * console.log(location?.name?.value);
    */
-  async getLocation(objectUid: number): Promise<EntityData | null> {
+  async getLocation(objectUid: Uid): Promise<EntityData | null> {
     const { token } = this.getMethodInvocationContext();
 
     const response = await this.portal.invokeMethod(token, objectUid, 'getLocation', {});
@@ -951,9 +952,9 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const desks = await sdk.physicalObjects.getLocatedIn(officeUid, { kindUid: DESK_KIND_UID });
    */
   async getLocatedIn(
-    locatorUid: number,
+    locatorUid: Uid,
     options?: {
-      kindUid?: number;
+      kindUid?: Uid;
     }
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
@@ -963,7 +964,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     let located = extractResolvedEntities(response);
 
     if (kindUid) {
-      located = located.filter(l => (l._taxonomy as number[])?.includes(kindUid));
+      located = located.filter(l => (l._taxonomy as Uid[])?.includes(kindUid));
     }
 
     return located;
@@ -1005,15 +1006,15 @@ export class PhysicalObjectOperations extends DomainOperations {
    * console.log(result.aspectUid, result.factUid);
    */
   async addAspect(
-    objectUid: number,
-    aspectKindUid: number,
+    objectUid: Uid,
+    aspectKindUid: Uid,
     data: {
       value?: any;
-      unit?: number;
+      unit?: Uid;
       unitName?: string;
-      qualification?: number;
+      qualification?: Uid;
     }
-  ): Promise<{ aspectUid: number; factUid: number }> {
+  ): Promise<{ aspectUid: Uid; factUid: Uid | null }> {
     return addAspectFn(this.operationContext, objectUid, aspectKindUid, data);
   }
 
@@ -1034,7 +1035,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const width = aspects.find(a => a.name === 'width');
    * await sdk.physicalObjectOps.removeAspect(tableUid, width._uid);
    */
-  async removeAspect(objectUid: number, aspectUid: number): Promise<RemoveResult> {
+  async removeAspect(objectUid: Uid, aspectUid: Uid): Promise<RemoveResult> {
     return this.invokeRemove(objectUid, 'removeAspect', { aspectUid }, aspectUid);
   }
 
@@ -1052,11 +1053,11 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * const aspects = await sdk.physicalObjects.getAspects(tableUid);
-   * const widthAspects = await sdk.physicalObjects.getAspects(tableUid, { kindUid: 550464 });
+   * const widthAspects = await sdk.physicalObjects.getAspects(tableUid, { kindUid: '550464' });
    */
   async getAspects(
-    objectUid: number,
-    options?: { kindUid?: number }
+    objectUid: Uid,
+    options?: { kindUid?: Uid }
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const kindUid = options?.kindUid;
@@ -1065,7 +1066,7 @@ export class PhysicalObjectOperations extends DomainOperations {
     let aspects = extractResolvedEntities(response);
 
     if (kindUid) {
-      aspects = aspects.filter(a => (a._taxonomy as number[])?.includes(kindUid));
+      aspects = aspects.filter(a => (a._taxonomy as Uid[])?.includes(kindUid));
     }
 
     return aspects;
@@ -1085,11 +1086,11 @@ export class PhysicalObjectOperations extends DomainOperations {
    * }
    */
   async hasAspect(
-    objectUid: number,
-    aspectUid: number
+    objectUid: Uid,
+    aspectUid: Uid
   ): Promise<{ hasAspect: boolean }> {
     const aspects = await this.getAspects(objectUid);
-    const hasAspect = aspects.some(a => (a._uid as number) === aspectUid);
+    const hasAspect = aspects.some(a => (a._uid as Uid) === aspectUid);
     return { hasAspect };
   }
 
@@ -1113,7 +1114,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *   }
    * }
    */
-  async getAspectsStructured(objectUid: number): Promise<StructuredAspect[]> {
+  async getAspectsStructured(objectUid: Uid): Promise<StructuredAspect[]> {
     return getAspectsStructuredFn(this.operationContext, objectUid);
   }
 
@@ -1139,9 +1140,9 @@ export class PhysicalObjectOperations extends DomainOperations {
    * const { stateUid } = await sdk.physicalObjectOps.enterState(pumpUid, runningKindUid);
    */
   async enterState(
-    poUid: number,
-    stateKindUid: number
-  ): Promise<{ stateUid: number; factUids: number[] }> {
+    poUid: Uid,
+    stateKindUid: Uid
+  ): Promise<{ stateUid: Uid; factUids: Uid[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { stateKindUid };
 
@@ -1163,7 +1164,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * The states this physical object is in now: its 5448 states that no
    * occurrence has ended (no 4672 cause of end).
    */
-  async getCurrentStates(poUid: number): Promise<EntityData[]> {
+  async getCurrentStates(poUid: Uid): Promise<EntityData[]> {
     const response = await this.portal.invokeMethod(this.userToken, poUid, 'getCurrentStates', {});
     return extractResolvedEntities(response);
   }
@@ -1188,10 +1189,10 @@ export class PhysicalObjectOperations extends DomainOperations {
    * );
    */
   async enterStateAt(
-    poUid: number,
-    stateKindUid: number,
+    poUid: Uid,
+    stateKindUid: Uid,
     beginAtMs: number
-  ): Promise<{ stateUid: number; factUids: number[] }> {
+  ): Promise<{ stateUid: Uid; factUids: Uid[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { stateKindUid, beginAtMs };
 
@@ -1223,7 +1224,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @param poUid - UID of the physical object
    * @returns Array of state entities
    */
-  async getStates(poUid: number): Promise<EntityData[]> {
+  async getStates(poUid: Uid): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, poUid, 'getStates', {});
     return extractResolvedEntities(response);

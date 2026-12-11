@@ -13,13 +13,14 @@ import {
 } from '../../../__tests__/utils/test-helpers';
 import { RelicaBackendSDK } from '../../../core/backend-sdk';
 import { TEST_USER_TOKEN } from '../../../__tests__/fixtures/entities';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const TOOL_UID = 30001;
-const DRAWER_UID = 30002;
-const CABINET_UID = 30003;
-const HAMMER_UID = 30004;
+const TOOL_UID = '30001';
+const DRAWER_UID = '30002';
+const CABINET_UID = '30003';
+const HAMMER_UID = '30004';
 
-function mockResolved(uid: number, name: string, taxonomy: number[] = []): ResolvedEntity {
+function mockResolved(uid: Uid, name: string, taxonomy: Uid[] = []): ResolvedEntity {
   return {
     uid,
     quintType: 'physicalObject',
@@ -29,14 +30,14 @@ function mockResolved(uid: number, name: string, taxonomy: number[] = []): Resol
 }
 
 function resolvedResponse(entities: ResolvedEntity[]) {
-  return { createdFacts: [] as number[], deletedFacts: [] as number[], entities, facts: [] };
+  return { createdFacts: [] as Uid[], deletedFacts: [] as Uid[], entities, facts: [] };
 }
 
 describe('PhysicalObjectOperations - Containment Operations', () => {
   describe('putIn()', () => {
     it('should call portal.invokeMethod with correct arguments', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { createdFacts: [90004] },
+        invokeMethodResult: { createdFacts: ['90004'] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -48,15 +49,15 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       expect(calls[0].args[1]).toBe(TOOL_UID); // item entity
       expect(calls[0].args[2]).toBe('putIn');
       expect(calls[0].args[3]).toEqual({ containerUid: DRAWER_UID });
-      expect(calls[0].args[5]).toEqual({ collectionUid: 100 });
-      expect(result.factUid).toBe(90004);
+      expect(calls[0].args[5]).toEqual({ collectionUid: '100' });
+      expect(result.factUid).toBe('90004');
     });
   });
 
   describe('putInto()', () => {
     it('should delegate to putIn with reversed args', async () => {
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { createdFacts: [90005] },
+        invokeMethodResult: { createdFacts: ['90005'] },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -66,20 +67,20 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
       const calls = mockPortalClient.getCallsTo('invokeMethod');
       expect(calls[0].args[1]).toBe(TOOL_UID);
       expect(calls[0].args[2]).toBe('putIn');
-      expect(result.factUid).toBe(90005);
+      expect(result.factUid).toBe('90005');
     });
   });
 
   describe('takeOut()', () => {
     it('invokes takeOut on the item with the container and answers removed', async () => {
       const removedFact = {
-        _factUid: 99003,
+        _factUid: '99003',
         lh: { _uid: TOOL_UID, name: 'Tool' },
-        rel: { _uid: 4692, name: 'is contained in' },
+        rel: { _uid: '4692', name: 'is contained in' },
         rh: { _uid: DRAWER_UID, name: 'Drawer' },
       };
       const mockPortalClient = createTestPortalClient({
-        invokeMethodResult: { deletedFacts: [99003], returnMap: { removed: [removedFact] } },
+        invokeMethodResult: { deletedFacts: ['99003'], returnMap: { removed: [removedFact] } },
       });
 
       const sdk = new RelicaBackendSDK(mockPortalClient, createTestCacheAdapter(), createTestPubSubAdapter()).withToken(TEST_USER_TOKEN);
@@ -147,12 +148,12 @@ describe('PhysicalObjectOperations - Containment Operations', () => {
     });
 
     it('should filter contents by kindUid', async () => {
-      const TOOL_KIND = 400001;
+      const TOOL_KIND = '400001';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResults: {
           getContained: resolvedResponse([
             mockResolved(TOOL_UID, 'Tool', [TOOL_KIND]),
-            mockResolved(HAMMER_UID, 'Hammer', [400002]),
+            mockResolved(HAMMER_UID, 'Hammer', ['400002']),
           ]),
         },
       });

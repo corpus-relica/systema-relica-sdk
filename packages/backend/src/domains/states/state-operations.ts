@@ -29,7 +29,7 @@ export interface Deadline {
 
 /** What a reanchor wrote, and the point it anchored to (none when skipped). */
 export interface ReanchorResult extends WriteResult {
-  pointUid?: number;
+  pointUid?: Uid;
 }
 import { addAspect as addAspectFn, AspectOperationsContext } from '../shared/aspects';
 import { SearchKindsOptions } from '../shared/search-kinds-options';
@@ -38,6 +38,7 @@ import {
   extractSingleResolvedEntity,
   mapResolvedToEntityData,
 } from '../../utils/resolved-mapper';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * State domain operation class
@@ -60,7 +61,7 @@ export class StateOperations extends DomainOperations {
    *
    * @example
    * const kinds = await sdk.states.getKinds();
-   * // [{ lh_object_uid: 100001, lh_object_name: 'running', ... }, ...]
+   * // [{ lh_object_uid: '100001', lh_object_name: 'running', ... }, ...]
    */
   async getKinds(): Promise<any[]> {
     const response = await this.portal.subtypes(
@@ -80,7 +81,7 @@ export class StateOperations extends DomainOperations {
    *
    * @example
    * const results = await sdk.states.searchKinds('stop');
-   * // [{ lh_object_uid: 100002, lh_object_name: 'stopped', ... }]
+   * // [{ lh_object_uid: '100002', lh_object_name: 'stopped', ... }]
    */
   async searchKinds(term: string, options?: SearchKindsOptions): Promise<any[]> {
     const query = `?1 > ${IS_SPECIALIZATION_OF} > ${QuintessentialTypes.STATE}`;
@@ -151,15 +152,15 @@ export class StateOperations extends DomainOperations {
    * });
    */
   async addAspect(
-    stateUid: number,
-    aspectKindUid: number,
+    stateUid: Uid,
+    aspectKindUid: Uid,
     data: {
       value?: any;
-      unit?: number;
+      unit?: Uid;
       unitName?: string;
-      qualification?: number;
+      qualification?: Uid;
     }
-  ): Promise<{ aspectUid: number; factUid: number }> {
+  ): Promise<{ aspectUid: Uid; factUid: Uid | null }> {
     return addAspectFn(this.operationContext, stateUid, aspectKindUid, data);
   }
 
@@ -180,7 +181,7 @@ export class StateOperations extends DomainOperations {
    * const soot = aspects.find(a => a.name === 'sootiness');
    * await sdk.states.removeAspect(stateUid, soot._uid);
    */
-  async removeAspect(stateUid: number, aspectUid: number): Promise<RemoveResult> {
+  async removeAspect(stateUid: Uid, aspectUid: Uid): Promise<RemoveResult> {
     return this.invokeRemove(stateUid, 'removeAspect', { aspectUid }, aspectUid);
   }
 
@@ -202,8 +203,8 @@ export class StateOperations extends DomainOperations {
    * });
    */
   async getAspects(
-    stateUid: number,
-    options?: { kindUid?: number }
+    stateUid: Uid,
+    options?: { kindUid?: Uid }
   ): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const kindUid = options?.kindUid;
@@ -212,7 +213,7 @@ export class StateOperations extends DomainOperations {
     let aspects = extractResolvedEntities(response);
 
     if (kindUid) {
-      aspects = aspects.filter((a) => (a._taxonomy as number[])?.includes(kindUid));
+      aspects = aspects.filter((a) => (a._taxonomy as Uid[])?.includes(kindUid));
     }
 
     return aspects;
@@ -252,11 +253,11 @@ export class StateOperations extends DomainOperations {
    * @returns Created fact UIDs (and `toStateUid` echoed for symmetry)
    */
   async transitionState(
-    fromStateUid: number,
-    toStateUid: number,
-    viaOccurrenceUid: number,
+    fromStateUid: Uid,
+    toStateUid: Uid,
+    viaOccurrenceUid: Uid,
     atMs?: number
-  ): Promise<{ toStateUid: number; factUids: number[] }> {
+  ): Promise<{ toStateUid: Uid; factUids: Uid[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { toStateUid, viaOccurrenceUid };
     if (atMs != null) params.atMs = atMs;
@@ -308,12 +309,12 @@ export class StateOperations extends DomainOperations {
    * );
    */
   async transitionStateAt(
-    fromStateUid: number,
-    poUid: number,
-    toStateKindUid: number,
-    viaOccurrenceUid: number,
+    fromStateUid: Uid,
+    poUid: Uid,
+    toStateKindUid: Uid,
+    viaOccurrenceUid: Uid,
     atMs?: number
-  ): Promise<{ toStateUid: number; factUids: number[] }> {
+  ): Promise<{ toStateUid: Uid; factUids: Uid[] }> {
     const enter = await this.sdk.physicalObjectOps.enterState(poUid, toStateKindUid);
     const transition = await this.transitionState(
       fromStateUid,
@@ -343,12 +344,12 @@ export class StateOperations extends DomainOperations {
    * @param options.viaOccurrenceUid - UID of the occurrence that caused the exit
    *
    * @example
-   * await sdk.states.exitState(stateUid, { atMs: Date.now(), viaOccurrenceUid: 42 });
+   * await sdk.states.exitState(stateUid, { atMs: Date.now(), viaOccurrenceUid: '42' });
    */
   async exitState(
-    stateUid: number,
-    options?: { atMs?: number; viaOccurrenceUid?: number }
-  ): Promise<{ factUids: number[] }> {
+    stateUid: Uid,
+    options?: { atMs?: number; viaOccurrenceUid?: Uid }
+  ): Promise<{ factUids: Uid[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = {};
     if (options?.atMs != null) params.atMs = options.atMs;
@@ -377,7 +378,7 @@ export class StateOperations extends DomainOperations {
    * the 4872 actual extent), the period's 1281 due point, and that point's
    * 5025 value. Each is empty when there is no deadline.
    */
-  async getDeadline(stateUid: number): Promise<Deadline> {
+  async getDeadline(stateUid: Uid): Promise<Deadline> {
     const response = await this.portal.invokeMethod(this.userToken, stateUid, 'getDeadline', {});
     return {
       periods: returnedEntitiesOf(response, 'periods'),
@@ -393,7 +394,7 @@ export class StateOperations extends DomainOperations {
    *
    * @returns The created fact UID(s), and the new begin point's UID
    */
-  async reanchorBegin(stateUid: number, atMs: number): Promise<ReanchorResult> {
+  async reanchorBegin(stateUid: Uid, atMs: number): Promise<ReanchorResult> {
     return this.reanchor(stateUid, 'reanchorBegin', atMs);
   }
 
@@ -404,7 +405,7 @@ export class StateOperations extends DomainOperations {
    *
    * @returns The created fact UID(s), and the new end point's UID
    */
-  async reanchorEnd(stateUid: number, atMs: number): Promise<ReanchorResult> {
+  async reanchorEnd(stateUid: Uid, atMs: number): Promise<ReanchorResult> {
     return this.reanchor(stateUid, 'reanchorEnd', atMs);
   }
 
@@ -414,11 +415,11 @@ export class StateOperations extends DomainOperations {
    *
    * @returns The created fact UID(s), and the new point's UID
    */
-  async reanchorPoint(stateUid: number, atMs: number): Promise<ReanchorResult> {
+  async reanchorPoint(stateUid: Uid, atMs: number): Promise<ReanchorResult> {
     return this.reanchor(stateUid, 'reanchorPoint', atMs);
   }
 
-  private async reanchor(stateUid: number, methodName: string, atMs: number): Promise<ReanchorResult> {
+  private async reanchor(stateUid: Uid, methodName: string, atMs: number): Promise<ReanchorResult> {
     const result = await this.invokeWrite(stateUid, methodName, { atMs });
     return { factUids: result.createdFacts ?? [], pointUid: returnedUidOf(result, 'point') };
   }
@@ -432,9 +433,9 @@ export class StateOperations extends DomainOperations {
    * @returns Created fact UID(s)
    */
   async relateCause(
-    effectUid: number,
-    causeUid: number
-  ): Promise<{ factUids: number[] }> {
+    effectUid: Uid,
+    causeUid: Uid
+  ): Promise<{ factUids: Uid[] }> {
     const { token, collectionUid } = this.getMethodInvocationContext();
     const params: Record<string, unknown> = { causeUid };
 
@@ -459,7 +460,7 @@ export class StateOperations extends DomainOperations {
    * @param causeUid - UID of the cause to unlink
    * @returns The causal facts removed; empty when causeUid wasn't its cause
    */
-  async unrelateCause(effectUid: number, causeUid: number): Promise<RemoveResult> {
+  async unrelateCause(effectUid: Uid, causeUid: Uid): Promise<RemoveResult> {
     return this.invokeRemove(effectUid, 'unrelateCause', { causeUid }, causeUid);
   }
 
@@ -473,7 +474,7 @@ export class StateOperations extends DomainOperations {
    * @param uid - State or Occurrence UID
    * @returns Array of cause entities (states or occurrences)
    */
-  async getCauses(uid: number): Promise<EntityData[]> {
+  async getCauses(uid: Uid): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, uid, 'getCauses', {});
     return extractResolvedEntities(response);
@@ -491,7 +492,7 @@ export class StateOperations extends DomainOperations {
    * @param stateUid - UID of the state
    * @returns The physical object in this state, or null if none found
    */
-  async getStateOccupant(stateUid: number): Promise<EntityData | null> {
+  async getStateOccupant(stateUid: Uid): Promise<EntityData | null> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(token, stateUid, 'getStateOccupant', {});
     return extractSingleResolvedEntity(response);
@@ -503,7 +504,7 @@ export class StateOperations extends DomainOperations {
    * @param stateUid - UID of the state
    * @returns Array of successor state entities
    */
-  async getTransitionSuccessors(stateUid: number): Promise<EntityData[]> {
+  async getTransitionSuccessors(stateUid: Uid): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(
       token,
@@ -520,7 +521,7 @@ export class StateOperations extends DomainOperations {
    * @param stateUid - UID of the state
    * @returns Array of predecessor state entities
    */
-  async getTransitionPredecessors(stateUid: number): Promise<EntityData[]> {
+  async getTransitionPredecessors(stateUid: Uid): Promise<EntityData[]> {
     const { token } = this.getMethodInvocationContext();
     const response = await this.portal.invokeMethod(
       token,

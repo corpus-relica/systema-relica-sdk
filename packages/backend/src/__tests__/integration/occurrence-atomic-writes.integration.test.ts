@@ -1,3 +1,4 @@
+import { isUid } from '@corpus-relica/sdk-protocol';
 /**
  * Integration Tests: Atomic Occurrence Writes + Dual-Perspective Involvement (#162)
  *
@@ -31,17 +32,18 @@ import {
   createIntegrationTestSdk,
   TestEntitySpec,
 } from './test-setup';
+import type { Uid } from '@corpus-relica/sdk-protocol';
 
 // Involvement subtypes: subtypes of 4767 "involvement in an occurrence".
 // (5478 is a physical-object-to-physical-object relation and 5479 the
 // role "counterpart"; neither is an involvement.)
-const INVOLVEMENT_AS_CONCERNED = 4760;
-const INVOLVEMENT_AS_INPUT = 4785;
+const INVOLVEMENT_AS_CONCERNED = '4760';
+const INVOLVEMENT_AS_INPUT = '4785';
 
 describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
-  const testEntityUids: number[] = [];
+  const testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
@@ -63,7 +65,7 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
       const name = `test-atomic-occ-${Date.now()}`;
       const uid = await sdk.occurrences.createOccurrence(name);
 
-      expect(uid).toBeGreaterThan(0);
+      expect(isUid(uid)).toBe(true);
       testEntityUids.push(uid);
 
       const occ = await sdk.get(uid);
@@ -91,10 +93,10 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
       // deleted pull-update-persist plumbing. If updatePeriod were still
       // in-path, factUids would not be populated this way.
       expect(result.factUids).toBeDefined();
-      expect(result.factUids.length).toBeGreaterThan(0);
+      expect(isUid(result.factUids.length)).toBe(true);
 
       const period = await sdk.occurrences.getPeriod(occUid);
-      expect(period.length).toBeGreaterThan(0);
+      expect(isUid(period.length)).toBe(true);
     }, 20000);
   });
 
@@ -109,7 +111,7 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
       const result = await sdk.occurrences.setOccurrencePoint(occUid, atMs);
 
       expect(result.factUids).toBeDefined();
-      expect(result.factUids.length).toBeGreaterThan(0);
+      expect(isUid(result.factUids.length)).toBe(true);
 
       // Point-anchored occurrence should discriminate: getPoint returns
       // hydrated entities, getPeriod returns empty (4800 ≠ 4872).
@@ -137,7 +139,7 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
       testEntityUids.push(occUid);
 
       const { factUids } = await sdk.occurrences.addParticipant(occUid, personUid);
-      expect(factUids.length).toBeGreaterThan(0);
+      expect(isUid(factUids.length)).toBe(true);
 
       const beforeRemove = await sdk.occurrences.getParticipants(occUid);
       expect(beforeRemove.map((p) => p._uid)).toContain(personUid);
@@ -171,7 +173,7 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
 
       // addInvolvement is an occurrence method only (systema-relica#1302)
       const result = await sdk.occurrences.addInvolvement(occUid, poUid, IS_INVOLVED_IN);
-      expect(result.factUids.length).toBeGreaterThan(0);
+      expect(isUid(result.factUids.length)).toBe(true);
 
       const forward = await sdk.occurrences.getInvolvements(occUid, IS_INVOLVED_IN);
       expect(forward.map((e) => e._uid)).toContain(poUid);

@@ -7,6 +7,7 @@
 import { EntityData, EntityQuery } from './types';
 import { EntityCommand, EntityCommandType, CommandResult } from './commands';
 import { EntityEvent } from './events';
+import type { Uid } from './uid';
 
 /**
  * Backend SDK interface (Producer)
@@ -15,12 +16,12 @@ import { EntityEvent } from './events';
  */
 export interface EntityProducer {
   // Query operations
-  get(uid: number): Promise<EntityData>;
+  get(uid: Uid): Promise<EntityData>;
   getByKind(query: EntityQuery): Promise<EntityData[]>;
 
   // Write operations
-  create(kindUid: number, data: any): Promise<EntityData>;
-  delete(uid: number | number[]): Promise<void>;
+  create(kindUid: Uid, data: any): Promise<EntityData>;
+  delete(uid: Uid | Uid[]): Promise<void>;
 
   // Command execution: `data` is the command's `CommandResultData` entry
   execute<T extends EntityCommandType>(
@@ -30,8 +31,8 @@ export interface EntityProducer {
   executeBatch(commands: EntityCommand[], context?: ExecutionContext): Promise<CommandResult[]>;
 
   // Real-time subscriptions
-  subscribe(entityUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn;
-  subscribeToKind(kindUid: number, callback: (event: EntityEvent) => void): UnsubscribeFn;
+  subscribe(entityUid: Uid, callback: (event: EntityEvent) => void): UnsubscribeFn;
+  subscribeToKind(kindUid: Uid, callback: (event: EntityEvent) => void): UnsubscribeFn;
 }
 
 /**
@@ -41,12 +42,12 @@ export interface EntityProducer {
  */
 export interface EntityConsumer {
   // Get rich entity objects
-  get(uid: number): Promise<any>; // Returns SemanticEntity
-  getByKind(kindUid: number): Promise<any[]>; // Returns SemanticEntity[]
+  get(uid: Uid): Promise<any>; // Returns SemanticEntity
+  getByKind(kindUid: Uid): Promise<any[]>; // Returns SemanticEntity[]
 
   // Create/delete
-  create(kindUid: number, data: any): Promise<any>; // Returns SemanticEntity
-  delete(uid: number | number[]): Promise<void>;
+  create(kindUid: Uid, data: any): Promise<any>; // Returns SemanticEntity
+  delete(uid: Uid | Uid[]): Promise<void>;
 
   // Real-time updates
   onEntityUpdate(callback: (entity: any) => void): UnsubscribeFn;
@@ -78,7 +79,7 @@ export type UnsubscribeFn = () => void;
 export interface CacheAdapter {
   get(key: string): Promise<EntityData | null>;
   set(key: string, value: EntityData, ttl?: number): Promise<void>;
-  invalidate(entityUid: number): Promise<void>;
+  invalidate(entityUid: Uid): Promise<void>;
   clear(): Promise<void>;
 }
 

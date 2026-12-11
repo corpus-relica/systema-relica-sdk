@@ -49,8 +49,8 @@ describe('unwrapPortalBody', () => {
   });
 
   it.each([
-    ['a body with success but no data (model pull)', { success: true, result: { _uid: 1 } }],
-    ['a bare array (collections)', [{ uid: 1, isOwned: true }]],
+    ['a body with success but no data (model pull)', { success: true, result: { _uid: '1' } }],
+    ['a bare array (collections)', [{ uid: '1', isOwned: true }]],
     ['a raw object (search)', { hits: [], retrieval: { vectors: 'used' } }],
     ['a method invoke result', { type: 'resolved', entities: [], raw: { createdFacts: [] } }],
   ])('passes %s through', (_label, body) => {
@@ -67,12 +67,12 @@ describe('PortalClient routes through the envelope', () => {
   it('answers query facts at data.facts, one level', async () => {
     mockPost.mockResolvedValueOnce({
       status: 201,
-      data: { success: true, data: { facts: [{ fact_uid: 1 }], totalCount: 1 } },
+      data: { success: true, data: { facts: [{ fact_uid: '1' }], totalCount: 1 } },
     });
 
     const response = await makeClient().queryExecute(TOKEN, '?1 > 1146 > 730044');
 
-    expect(response).toEqual({ success: true, data: { facts: [{ fact_uid: 1 }], totalCount: 1 } });
+    expect(response).toEqual({ success: true, data: { facts: [{ fact_uid: '1' }], totalCount: 1 } });
   });
 
   it('answers a refused query as a failure, not an empty success', async () => {
@@ -104,11 +104,11 @@ describe('PortalClient routes through the envelope', () => {
   it('proxyRequest answers an enveloped payload at data', async () => {
     mockGet.mockResolvedValueOnce({
       status: 200,
-      data: { success: true, data: { entityUid: 730044, methods: [] } },
+      data: { success: true, data: { entityUid: '730044', methods: [] } },
     });
 
     const response = await makeClient().proxyRequest('GET', '/method/list/730044', TOKEN);
 
-    expect(response.data).toEqual({ entityUid: 730044, methods: [] });
+    expect(response.data).toEqual({ entityUid: '730044', methods: [] });
   });
 });

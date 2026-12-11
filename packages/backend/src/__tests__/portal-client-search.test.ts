@@ -35,9 +35,9 @@ describe('searchParamsOf', () => {
   it('sends the filter as JSON and every other option by its Portal name', () => {
     const params = new URLSearchParams(
       searchParamsOf('pump', {
-        filter: { type: 'individuals-of', uid: 730044, exclude: [4], withoutValues: true },
-        valuesOf: 5,
-        collectionUid: 0,
+        filter: { type: 'individuals-of', uid: '730044', exclude: ['4'], withoutValues: true },
+        valuesOf: '5',
+        collectionUid: '1000000007',
         limit: 3,
         vectors: false,
       })
@@ -45,12 +45,12 @@ describe('searchParamsOf', () => {
 
     expect(JSON.parse(params.get('filter')!)).toEqual({
       type: 'individuals-of',
-      uid: 730044,
-      exclude: [4],
+      uid: '730044',
+      exclude: ['4'],
       withoutValues: true,
     });
     expect(params.get('valuesOf')).toBe('5');
-    expect(params.get('collectionUID')).toBe('0');
+    expect(params.get('collectionUID')).toBe('1000000007');
     expect(params.get('limit')).toBe('3');
     expect(params.get('vectors')).toBe('false');
     expect(params.has('kindUID')).toBe(false);
@@ -61,7 +61,7 @@ describe('PortalClient.search', () => {
   beforeEach(() => mockGet.mockReset());
 
   it('answers the bare { hits, retrieval } body', async () => {
-    const result = { hits: [{ uid: 1, name: 'pump' }], retrieval: { vectors: 'used' } };
+    const result = { hits: [{ uid: '1', name: 'pump' }], retrieval: { vectors: 'used' } };
     mockGet.mockResolvedValueOnce({ status: 200, data: result });
 
     await expect(makeClient().search(TOKEN, 'pump', { limit: 1 })).resolves.toEqual(result);
@@ -75,7 +75,7 @@ describe('PortalClient.search', () => {
     });
 
     const failure = await makeClient()
-      .search(TOKEN, 'pump', { collectionUid: 9 })
+      .search(TOKEN, 'pump', { collectionUid: '9' })
       .catch((e) => e);
 
     expect(failure).toBeInstanceOf(PortalRequestError);
