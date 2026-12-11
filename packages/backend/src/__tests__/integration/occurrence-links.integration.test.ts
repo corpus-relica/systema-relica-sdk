@@ -90,7 +90,8 @@ describe('Occurrence links integration (#185)', () => {
     testEntityUids.push(period);
     expect(isUid(period)).toBe(true);
     expect((await sdk.occurrences.closePeriod(period, 1791953600000)).factUids.length).toBeGreaterThan(0);
-    expect((await sdk.occurrences.closePeriod(period, 1791957200000)).factUids).toEqual([]);
+    // A second end is refused, and the first one stays (the platform's #1349)
+    await expect(sdk.occurrences.closePeriod(period, 1791957200000)).rejects.toThrow(/already ends at/);
   }, 60000);
 
   test('reanchorBegin moves a state\'s begin; a state without one is left alone', async () => {
@@ -105,7 +106,7 @@ describe('Occurrence links integration (#185)', () => {
 
     const moved = await sdk.states.reanchorBegin(timed.stateUid, 1791946400000);
     expect(isUid(moved.pointUid)).toBe(true);
-    expect(isUid(moved.factUids.length)).toBe(true);
+    expect(moved.factUids.length).toBeGreaterThan(0);
 
     const skipped = await sdk.states.reanchorBegin(untimed.stateUid, 1791946400000);
     expect(skipped).toEqual({ factUids: [], pointUid: undefined });

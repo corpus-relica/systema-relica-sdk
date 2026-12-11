@@ -283,9 +283,10 @@ export class OccurrenceOperations extends DomainOperations {
 
   /**
    * End an open period at `endMs`. A period that already has an end is
-   * left as it is: nothing is written.
+   * refused: the call throws a `MethodInvokeError` ("… already ends at
+   * <ISO time>. reanchorEnd moves an end.") and nothing is written.
    *
-   * @returns The created fact UID(s); none when it was already closed
+   * @returns The created fact UID(s)
    */
   async closePeriod(periodUid: Uid, endMs: number): Promise<WriteResult> {
     const result = await this.invokeWrite(periodUid, 'closePeriod', { endMs });
