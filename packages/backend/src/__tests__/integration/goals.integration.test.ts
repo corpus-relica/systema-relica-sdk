@@ -78,7 +78,7 @@ describe('Goals integration (#204)', () => {
   test('getGoalsAbout answers the goal with its status', async () => {
     const goals = await sdk.goals.getGoalsAbout(subjectUid);
 
-    expect(goals).toEqual([{ uid: goalUid, name: `test be debt-free ${suffix}`, intentionUid: expect.any(Number), status: 'active' }]);
+    expect(goals).toEqual([{ uid: goalUid, name: `test be debt-free ${suffix}`, intentionUid: expect.any(String), status: 'active' }]);
   }, 30000);
 
   test('fulfill, abandon and reactivate move the status, and a repeat writes nothing', async () => {

@@ -259,7 +259,7 @@ unsubscribe();
 
 ```typescript
 // Attempt invalid operation
-const invalidUid = 999999;
+const invalidUid = '999999';
 
 await expect(
   sdk.physicalObjectOps.connect(tableUid, invalidUid)

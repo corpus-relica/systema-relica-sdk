@@ -93,10 +93,10 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
       // deleted pull-update-persist plumbing. If updatePeriod were still
       // in-path, factUids would not be populated this way.
       expect(result.factUids).toBeDefined();
-      expect(isUid(result.factUids.length)).toBe(true);
+      expect(result.factUids.length).toBeGreaterThan(0);
 
       const period = await sdk.occurrences.getPeriod(occUid);
-      expect(isUid(period.length)).toBe(true);
+      expect(period.length).toBeGreaterThan(0);
     }, 20000);
   });
 
@@ -111,7 +111,7 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
       const result = await sdk.occurrences.setOccurrencePoint(occUid, atMs);
 
       expect(result.factUids).toBeDefined();
-      expect(isUid(result.factUids.length)).toBe(true);
+      expect(result.factUids.length).toBeGreaterThan(0);
 
       // Point-anchored occurrence should discriminate: getPoint returns
       // hydrated entities, getPeriod returns empty (4800 ≠ 4872).
@@ -139,7 +139,7 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
       testEntityUids.push(occUid);
 
       const { factUids } = await sdk.occurrences.addParticipant(occUid, personUid);
-      expect(isUid(factUids.length)).toBe(true);
+      expect(factUids.length).toBeGreaterThan(0);
 
       const beforeRemove = await sdk.occurrences.getParticipants(occUid);
       expect(beforeRemove.map((p) => p._uid)).toContain(personUid);
@@ -173,7 +173,7 @@ describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
 
       // addInvolvement is an occurrence method only (systema-relica#1302)
       const result = await sdk.occurrences.addInvolvement(occUid, poUid, IS_INVOLVED_IN);
-      expect(isUid(result.factUids.length)).toBe(true);
+      expect(result.factUids.length).toBeGreaterThan(0);
 
       const forward = await sdk.occurrences.getInvolvements(occUid, IS_INVOLVED_IN);
       expect(forward.map((e) => e._uid)).toContain(poUid);

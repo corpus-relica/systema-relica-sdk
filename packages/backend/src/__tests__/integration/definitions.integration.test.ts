@@ -60,7 +60,7 @@ describe('Definitions integration (#185)', () => {
 
     const added = await sdk.definitions.addAlias(uid, `test-synonym-${suffix}`, SYNONYM);
 
-    expect(isUid(added.factUids.length)).toBe(true);
+    expect(added.factUids.length).toBeGreaterThan(0);
   }, 30000);
 
   test('reclassify moves an individual to another kind', async () => {
@@ -68,7 +68,7 @@ describe('Definitions integration (#185)', () => {
 
     const moved = await sdk.definitions.reclassify(uid, QuintessentialTypes.PHYSICAL_OBJECT, COOLING_TOWER);
 
-    expect(isUid(moved.factUids.length)).toBe(true);
+    expect(moved.factUids.length).toBeGreaterThan(0);
     const thing = await sdk.get(uid);
     expect(thing._taxonomy).toContain(COOLING_TOWER);
   }, 30000);

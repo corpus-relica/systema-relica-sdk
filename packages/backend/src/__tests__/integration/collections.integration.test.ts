@@ -44,7 +44,7 @@ describe('Collections integration (#185)', () => {
     for (const c of collections) {
       expect(c).toEqual(
         expect.objectContaining({
-          uid: expect.any(Number),
+          uid: expect.any(String),
           isOwned: expect.any(Boolean),
           isDefault: expect.any(Boolean),
           isPublic: expect.any(Boolean),
@@ -89,6 +89,6 @@ describe('Collections integration (#185)', () => {
     const failure = await sdk.collections.drop('999999999').catch((e) => e);
 
     expect(failure).toBeInstanceOf(PortalRequestError);
-    expect(['403', '404']).toContain(failure.statusCode);
+    expect([403, 404]).toContain(failure.statusCode);
   }, 15000);
 });

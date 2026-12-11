@@ -27,7 +27,7 @@ describe('Search integration (#185)', () => {
     expect(hits.length).toBeLessThanOrEqual(5);
     expect(new Set(hits.map((h) => h.uid)).size).toBe(hits.length);
     expect(hits[0]).toEqual(
-      expect.objectContaining({ uid: expect.any(Number), matchedName: expect.any(String), parents: expect.any(Array) })
+      expect.objectContaining({ uid: expect.any(String), matchedName: expect.any(String), parents: expect.any(Array) })
     );
     expect(retrieval.vectors).toBe('skipped');
   }, 30000);

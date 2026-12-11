@@ -50,7 +50,7 @@ describe('Physical Object Error Handling Integration Tests', () => {
 
   describe('Invalid UID Errors', () => {
     test('should handle connection to non-existent entity', async () => {
-      const invalidUid = 999999;
+      const invalidUid = '999999';
 
       // TODO: Implement test for invalid UID
       // Expectations:
@@ -81,7 +81,7 @@ describe('Physical Object Error Handling Integration Tests', () => {
 
   describe('Missing Entity Errors', () => {
     test('should return 404/not found for missing entity', async () => {
-      const missingUid = 888888;
+      const missingUid = '888888';
 
       // TODO: Test Portal 404 error handling
       expect(missingUid).toBe('888888');

@@ -120,7 +120,7 @@ describe('State Lifecycle Integration Tests', () => {
 
       expect(isUid(result.stateUid)).toBe(true);
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(isUid(result.factUids.length)).toBe(true);
+      expect(result.factUids.length).toBeGreaterThan(0);
 
       openStateUid = result.stateUid;
       testEntityUids.push(openStateUid);
@@ -193,7 +193,7 @@ describe('State Lifecycle Integration Tests', () => {
       const stateUid = await freshState();
       const result = await sdk.states.exitState(stateUid, { atMs: Date.now() });
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(isUid(result.factUids.length)).toBe(true);
+      expect(result.factUids.length).toBeGreaterThan(0);
     }, 30000);
 
     test('exitState with viaOccurrenceUid only succeeds and creates facts', async () => {
@@ -202,7 +202,7 @@ describe('State Lifecycle Integration Tests', () => {
         viaOccurrenceUid: occurrenceUid,
       });
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(isUid(result.factUids.length)).toBe(true);
+      expect(result.factUids.length).toBeGreaterThan(0);
     }, 30000);
 
     test('exitState with both atMs and viaOccurrenceUid succeeds', async () => {
@@ -212,7 +212,7 @@ describe('State Lifecycle Integration Tests', () => {
         viaOccurrenceUid: occurrenceUid,
       });
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(isUid(result.factUids.length)).toBe(true);
+      expect(result.factUids.length).toBeGreaterThan(0);
     }, 30000);
   });
 
@@ -223,7 +223,7 @@ describe('State Lifecycle Integration Tests', () => {
         Date.now()
       );
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(isUid(result.factUids.length)).toBe(true);
+      expect(result.factUids.length).toBeGreaterThan(0);
     }, 30000);
 
     test('setOccurrenceEnd works on an Occurrence UID', async () => {
@@ -232,7 +232,7 @@ describe('State Lifecycle Integration Tests', () => {
         Date.now() + 1000
       );
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(isUid(result.factUids.length)).toBe(true);
+      expect(result.factUids.length).toBeGreaterThan(0);
     }, 30000);
 
     test('setOccurrenceBegin works on a State UID (dual-mount)', async () => {
@@ -244,7 +244,7 @@ describe('State Lifecycle Integration Tests', () => {
 
       const result = await sdk.occurrences.setOccurrenceBegin(stateUid, Date.now());
       expect(Array.isArray(result.factUids)).toBe(true);
-      expect(isUid(result.factUids.length)).toBe(true);
+      expect(result.factUids.length).toBeGreaterThan(0);
     }, 30000);
   });
 });

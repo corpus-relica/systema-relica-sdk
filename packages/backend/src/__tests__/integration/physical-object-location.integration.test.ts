@@ -41,12 +41,16 @@ describe('Physical Object Location Integration Tests', () => {
     const testSdk = createIntegrationTestSdk(loginResponse.access_token);
     sdk = testSdk.sdk;
 
-    // 3. Create test entities (rooms and furniture)
+    // 3. Create test entities (two places and furniture). On Gellish 2020 only
+    //    a material (160177) may play "reference location", the place side of
+    //    "is located in" (5138), so a bare physical object can't be one. A
+    //    building (40018) is a material; a room (40165) isn't, so the places
+    //    are buildings, kept under the names the tests use.
     const entitySpecs: TestEntitySpec[] = [
-      { kind: '730044', name: 'test-room-001' },
+      { kind: '40018', name: 'test-room-001' },
       { kind: '730044', name: 'test-table-001' },
       { kind: '730044', name: 'test-chair-001' },
-      { kind: '730044', name: 'test-room-002' },
+      { kind: '40018', name: 'test-room-002' },
     ];
 
     const entities = await createTestEntities(portalClient, entitySpecs);

@@ -138,7 +138,7 @@ describe('Temporocausal Reads Integration Tests (#161)', () => {
     test('relateCause + getCauses round-trip on an occurrence', async () => {
       // Make the closing event a cause of the closed state, then read it back.
       const relate = await sdk.states.relateCause(closedStateUid, closingEventUid);
-      expect(isUid(relate.factUids.length)).toBe(true);
+      expect(relate.factUids.length).toBeGreaterThan(0);
 
       const causes = await sdk.states.getCauses(closedStateUid);
       const causeUids = causes.map((c) => c._uid);
@@ -186,7 +186,7 @@ describe('Temporocausal Reads Integration Tests (#161)', () => {
       // (period via 4872). Multi-hop fan-out should hydrate at least the period
       // entity and its endpoints.
       expect(Array.isArray(period)).toBe(true);
-      expect(isUid(period.length)).toBe(true);
+      expect(period.length).toBeGreaterThan(0);
     }, 30000);
 
     test('returns empty array for an unanchored occurrence', async () => {

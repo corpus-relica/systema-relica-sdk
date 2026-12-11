@@ -97,7 +97,7 @@ describe('Physical Object Integration Smoke Test', () => {
 
     expect(deleteResponse.success).toBe(true);
     expect(deleteResponse.deletedUids).toBeDefined();
-    expect(isUid(deleteResponse.deletedUids.length)).toBe(true);
+    expect(deleteResponse.deletedUids.length).toBeGreaterThan(0);
     expect(deleteResponse.deletedUids).toContain(createdEntityUid);
 
     console.log(`✓ Delete successful: Removed entity ${createdEntityUid}`);
