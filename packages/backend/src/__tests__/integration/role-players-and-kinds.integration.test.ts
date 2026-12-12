@@ -16,6 +16,8 @@ import {
   createPortalTestClient,
   cleanupTestEntities,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 
 const PLACE = '551215';
@@ -23,14 +25,14 @@ const REFERENCE_LOCATION = '5137';
 const MATERIAL = '160177';
 const AREA = '730020';
 
-describe('Role players and kinds under a supertype integration (#202)', () => {
+describeIntegration('Role players and kinds under a supertype integration (#202)', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
   const made: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({ username: 'HugoEbris', password: '***REMOVED***' });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
     sdk = createIntegrationTestSdk(loginResponse.access_token).sdk;
   }, 30000);

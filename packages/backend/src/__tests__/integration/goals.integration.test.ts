@@ -15,10 +15,12 @@ import {
   createPortalTestClient,
   cleanupTestEntities,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
-describe('Goals integration (#204)', () => {
+describeIntegration('Goals integration (#204)', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
   const made: Uid[] = [];
@@ -29,7 +31,7 @@ describe('Goals integration (#204)', () => {
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({ username: 'HugoEbris', password: '***REMOVED***' });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
     sdk = createIntegrationTestSdk(loginResponse.access_token).sdk;
 

@@ -43,29 +43,21 @@ npm run start:dev
 
 ### Environment Variables
 
-Configure Portal connection:
+The integration tests read the Portal URL and a test account from three
+environment variables, with no built-in values. When any of them is
+missing, every integration suite is skipped (`describeIntegration`), so
+`yarn test` passes with no Portal running.
 
 ```bash
 export PORTAL_API_URL=http://localhost:2204
-export TEST_USER_USERNAME=HugoEbris
-export TEST_USER_PASSWORD=***REMOVED***
+export TEST_USER_USERNAME=<an account on that Portal>
+export TEST_USER_PASSWORD=<its password>
 ```
 
-Or create `.env.test` in backend package:
+### Test User
 
-```
-PORTAL_API_URL=http://localhost:2204
-TEST_USER_USERNAME=HugoEbris
-TEST_USER_PASSWORD=***REMOVED***
-```
-
-### Test User Credentials
-
-Integration tests authenticate as:
-- **Username:** `HugoEbris`
-- **Password:** `***REMOVED***`
-
-This user must exist in Portal and have permissions to create/delete entities.
+Use an account made for testing on your own Portal, never a shared one.
+It must be able to create and delete entities.
 
 ## Running Integration Tests
 
@@ -97,17 +89,14 @@ Every integration test follows this pattern:
 ```typescript
 import { PortalAPITestClient, createPortalTestClient, createTestEntities, cleanupTestEntities } from './test-setup';
 
-describe('Physical Object Integration', () => {
+describeIntegration('Physical Object Integration', () => {
   let portalClient: PortalAPITestClient;
   let testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     // 1. Login to Portal
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***'
-    });
+    const loginResponse = await portalClient.login(testCredentials());
 
     // 2. Create test entities via scaffold + persist
     const entities = await createTestEntities(portalClient, [
@@ -141,10 +130,7 @@ describe('Physical Object Integration', () => {
 ### Authentication
 
 ```typescript
-const loginResponse = await portalClient.login({
-  username: 'HugoEbris',
-  password: '***REMOVED***'
-});
+const loginResponse = await portalClient.login(testCredentials());
 
 // Response:
 {
@@ -152,8 +138,8 @@ const loginResponse = await portalClient.login({
   access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   user: {
     id: 114,
-    username: "HugoEbris",
-    email: "admin@admin.net",
+    username: "ada",
+    email: "ada@example.org",
     is_admin: false
   }
 }
@@ -442,7 +428,7 @@ Set in CI pipeline:
 ```yaml
 env:
   PORTAL_API_URL: http://portal-test-instance:2204
-  TEST_USER_USERNAME: HugoEbris
+  TEST_USER_USERNAME: ${{ secrets.TEST_USER_USERNAME }}
   TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
 ```
 

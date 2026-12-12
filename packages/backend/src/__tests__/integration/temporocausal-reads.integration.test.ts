@@ -40,6 +40,8 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
   TestEntitySpec,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
@@ -61,7 +63,7 @@ async function createStateKind(
   return result.entityUid;
 }
 
-describe('Temporocausal Reads Integration Tests (#161)', () => {
+describeIntegration('Temporocausal Reads Integration Tests (#161)', () => {
   let portalClient: PortalAPITestClient;
   let rawPortal: PortalClient;
   let token: string;
@@ -77,10 +79,7 @@ describe('Temporocausal Reads Integration Tests (#161)', () => {
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
     token = loginResponse.access_token;
 

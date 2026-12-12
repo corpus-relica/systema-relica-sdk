@@ -18,6 +18,8 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
   TestEntitySpec,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
@@ -30,7 +32,7 @@ const HEIGHT_ASPECT_KIND = '550465';
 // Unit of measure UIDs
 const CM_UNIT = '570399';
 
-describe('Physical Object Aspect Integration Tests', () => {
+describeIntegration('Physical Object Aspect Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
   let testEntityUids: Uid[] = [];
@@ -39,10 +41,7 @@ describe('Physical Object Aspect Integration Tests', () => {
   beforeAll(async () => {
     // 1. Login to Portal
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
 
     expect(loginResponse.success).toBe(true);
     expect(loginResponse.access_token).toBeDefined();

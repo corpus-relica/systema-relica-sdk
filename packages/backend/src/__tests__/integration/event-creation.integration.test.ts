@@ -16,22 +16,21 @@ import {
   createIntegrationTestSdk,
   createTestEntities,
   cleanupTestEntities,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK } from '../../core/backend-sdk';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
-describe('Event Creation Integration Tests', () => {
+describeIntegration('Event Creation Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
   const testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
 
     const { sdk: testSdk } = createIntegrationTestSdk(loginResponse.access_token);

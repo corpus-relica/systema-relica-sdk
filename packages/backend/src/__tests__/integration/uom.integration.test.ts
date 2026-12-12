@@ -9,19 +9,18 @@ import {
   IntegrationTestClient,
   createPortalTestClient,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 
-describe('UOM Integration Tests', () => {
+describeIntegration('UOM Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let token: string;
 
   beforeAll(async () => {
     // Login to Portal
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: process.env.TEST_USER_USERNAME || 'HugoEbris',
-      password: process.env.TEST_USER_PASSWORD || '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
 
     expect(loginResponse.success).toBe(true);
     token = loginResponse.access_token;

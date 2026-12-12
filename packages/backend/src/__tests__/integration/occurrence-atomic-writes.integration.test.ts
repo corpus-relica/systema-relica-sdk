@@ -31,6 +31,8 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
   TestEntitySpec,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
@@ -40,17 +42,14 @@ import type { Uid } from '@corpus-relica/sdk-protocol';
 const INVOLVEMENT_AS_CONCERNED = '4760';
 const INVOLVEMENT_AS_INPUT = '4785';
 
-describe('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
+describeIntegration('Atomic Occurrence Writes + Involvement Integration (#162)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
   const testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
     const { sdk: testSdk } = createIntegrationTestSdk(loginResponse.access_token);
     sdk = testSdk;

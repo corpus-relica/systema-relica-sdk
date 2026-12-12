@@ -9,10 +9,12 @@ import { isUid } from '@corpus-relica/sdk-protocol';
 import {
   IntegrationTestClient,
   createPortalTestClient,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
-describe('Physical Object Integration Smoke Test', () => {
+describeIntegration('Physical Object Integration Smoke Test', () => {
   let portalClient: IntegrationTestClient;
   let createdEntityUid: Uid | null = null;
 
@@ -31,15 +33,12 @@ describe('Physical Object Integration Smoke Test', () => {
   it('should successfully login to Portal', async () => {
     portalClient = createPortalTestClient();
 
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
 
     expect(loginResponse.success).toBe(true);
     expect(loginResponse.access_token).toBeDefined();
     expect(loginResponse.user).toBeDefined();
-    expect(loginResponse.user.username).toBe('HugoEbris');
+    expect(loginResponse.user.username).toBe(testCredentials().username);
 
     console.log('✓ Login successful');
   }, 5000);

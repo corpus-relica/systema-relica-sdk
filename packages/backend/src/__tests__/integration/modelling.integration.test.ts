@@ -7,18 +7,18 @@
 
 import { IBackendSDK } from '../../core/backend-sdk';
 import { ModellingPayload } from '@corpus-relica/sdk-protocol';
-import { createPortalTestClient, createIntegrationTestSdk } from './test-setup';
+import { createPortalTestClient, createIntegrationTestSdk, describeIntegration, testCredentials } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
 const PHYSICAL_OBJECT = '730044';
 
-describe('Modelling integration (#185)', () => {
+describeIntegration('Modelling integration (#185)', () => {
   let sdk: IBackendSDK;
   let collectionUid: Uid | undefined;
 
   beforeAll(async () => {
     const portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({ username: 'HugoEbris', password: '***REMOVED***' });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
     sdk = createIntegrationTestSdk(loginResponse.access_token).sdk;
   }, 10000);

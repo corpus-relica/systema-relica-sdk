@@ -14,9 +14,42 @@ import {
 } from '@corpus-relica/sdk-protocol';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
-const PORTAL_API_URL = process.env.PORTAL_API_URL || 'http://localhost:2204';
-const TEST_USERNAME = process.env.TEST_USER_USERNAME || 'HugoEbris';
-const TEST_PASSWORD = process.env.TEST_USER_PASSWORD || '***REMOVED***';
+const PORTAL_API_URL = process.env.PORTAL_API_URL;
+const TEST_USERNAME = process.env.TEST_USER_USERNAME;
+const TEST_PASSWORD = process.env.TEST_USER_PASSWORD;
+
+/**
+ * True when PORTAL_API_URL, TEST_USER_USERNAME and TEST_USER_PASSWORD are
+ * all set. The integration suites run only then; without them they are
+ * skipped, so `yarn test` passes with no Portal to talk to.
+ */
+export const hasIntegrationEnv = !!(PORTAL_API_URL && TEST_USERNAME && TEST_PASSWORD);
+
+/**
+ * `describe` when the integration environment is set, else `describe.skip`.
+ */
+export const describeIntegration = hasIntegrationEnv ? describe : describe.skip;
+
+/**
+ * The Portal URL and test account, read from the environment. Throws when
+ * any of the three variables is missing; no value is ever built in.
+ */
+export function integrationEnv(): { portalApiUrl: string; username: string; password: string } {
+  if (!PORTAL_API_URL || !TEST_USERNAME || !TEST_PASSWORD) {
+    throw new Error(
+      'Set PORTAL_API_URL, TEST_USER_USERNAME and TEST_USER_PASSWORD to run the integration tests'
+    );
+  }
+  return { portalApiUrl: PORTAL_API_URL, username: TEST_USERNAME, password: TEST_PASSWORD };
+}
+
+/**
+ * The test account's login, from TEST_USER_USERNAME and TEST_USER_PASSWORD.
+ */
+export function testCredentials(): { username: string; password: string } {
+  const { username, password } = integrationEnv();
+  return { username, password };
+}
 
 /**
  * Integration test Portal client wrapper
@@ -27,7 +60,7 @@ export class IntegrationTestClient {
   private client: PortalClient;
   private token: string | null = null;
 
-  constructor(baseUrl: string = PORTAL_API_URL) {
+  constructor(baseUrl: string = integrationEnv().portalApiUrl) {
     this.client = new PortalClient({ baseUrl });
   }
 
@@ -402,7 +435,7 @@ export function createIntegrationTestSdk(token: string): {
   pubsub: TestPubSubAdapter;
 } {
   const portalClient = new PortalClient({
-    baseUrl: PORTAL_API_URL,
+    baseUrl: integrationEnv().portalApiUrl,
   });
 
   const cache = new TestCacheAdapter();
@@ -488,10 +521,7 @@ export function createEventCollector() {
 export async function loginToPortal(): Promise<IntegrationTestClient> {
   const portalClient = createPortalTestClient();
 
-  await portalClient.login({
-    username: TEST_USERNAME,
-    password: TEST_PASSWORD,
-  });
+  await portalClient.login(testCredentials());
 
   return portalClient;
 }

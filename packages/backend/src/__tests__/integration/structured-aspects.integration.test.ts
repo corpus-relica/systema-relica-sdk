@@ -18,6 +18,8 @@ import {
   createTestEntities,
   cleanupTestEntities,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
@@ -27,7 +29,7 @@ const WIDTH_KIND_UID = '550464';    // "width" / "breadth" — quantified aspect
 const HEIGHT_KIND_UID = '550465';   // "height" — quantified aspect kind
 const CM_UNIT = '570399';           // centimeter UOM
 
-describe('getAspectsStructured Integration Tests', () => {
+describeIntegration('getAspectsStructured Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
   let testEntityUids: Uid[] = [];
@@ -36,10 +38,7 @@ describe('getAspectsStructured Integration Tests', () => {
   beforeAll(async () => {
     // Login
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
 
     // Create SDK

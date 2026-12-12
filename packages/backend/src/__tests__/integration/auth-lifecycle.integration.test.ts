@@ -8,15 +8,17 @@ import { BackendAuthError, RelicaBackendSDK } from '../../core/backend-sdk';
  *
  * Required env:
  * - RUN_AUTH_LIFECYCLE_INTEGRATION=1
+ * - PORTAL_API_URL
  * - TEST_USER_USERNAME
  * - TEST_USER_PASSWORD
  */
-const PORTAL_API_URL = process.env.PORTAL_API_URL || 'http://localhost:2204';
+const PORTAL_API_URL = process.env.PORTAL_API_URL;
 const TEST_USERNAME = process.env.TEST_USER_USERNAME;
 const TEST_PASSWORD = process.env.TEST_USER_PASSWORD;
 const RUN_AUTH_LIFECYCLE_INTEGRATION = process.env.RUN_AUTH_LIFECYCLE_INTEGRATION === '1';
 
 const shouldRunAuthLifecycleIntegration = RUN_AUTH_LIFECYCLE_INTEGRATION
+  && !!PORTAL_API_URL
   && !!TEST_USERNAME
   && !!TEST_PASSWORD;
 
@@ -26,7 +28,7 @@ const shouldRunAuthLifecycleIntegration = RUN_AUTH_LIFECYCLE_INTEGRATION
     let sdk: RelicaBackendSDK;
 
     beforeAll(async () => {
-      const portalClient = new PortalClient({ baseUrl: PORTAL_API_URL });
+      const portalClient = new PortalClient({ baseUrl: PORTAL_API_URL! });
       const health = await portalClient.checkHealth();
       if (!health.success) {
         throw new Error(`Portal health check failed before auth lifecycle test: ${health.error}`);

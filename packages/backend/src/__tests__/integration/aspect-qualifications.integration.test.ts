@@ -15,6 +15,8 @@ import {
   IntegrationTestClient,
   createPortalTestClient,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import { IBackendSDK } from '../../core/backend-sdk';
 import { Qualification } from '@corpus-relica/sdk-protocol';
@@ -23,17 +25,14 @@ import { Qualification } from '@corpus-relica/sdk-protocol';
 const COLOUR_KIND_UID = '550003';  // "colour" - qualified aspect (has qualifications like red, blue, green)
 const MASS_KIND_UID = '550117';    // "mass" - quantified aspect (uses numeric values with UOMs)
 
-describe('Aspect Qualifications Integration Tests', () => {
+describeIntegration('Aspect Qualifications Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
 
   beforeAll(async () => {
     // Login to Portal
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
 
     expect(loginResponse.success).toBe(true);
 

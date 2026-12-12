@@ -6,16 +6,16 @@
 
 import { IBackendSDK } from '../../core/backend-sdk';
 import { PortalRequestError } from '@corpus-relica/sdk-protocol';
-import { createPortalTestClient, createIntegrationTestSdk } from './test-setup';
+import { createPortalTestClient, createIntegrationTestSdk, describeIntegration, testCredentials } from './test-setup';
 
 const PHYSICAL_OBJECT = '730044';
 
-describe('Search integration (#185)', () => {
+describeIntegration('Search integration (#185)', () => {
   let sdk: IBackendSDK;
 
   beforeAll(async () => {
     const portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({ username: 'HugoEbris', password: '***REMOVED***' });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
     sdk = createIntegrationTestSdk(loginResponse.access_token).sdk;
   }, 10000);

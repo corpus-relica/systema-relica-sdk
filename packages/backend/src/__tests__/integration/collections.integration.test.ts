@@ -9,18 +9,18 @@ import { isUid } from '@corpus-relica/sdk-protocol';
 
 import { IBackendSDK } from '../../core/backend-sdk';
 import { PortalRequestError, ScriptStep } from '@corpus-relica/sdk-protocol';
-import { IntegrationTestClient, createPortalTestClient, createIntegrationTestSdk } from './test-setup';
+import { IntegrationTestClient, createPortalTestClient, createIntegrationTestSdk, describeIntegration, testCredentials } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
 const PHYSICAL_OBJECT = '730044';
 
 async function login(portalClient: IntegrationTestClient): Promise<IBackendSDK> {
-  const loginResponse = await portalClient.login({ username: 'HugoEbris', password: '***REMOVED***' });
+  const loginResponse = await portalClient.login(testCredentials());
   expect(loginResponse.success).toBe(true);
   return createIntegrationTestSdk(loginResponse.access_token).sdk;
 }
 
-describe('Collections integration (#185)', () => {
+describeIntegration('Collections integration (#185)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
   let collectionUid: Uid | undefined;

@@ -18,12 +18,14 @@ import {
   IntegrationTestClient,
   createPortalTestClient,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import { QuintessentialTypes } from '@corpus-relica/sdk-protocol';
 import { IBackendSDK } from '../../core/backend-sdk';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
-describe('Aspect Kinds Integration Tests', () => {
+describeIntegration('Aspect Kinds Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
   const createdKindUids: Uid[] = [];
@@ -31,10 +33,7 @@ describe('Aspect Kinds Integration Tests', () => {
   beforeAll(async () => {
     // Login to Portal
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
 
     expect(loginResponse.success).toBe(true);
 

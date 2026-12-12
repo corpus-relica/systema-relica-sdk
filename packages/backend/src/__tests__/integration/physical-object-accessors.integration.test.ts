@@ -13,6 +13,8 @@ import {
   PortalAPITestClient,
   createPortalTestClient,
   cleanupTestEntities,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 
 import {
@@ -75,7 +77,7 @@ const TABLE_WITH_ASPECTS_SPEC = {
   // },
 };
 
-describe('Physical Object Accessor Integration Tests', () => {
+describeIntegration('Physical Object Accessor Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let testEntityUids: Uid[] = [];
   let tableUid: Uid;
@@ -83,10 +85,7 @@ describe('Physical Object Accessor Integration Tests', () => {
   beforeAll(async () => {
     // 1. Login to Portal
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
 
     expect(loginResponse.success).toBe(true);
     expect(loginResponse.access_token).toBeDefined();

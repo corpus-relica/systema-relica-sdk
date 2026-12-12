@@ -14,19 +14,21 @@ import {
   createTestEntities,
   cleanupTestEntities,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
 const IS_CONTAINED_IN = '4692';
 
-describe('Facts integration (#185)', () => {
+describeIntegration('Facts integration (#185)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
   const testEntityUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({ username: 'HugoEbris', password: '***REMOVED***' });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
     sdk = createIntegrationTestSdk(loginResponse.access_token).sdk;
   }, 10000);

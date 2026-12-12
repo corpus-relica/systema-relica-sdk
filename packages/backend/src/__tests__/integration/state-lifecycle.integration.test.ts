@@ -28,6 +28,8 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
   TestEntitySpec,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
@@ -54,7 +56,7 @@ async function createStateKind(
   return result.entityUid;
 }
 
-describe('State Lifecycle Integration Tests', () => {
+describeIntegration('State Lifecycle Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
   let testEntityUids: Uid[] = [];
@@ -65,10 +67,7 @@ describe('State Lifecycle Integration Tests', () => {
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
 
     const testSdk = createIntegrationTestSdk(loginResponse.access_token);

@@ -18,20 +18,19 @@ import {
   IntegrationTestClient,
   createPortalTestClient,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
-describe('Kind-discovery umbrella integration (#172, #174)', () => {
+describeIntegration('Kind-discovery umbrella integration (#172, #174)', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
   const createdKindUids: Uid[] = [];
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
 
     const testSdk = createIntegrationTestSdk(loginResponse.access_token);

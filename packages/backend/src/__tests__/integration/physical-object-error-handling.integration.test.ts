@@ -12,10 +12,12 @@ import {
   createTestEntities,
   cleanupTestEntities,
   TestEntitySpec,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
-describe('Physical Object Error Handling Integration Tests', () => {
+describeIntegration('Physical Object Error Handling Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let testEntityUids: Uid[] = [];
   let tableUid: Uid;
@@ -23,10 +25,7 @@ describe('Physical Object Error Handling Integration Tests', () => {
   beforeAll(async () => {
     // 1. Login to Portal
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
 
     expect(loginResponse.success).toBe(true);
     expect(loginResponse.access_token).toBeDefined();

@@ -16,6 +16,8 @@ import {
   createTestEntities,
   cleanupTestEntities,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
@@ -28,7 +30,7 @@ const HAS_AS_ASPECT = '1727';
 const IS_CLASSIFIED_AS = '1225';
 const HAS_ON_SCALE_AS_VALUE = '5025';
 
-describe('sdk.pull(uid, spec) Integration Tests', () => {
+describeIntegration('sdk.pull(uid, spec) Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
   let testEntityUids: Uid[] = [];
@@ -38,10 +40,7 @@ describe('sdk.pull(uid, spec) Integration Tests', () => {
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
 
     const testSdk = createIntegrationTestSdk(loginResponse.access_token);

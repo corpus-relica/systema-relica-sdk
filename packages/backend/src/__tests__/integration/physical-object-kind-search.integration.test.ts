@@ -14,20 +14,19 @@ import {
   IntegrationTestClient,
   createPortalTestClient,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import { IBackendSDK } from '../../core/backend-sdk';
 
-describe('Physical Object Kind Search Integration Tests', () => {
+describeIntegration('Physical Object Kind Search Integration Tests', () => {
   let portalClient: IntegrationTestClient;
   let sdk: IBackendSDK;
 
   beforeAll(async () => {
     // Login to Portal
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
 
     expect(loginResponse.success).toBe(true);
 

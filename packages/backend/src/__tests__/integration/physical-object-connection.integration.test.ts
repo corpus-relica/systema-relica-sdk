@@ -21,6 +21,8 @@ import {
   cleanupTestEntities,
   createIntegrationTestSdk,
   TestEntitySpec,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
@@ -28,7 +30,7 @@ const CONNECTION_ASSEMBLY = '340022';
 const PHYSICAL_OBJECT = '730044';
 const CONNECTION = '1487';
 
-describe('Physical Object Connection Integration Tests', () => {
+describeIntegration('Physical Object Connection Integration Tests', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
   let pubsub: ReturnType<typeof createIntegrationTestSdk>['pubsub'];
@@ -42,10 +44,7 @@ describe('Physical Object Connection Integration Tests', () => {
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
-    });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
 
     const testSdk = createIntegrationTestSdk(loginResponse.access_token);

@@ -16,12 +16,14 @@ import {
   createTestEntities,
   cleanupTestEntities,
   createIntegrationTestSdk,
+  describeIntegration,
+  testCredentials,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
 const NOTE = '490217';
 
-describe('Information record integration (#200)', () => {
+describeIntegration('Information record integration (#200)', () => {
   let portalClient: PortalAPITestClient;
   let sdk: IBackendSDK;
   let made: Uid[] = [];
@@ -31,7 +33,7 @@ describe('Information record integration (#200)', () => {
 
   beforeAll(async () => {
     portalClient = createPortalTestClient();
-    const loginResponse = await portalClient.login({ username: 'HugoEbris', password: '***REMOVED***' });
+    const loginResponse = await portalClient.login(testCredentials());
     expect(loginResponse.success).toBe(true);
     sdk = createIntegrationTestSdk(loginResponse.access_token).sdk;
 
