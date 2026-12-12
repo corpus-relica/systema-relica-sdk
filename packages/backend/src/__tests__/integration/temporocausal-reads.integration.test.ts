@@ -42,6 +42,7 @@ import {
   TestEntitySpec,
   describeIntegration,
   testCredentials,
+  integrationEnv,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
@@ -87,7 +88,7 @@ describeIntegration('Temporocausal Reads Integration Tests (#161)', () => {
     sdk = testSdk.sdk;
 
     rawPortal = new PortalClient({
-      baseUrl: process.env.PORTAL_API_URL || 'http://localhost:2204',
+      baseUrl: integrationEnv().portalApiUrl,
     });
 
     const suffix = Date.now();

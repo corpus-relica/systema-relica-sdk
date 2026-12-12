@@ -30,6 +30,7 @@ import {
   TestEntitySpec,
   describeIntegration,
   testCredentials,
+  integrationEnv,
 } from './test-setup';
 import type { Uid } from '@corpus-relica/sdk-protocol';
 
@@ -86,7 +87,7 @@ describeIntegration('State Lifecycle Integration Tests', () => {
     // transitionState want a classifier kind, not STATE itself.
     const suffix = Date.now();
     const rawPortal = new PortalClient({
-      baseUrl: process.env.PORTAL_API_URL || 'http://localhost:2204',
+      baseUrl: integrationEnv().portalApiUrl,
     });
     openKindUid = await createStateKind(rawPortal, loginResponse.access_token, `test-open-${suffix}`);
     closedKindUid = await createStateKind(rawPortal, loginResponse.access_token, `test-closed-${suffix}`);
