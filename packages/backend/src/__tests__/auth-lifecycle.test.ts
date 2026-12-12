@@ -26,18 +26,18 @@ describe('Backend Auth Lifecycle Facade', () => {
         refresh_token: 'refresh-token',
         token_type: 'Bearer',
         expires_in: '3600',
-        user: { id: 42, username: 'HugoEbris' },
+        user: { id: 42, username: 'ada' },
         defaultCollectionId: '100',
         visibleCollections: ['100', '101'],
         environmentId: 'env-a',
       },
     });
 
-    const result = await sdk.auth.login({ username: 'HugoEbris', password: '***REMOVED***' });
+    const result = await sdk.auth.login({ username: 'ada', password: 'example-password' });
 
     expect(mockPortal.login).toHaveBeenCalledWith({
-      username: 'HugoEbris',
-      password: '***REMOVED***',
+      username: 'ada',
+      password: 'example-password',
     });
     expect(result.access_token).toBe('access-token');
     expect(result.refresh_token).toBe('refresh-token');
