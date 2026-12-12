@@ -44,3 +44,9 @@ yarn-error.log*
 # Local registry storage (keep config.yaml tracked)
 .verdaccio/storage/
 .verdaccio/htpasswd
+
+# Session logs and working notes: never version-controlled
+docs/dev/cc-archive/
+.context/
+SCRATCHPAD_*
+SESSION_LOG_*
