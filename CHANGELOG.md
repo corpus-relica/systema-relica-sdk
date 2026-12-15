@@ -574,9 +574,8 @@ free through the `DomainOperations` base class.
 
 ### Deferred (#174)
 
-- **Frontend SDK parity.** Per PROJECT_LORE invariant, new runtime
-  write methods land backend-first; no `RelicaFrontendSDK` surface is
-  added. Frontend wrappers wait for concrete client-side UX evidence
+- **Frontend SDK parity.** New runtime write methods go on the backend
+  SDK only, so no `RelicaFrontendSDK` surface is added. Frontend wrappers wait for concrete client-side UX evidence
   (same stance as #172).
 - **Other role / relation write methods** (role bindings, relation
   taxonomy edits beyond subtyping) — file separately if needed.
@@ -615,7 +614,7 @@ Backend SDK:
 - `sdk.roles` — **new domain surface**. Scaffolded `RoleOperations`
   class wired as a lazy getter on `RelicaBackendSDK`. Ships with
   `getKinds()` + `searchKinds(term, options?)` only; other role
-  operations will land per-consumer-need per PROJECT_LORE invariant.
+  operations will land when a consumer needs them, on the backend first.
 - `sdk.relations` — **new domain surface**. Same stub pattern as
   `sdk.roles`, scoped to RELATION (2850).
 
@@ -637,8 +636,8 @@ All `searchKinds` methods accept an optional `{ mode: 'contains' |
 ### Deferred (#172)
 
 - **Frontend SDK parity.** `RelicaFrontendSDK.states.getKinds()` etc.
-  intentionally not added across any of the four new domains, per
-  PROJECT_LORE invariant. Kind-discovery today runs server-side through
+  intentionally not added across any of the four new domains: new
+  runtime methods go on the backend SDK only. Kind-discovery today runs server-side through
   sightcone's session-director; no browser call site exists. Add
   wrappers when real UX evidence surfaces.
 - **Other role/relation domain methods** (createKind, getKind, role-
@@ -686,8 +685,7 @@ Caveats:
 
 - **Frontend SDK parity.** `RelicaFrontendSDK.pull` intentionally not
   added. Spec-driven reads live on the backend only until real
-  client-side UX evidence justifies a browser wrapper (PROJECT_LORE
-  invariant). JSDoc on `RelicaFrontendSDK.get` documents the defer.
+  client-side UX evidence justifies a browser wrapper. JSDoc on `RelicaFrontendSDK.get` documents the defer.
 - **`sdk.pullByKind(kindUid, spec)` companion.** YAGNI — file a follow-up
   if a real consumer surfaces.
 

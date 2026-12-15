@@ -5,9 +5,9 @@
  * Relations are connections between entities (quintessential type 2850).
  *
  * Kind-discovery and kind-creation only today; other relation operations
- * (e.g., taxonomy edits beyond subtyping) land per-consumer-need. Per
- * PROJECT_LORE invariant, new SDK runtime methods land backend-first
- * and wait for UX evidence.
+ * (e.g., taxonomy edits beyond subtyping) land per-consumer-need. New SDK
+ * runtime methods go on the backend SDK only, until a client-side view
+ * needs a browser wrapper (docs/design-notes.md, "Backend first").
  */
 
 import {

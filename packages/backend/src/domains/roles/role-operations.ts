@@ -5,9 +5,9 @@
  * Roles are participation types in relationships (quintessential type 160170).
  *
  * Kind discovery, kind creation and the kinds that can play a role (#202);
- * other role operations (e.g., role bindings) land per-consumer-need. Per
- * PROJECT_LORE invariant, new SDK runtime methods land backend-first and
- * wait for UX evidence.
+ * other role operations (e.g., role bindings) land per-consumer-need. New
+ * SDK runtime methods go on the backend SDK only, until a client-side view
+ * needs a browser wrapper (docs/design-notes.md, "Backend first").
  */
 
 import {

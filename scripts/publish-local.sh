@@ -9,7 +9,7 @@ set -e
 # outranks both `npm publish --registry` and publishConfig.registry, so a plain
 # "local" publish goes to GitHub. This script points each package's
 # publishConfig.registry at Verdaccio AND passes the scope flag, then puts the
-# package.json files back (also on failure). See PROJECT_LORE.md.
+# package.json files back (also on failure). See docs/design-notes.md, "Releasing".
 
 REGISTRY=${1:-${VERDACCIO_URL:-http://localhost:4873}}
 PACKAGES="protocol backend frontend"

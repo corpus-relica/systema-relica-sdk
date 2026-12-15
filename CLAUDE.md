@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Context
 
-@PROJECT_LORE.md
+The rules for changing the SDK that the code doesn't make obvious:
+
+@docs/design-notes.md
 
 ## Repository Overview
 
@@ -87,7 +89,8 @@ npm install @corpus-relica/sdk-frontend@1.3.0-dev.1 --@corpus-relica:registry=ht
 
 Don't hand-run `npm publish --registry http://localhost:4873`: the
 `~/.npmrc` scope mapping sends it to GitHub. `publish-local.sh` works around
-that (see PROJECT_LORE) and restores the package.json files afterwards.
+that (it points each package's `publishConfig.registry` at Verdaccio and passes
+the scope flag) and restores the package.json files afterwards.
 Installing needs the scope flag for the same reason.
 
 **Dev Version Strategy:**
@@ -340,7 +343,7 @@ under you. Prefer `sdk.get` unless you have a concrete bespoke need.
 
 Frontend SDK does **not** currently expose `pull`. Spec-driven reads live on
 the backend only until real client-side UX evidence justifies a browser
-wrapper (per PROJECT_LORE invariant).
+wrapper: new runtime methods go on the backend SDK only.
 
 ### Connections Go Through Connection Assemblies
 

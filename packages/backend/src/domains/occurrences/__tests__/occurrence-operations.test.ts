@@ -77,7 +77,7 @@ describe('OccurrenceOperations', () => {
       expect(calls[0].args[3].kindUid).toBe(MEETING_KIND);
     });
 
-    it('should fall back through model._uid when entityUid absent (PROJECT_LORE gotcha)', async () => {
+    it('should fall back through model._uid when entityUid absent (the platform may answer a new entity only in entities[0].model._uid)', async () => {
       const OCC_UID = '600503';
       const mockPortalClient = createTestPortalClient({
         invokeMethodResult: {

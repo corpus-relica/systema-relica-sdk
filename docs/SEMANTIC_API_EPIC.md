@@ -90,7 +90,7 @@ runtime `getStates()` accessor.
 | #29 | Qualitative values | ⤳ Superseded — qualification support via #93 (`getQualificationsForKind`, `isQualifiedAspect`), #130 (`findKindByQualification`), #129 (scalarKind defaults), #128 (ScalarKind constants) |
 | #30 | Scales / UoM | ⤳ Superseded — `sdk.getUOMs()` with caching (#86), `scales.searchUOMs` via GEL query (#88) |
 | #31 | Instance operations | ⤳ Superseded — `addAspect`/`removeAspect`/`getAspects` lifecycle (#84, rewired in #137), `getAspectsStructured` (#131) |
-| #32 | Frontend behaviors | ⏸ Deferred by design — backend-only per PROJECT_LORE invariant; only `FrontendAspectOperations.getQualificationsForKind` exists |
+| #32 | Frontend behaviors | ⏸ Deferred by design — new runtime methods go on the backend SDK only; only `FrontendAspectOperations.getQualificationsForKind` exists |
 
 ---
 
@@ -101,7 +101,7 @@ runtime `getStates()` accessor.
 | #33 | Kind Definition Operations | ⤳ Superseded — `states.getKinds`/`searchKinds` (#172, v3.7.0), `states.createKind` (#174, v3.8.0) |
 | #34 | Instance operations | ⤳ Superseded — `enterState`/`transitionState`/`exitState` + `transitionStateAt` (#160, v3.3.0), aspect lifecycle on states (#159, v3.2.0) |
 | #35 | Query operations | ⤳ Superseded — `getCauses`/`getEffects`/`relateCause`/`unrelateCause`, `getStateOccupant`, `getTransitionSuccessors`/`Predecessors` (#160/#161, v3.3.0–v3.4.0) |
-| #36 | Frontend behaviors | ⏸ Deferred by design — `SemanticEntity` sync readers stay cache-only (see PROJECT_LORE invariant) |
+| #36 | Frontend behaviors | ⏸ Deferred by design — `SemanticEntity` sync readers stay cache-only and name the backend method that reads fresh data |
 
 ---
 
@@ -114,11 +114,12 @@ runtime `getStates()` accessor.
 | #39 | [O-3] Participant Management | ⤳ Superseded — `add`/`remove`/`getParticipants`, `add`/`remove`/`getInvolvements` (#162, v3.5.0, **breaking**) |
 | #40 | [O-4] Causality Relations | 🟡 Partial — causal reads/writes landed on the **states** domain (#161); occurrence-level causality not separately exposed |
 | #41 | [O-5] Sequence and Ordering | 🟡 Partial — `getSuccessorOccurrences`/`getPredecessorOccurrences` temporocausal reads (#161); no dedicated sequencing writes beyond begin/end |
-| #42 | [O-6] Frontend Behaviors | ⏸ Deferred by design — per PROJECT_LORE invariant (await occurrence-centric UX evidence) |
+| #42 | [O-6] Frontend Behaviors | ⏸ Deferred by design — new runtime methods go on the backend SDK only, until an occurrence-centric client view needs one |
 
 Known gotcha: archivist `getInvolvements` matches the exact relation UID, not
-its subtype cone — union per-subtype queries for "all involvements" (see
-PROJECT_LORE).
+its subtype cone. For "all involvements" run one GEL query through
+`queryExecute` (`? > 4767 > ?`, which includes the subtypes), or ask per
+subtype; see `docs/design-notes.md`.
 
 ---
 
@@ -165,7 +166,8 @@ is needed beyond what the states domain provides.
 **Issue hygiene:** #29–#31, #33–#35, #37–#39 are still open on GitHub but
 superseded — they should be closed with a pointer to the issues that delivered
 the functionality. #32, #36, #42 should be closed-or-relabeled as
-"deferred pending frontend UX evidence" per the PROJECT_LORE invariant.
+"deferred pending frontend UX evidence": new runtime methods go on the
+backend SDK only until a client-side view needs one.
 #27 shipped in v1.8.0 but was never closed on GitHub — close it.
 
 ---
