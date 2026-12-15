@@ -228,10 +228,11 @@ yarn clean
 - `docs/STATUS.md` - Implementation status and known issues
 - `docs/SEMANTIC_API.md` - Portal primitives and domain operations
 - `docs/SEMANTIC_API_EPIC.md` - Domain roadmap and phase status
+- `docs/design-notes.md` - Rules for changing the SDK
 
 ## Contributing
 
-Issues and discussion are welcome. Pull requests require a CLA — see [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and discussion are welcome. Pull requests require a CLA — see [CONTRIBUTING.md](CONTRIBUTING.md). Before changing the code, read [docs/design-notes.md](docs/design-notes.md).
 
 ## License
 

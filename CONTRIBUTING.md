@@ -15,4 +15,5 @@ The CLA process is being set up. Until it is in place, pull requests can be open
 ## Ground rules
 
 - Run the build and tests before opening a PR.
+- Read [docs/design-notes.md](docs/design-notes.md): the rules for changing the SDK that the code doesn't make obvious (UIDs are text, new methods go on the backend first, what to change together).
 - Never commit secrets or tokens, including in docs and examples.
