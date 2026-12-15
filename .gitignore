@@ -2,7 +2,8 @@
 node_modules/
 .pnp
 .pnp.js
-package-lock.json  # Use yarn.lock only
+# Yarn only: npm's lockfile is never committed
+package-lock.json
 
 # Build outputs
 dist/
@@ -24,6 +25,7 @@ coverage/
 # AI/tooling
 .serena/
 .manifest/
+CLAUDE.local.md
 
 # OS
 .DS_Store
