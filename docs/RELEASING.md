@@ -12,12 +12,15 @@ page is needed to use the SDK.
   logged in: `npm login`. `npm whoami --registry https://registry.npmjs.org/`
   answers your name.
 - The repository is Yarn-only: `yarn install`, never `npm install`.
-- A scope mapping in your `~/.npmrc`, such as
-  `@corpus-relica:registry=https://npm.pkg.github.com` from the GitHub
-  Packages days or `http://localhost:4873` for Verdaccio, outranks both
-  `npm publish --registry` and the packages' `publishConfig`. The publish
-  script works around it, but `npm install` and `npm view` in other
-  projects still follow it, so remove it once the packages are on npmjs.
+- npm sends everything in a scope to the registry the npm configuration
+  maps that scope to: a line `@corpus-relica:registry=<url>` in a
+  `~/.npmrc` or a project's `.npmrc`, such as one pointing at a local
+  Verdaccio. Such a mapping outranks both `npm publish --registry` and the
+  packages' `publishConfig`. The publish script works around it when
+  publishing, but `npm install` and `npm view` still follow it.
+  `npm config get @corpus-relica:registry` shows the mapping in effect: it
+  should be `undefined` or `https://registry.npmjs.org/` wherever the
+  published packages are installed.
 
 ## A release
 
@@ -80,7 +83,7 @@ npm install @corpus-relica/sdk-backend@7.1.0-dev.1 \
 ```
 
 Don't publish to Verdaccio by hand with `npm publish --registry`: a scope
-mapping in `~/.npmrc` sends it elsewhere (a 409 over an existing version is
+mapping in an `.npmrc` sends it elsewhere (a 409 over an existing version is
 the sign). The scope flag on `npm install` is needed for the same reason.
 A dev version is never published to npmjs; set the release version with
 `bump-version.sh` before a release.

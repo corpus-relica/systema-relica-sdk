@@ -133,8 +133,8 @@ this kind goes here, or into a test.
   source file, and each package publishes its whole `dist`, so a stale file
   would ship.
 - **Publish only through `scripts/publish.sh`** (`yarn publish:npm`, or
-  `yarn publish:local` for a local Verdaccio). A `~/.npmrc` scope mapping
-  such as `@corpus-relica:registry=https://npm.pkg.github.com` outranks both
+  `yarn publish:local` for a local Verdaccio). A scope mapping in an
+  `.npmrc` (`@corpus-relica:registry=<url>`) outranks both
   `npm publish --registry <url>` and `publishConfig.registry`, so a plain
   publish can go to the wrong registry (a 409 over an existing version is
   the sign). The script points each package's `publishConfig.registry` at
