@@ -4,8 +4,8 @@
 - `packages/protocol`: shared types, enums, and interfaces for the SDK.
 - `packages/backend`: backend SDK (producer) with domain operations and Portal integration.
 - `packages/frontend`: frontend SDK (consumer) with entity models.
-- `docs/`: architecture, migration notes, and status docs.
-- `examples/`: sample usage.
+- `docs/`: architecture, design notes, the app backend the frontend SDK needs, and releasing.
+- `examples/`: sample usage (`hello-world`: search and read a model with `PortalClient`).
 - `dist/`: `.tgz` artifacts from `yarn pack:all`.
 
 ## Build, Test, and Development Commands
@@ -16,9 +16,8 @@
 - `yarn test`: run Jest suites across workspaces.
 - `yarn test:watch`: run tests in watch mode.
 - `yarn pack:all`: create tarballs in `dist/`.
-- `yarn local-registry`: start Verdaccio via `.verdaccio/config.yaml`.
 - `./scripts/bump-version.sh`: bump all package versions via SemVer triple.
-- `yarn publish:local`: publish to the local Verdaccio registry.
+- `yarn publish:local` / `yarn publish:npm`: publish (maintainers only; see `docs/RELEASING.md`).
 
 ## Coding Style & Naming Conventions
 - TypeScript, strict mode, ES2020 target, CommonJS (`tsconfig.json`).
@@ -41,8 +40,7 @@
 - PRs should include: clear description, linked issue, tests run, and any doc updates.
 
 ## Release & Configuration Notes
-- Publishing steps are documented in `COMMANDS.md` and `PUBLISHING.md`.
-- GitHub Packages requires a token in `~/.npmrc` or project `.npmrc`.
+- Releasing to npmjs, and the local Verdaccio loop, are in `docs/RELEASING.md`.
 - Keep protocol, backend, and frontend on the same version to avoid nested mismatches.
 
 ## Pull Specs & Architecture References

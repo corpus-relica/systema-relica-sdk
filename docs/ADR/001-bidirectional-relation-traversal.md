@@ -437,7 +437,7 @@ If we later discover this pattern doesn't work:
 4. [ ] Update `getConnections()` in frontend SDK with direction parameter
 5. [ ] Add direction parameter to future bidirectional methods (getSuccessions, etc.)
 6. [ ] Document pattern in CLAUDE.md for future contributors
-7. [ ] Add examples to QUICKSTART.md showing direction usage
+7. [ ] Add examples to README.md showing direction usage
 8. [ ] Update TypeScript JSDoc comments with direction parameter details
 
 ### Review Criteria

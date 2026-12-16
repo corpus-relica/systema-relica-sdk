@@ -2,8 +2,10 @@
  * The tracked files name nothing that exists only on the maintainer's
  * machine: their private notes and the folder that holds them. The rules
  * for contributors are in docs/design-notes.md. Also keeps npm's lockfile
- * out (the repo is Yarn-only). Needs no Portal; skipped outside a git
- * checkout (a published package has no git index).
+ * out (the repo is Yarn-only), paths on the maintainer's machine out, and
+ * GitHub Packages out of everything but the maintainer docs (the packages
+ * are on npmjs). Needs no Portal; skipped outside a git checkout (a
+ * published package has no git index).
  */
 
 import { execFileSync } from 'child_process';
@@ -62,4 +64,34 @@ describeInCheckout('tracked files', () => {
     }
     expect(found).toEqual([]);
   });
+
+  it("name no path on the maintainer's machine", () => {
+    const homePath = new RegExp(['/ho', 'me/[a-z]'].join(''));
+    expect(linesMatching(tracked, homePath)).toEqual([]);
+  });
+
+  it('send no one to GitHub Packages outside the maintainer docs', () => {
+    const githubRegistry = new RegExp(['npm', 'pkg', 'github', 'com'].join('\\.'));
+    const explained = ['docs/RELEASING.md', 'docs/design-notes.md'];
+    expect(
+      linesMatching(tracked.filter((file) => !explained.includes(file)), githubRegistry)
+    ).toEqual([]);
+  });
 });
+
+function linesMatching(files: string[], pattern: RegExp): string[] {
+  const found: string[] = [];
+  for (const file of files) {
+    let text: string;
+    try {
+      text = readFileSync(join(ROOT, file), 'utf8');
+    } catch {
+      continue;
+    }
+    if (text.includes('\0')) continue;
+    text.split('\n').forEach((line, index) => {
+      if (pattern.test(line)) found.push(`${file}:${index + 1}`);
+    });
+  }
+  return found;
+}
