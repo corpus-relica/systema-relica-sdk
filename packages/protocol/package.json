@@ -5,7 +5,8 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "NOTICE"
   ],
   "scripts": {
     "build": "tsc",
@@ -20,15 +21,23 @@
     "sdk",
     "protocol"
   ],
-  "author": "",
+  "author": "Ad Specmentis Foundation",
   "license": "Apache-2.0",
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/corpus-relica/systema-relica-sdk.git",
     "directory": "packages/protocol"
+  },
+  "homepage": "https://github.com/corpus-relica/systema-relica-sdk/tree/main/packages/protocol#readme",
+  "bugs": {
+    "url": "https://github.com/corpus-relica/systema-relica-sdk/issues"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",

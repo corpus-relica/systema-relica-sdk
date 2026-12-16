@@ -13,7 +13,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "NOTICE"
   ],
   "scripts": {
     "build": "tsc",
@@ -28,33 +29,31 @@
     "sdk",
     "frontend"
   ],
-  "author": "",
+  "author": "Ad Specmentis Foundation",
   "license": "Apache-2.0",
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/corpus-relica/systema-relica-sdk.git",
     "directory": "packages/frontend"
   },
+  "homepage": "https://github.com/corpus-relica/systema-relica-sdk/tree/main/packages/frontend#readme",
+  "bugs": {
+    "url": "https://github.com/corpus-relica/systema-relica-sdk/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "@corpus-relica/sdk-protocol": "^7.0.0",
     "socket.io-client": "^4.6.0"
   },
-  "peerDependencies": {
-    "react": "^18.0.0"
-  },
-  "peerDependenciesMeta": {
-    "react": {
-      "optional": true
-    }
-  },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/react": "^18.3.18",
     "jest": "^30.2.0",
-    "react": "^18.3.1",
     "ts-jest": "^29.4.5",
     "typescript": "^5.6.2"
   }
