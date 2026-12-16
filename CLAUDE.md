@@ -634,9 +634,10 @@ interface UnitOfMeasure {
 
 ### Updating Versions
 
-All three packages always carry the same version, and backend and frontend
-depend on the protocol of that version (`publish-config.test.ts` checks
-both). Set it with `./scripts/bump-version.sh X.Y.Z`, never by hand or with
+All three packages always carry the same version, and so does the root
+`package.json` (never published, but it states the version the repo is
+at); backend and frontend depend on the protocol of that version
+(`publish-config.test.ts` checks all of it). Set it with `./scripts/bump-version.sh X.Y.Z`, never by hand or with
 `npm version --workspaces`.
 
 **Why keep versions in sync?** If backend@1.1.1 depended on protocol@^1.0.0

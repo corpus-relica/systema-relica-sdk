@@ -21,9 +21,10 @@ page is needed to use the SDK.
 
 ## A release
 
-1. **Version.** `./scripts/bump-version.sh X.Y.Z` sets all three versions
-   and the backend's and frontend's dependency on the protocol, and
-   refreshes `yarn.lock`. Follow semver: a change to what an existing call
+1. **Version.** `./scripts/bump-version.sh X.Y.Z` sets the version of the
+   three packages, of the root `package.json` and of the README, and the
+   backend's and frontend's dependency on the protocol, and refreshes
+   `yarn.lock`. Follow semver: a change to what an existing call
    accepts or answers is a major version.
 2. **CHANGELOG.md.** Turn "Unreleased" into `## X.Y.Z — <date>`.
 3. **Tests.** Protocol and frontend in full; the backend's unit suites with

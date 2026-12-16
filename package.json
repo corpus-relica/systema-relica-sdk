@@ -1,6 +1,6 @@
 {
   "name": "systema-relica-sdk",
-  "version": "1.0.0",
+  "version": "7.0.0",
   "description": "Systema Relica SDK - Semantic knowledge platform SDK with dual architecture for backend and frontend",
   "private": true,
   "workspaces": {

@@ -1,7 +1,7 @@
 /**
  * What `npm publish` would send for the three packages: npmjs with public
- * access, one version for all three, the internal dependency on that
- * version, and a tarball of the built code without tests, with the
+ * access, one version for all three (and for the root package.json, which
+ * is never published), the internal dependency on that version, and a tarball of the built code without tests, with the
  * repository's LICENSE and NOTICE and its own README. The repository's
  * README states the same version (scripts/bump-version.sh sets it). The
  * release steps are in docs/RELEASING.md. Needs no Portal.
@@ -47,6 +47,12 @@ describe('the published packages', () => {
 
   it.each(PACKAGES)('%s has the same version as the others', (pkg) => {
     expect(packageJson(pkg).version).toBe(version);
+  });
+
+  it("the root package.json, never published, carries the packages' version", () => {
+    const root: PackageJson = JSON.parse(read('package.json'));
+    expect(root.private).toBe(true);
+    expect(root.version).toBe(version);
   });
 
   it.each(['backend', 'frontend'])('%s depends on the protocol of its own version', (pkg) => {

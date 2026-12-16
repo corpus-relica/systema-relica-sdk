@@ -39,11 +39,12 @@ fi
 echo "🔧 Bumping to $VERSION ($VERSION_TYPE version)..."
 echo ""
 
-# Update version in all package.json files
+# Update version in the root package.json and the three packages' (the
+# root is never published, but it states the version the repo is at)
 echo "📝 Updating package versions..."
-for pkg in packages/protocol packages/backend packages/frontend; do
+for pkg in . packages/protocol packages/backend packages/frontend; do
   sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" "$pkg/package.json"
-  echo "  ✓ $pkg"
+  echo "  ✓ ${pkg#./}/package.json"
 done
 echo ""
 
