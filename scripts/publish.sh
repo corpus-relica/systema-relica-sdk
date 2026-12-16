@@ -72,18 +72,23 @@ done
 echo ""
 
 echo "🔎 Verifying..."
+# npmjs can take minutes to answer a version, longest for a package's first
+# one (it shows a 0.0.0-stage placeholder meanwhile): wait up to 10 minutes
 for pkg in $PACKAGES; do
-  # A public registry can take a moment to answer the new version
-  for try in 1 2 3 4 5 6; do
-    LATEST=$(npm view "@corpus-relica/sdk-$pkg" version --registry "$REGISTRY" "--@corpus-relica:registry=$REGISTRY" 2>/dev/null || true)
-    [ "$LATEST" = "$VERSION" ] && break
-    sleep 5
+  FOUND=""
+  for try in $(seq 1 60); do
+    FOUND=$(npm view "@corpus-relica/sdk-$pkg@$VERSION" version --registry "$REGISTRY" "--@corpus-relica:registry=$REGISTRY" 2>/dev/null || true)
+    [ "$FOUND" = "$VERSION" ] && break
+    [ "$try" = 1 ] && echo "  … waiting for $REGISTRY to answer sdk-$pkg@$VERSION"
+    sleep 10
   done
-  if [ "$LATEST" != "$VERSION" ]; then
-    echo "❌ Error: $REGISTRY answers @corpus-relica/sdk-$pkg@$LATEST, not $VERSION"
+  if [ "$FOUND" != "$VERSION" ]; then
+    echo "❌ Error: after 10 minutes $REGISTRY still doesn't answer @corpus-relica/sdk-$pkg@$VERSION."
+    echo "   The publish was sent; check the package on npmjs.com before publishing again."
     exit 1
   fi
-  echo "  ✓ sdk-$pkg latest is $LATEST"
+  LATEST=$(npm view "@corpus-relica/sdk-$pkg" dist-tags.latest --registry "$REGISTRY" "--@corpus-relica:registry=$REGISTRY" 2>/dev/null || true)
+  echo "  ✓ sdk-$pkg@$VERSION (latest: $LATEST)"
 done
 echo ""
 

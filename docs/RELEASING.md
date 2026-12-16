@@ -47,8 +47,13 @@ page is needed to use the SDK.
 7. **Publish.** `yarn publish:npm` (`scripts/publish.sh
    https://registry.npmjs.org/`): it checks you're logged in, builds from
    clean, publishes protocol, then backend, then frontend, and waits until
-   npmjs answers the new version for each. It puts the package.json files
-   back however it ends.
+   npmjs answers the new version for each, up to 10 minutes. npm may ask
+   you to sign in through the browser for each package. A package's first
+   version can take several minutes to appear, with a `0.0.0-stage`
+   placeholder shown meanwhile; that is npmjs processing it, not a failure.
+   The script puts the package.json files back however it ends. Then
+   install the hello-world in a new folder straight from npmjs
+   (`npm install`) and run it as in step 5.
 8. **Tag** the commit `vX.Y.Z` and push the branch and the tag.
 
 A version can't be published twice, and npmjs allows an unpublish only

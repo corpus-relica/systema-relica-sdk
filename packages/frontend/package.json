@@ -37,7 +37,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/corpus-relica/systema-relica-sdk.git",
+    "url": "git+https://github.com/corpus-relica/systema-relica-sdk.git",
     "directory": "packages/frontend"
   },
   "homepage": "https://github.com/corpus-relica/systema-relica-sdk/tree/main/packages/frontend#readme",
