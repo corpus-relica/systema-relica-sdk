@@ -696,7 +696,6 @@ This keeps CLAUDE.md stable while epic-specific details live in their own docume
 - **docs/design-notes.md**: rules for changing the SDK
 - **docs/SEMANTIC_API.md**: Portal primitives and domain operations
 - **docs/ARCHITECTURE.md**: the dual-SDK design as first written (2025); parts are out of date
-- **docs/MIGRATION_GUIDE.md**: migrating from the single SDK (historical)
 
 ## Key Architectural Decisions
 
