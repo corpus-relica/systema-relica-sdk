@@ -6,7 +6,7 @@ knowledge platform built on the Gellish language: everything it knows is a
 fact relating two things, and the SDK turns those facts into objects you can
 read and change.
 
-**Version:** `7.0.0`, for a Relica whose UIDs are text (the Gellish 2020
+**Version:** `7.1.0`, for a Relica whose UIDs are text (the Gellish 2020
 library).
 
 | Package | What it is for |

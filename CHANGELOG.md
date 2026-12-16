@@ -2,27 +2,46 @@
 
 All notable changes to the Systema Relica SDK packages.
 
-## Unreleased
+## 7.1.0 — 2026-12-16
 
-### Published on npmjs (systema-relica-public#9)
+### Install from npmjs
 
-The three packages are published to npmjs, publicly: `npm install
-@corpus-relica/sdk-backend` needs no GitHub token and no `.npmrc`. Each
-tarball now holds only the built code (no compiled tests), with LICENSE and
-NOTICE. The frontend no longer declares an optional `react` peer: nothing
-in it uses react.
+The packages are now on npmjs, public, and install with a plain
+`npm install @corpus-relica/sdk-backend` (or `sdk-frontend`), with no
+access token or registry setting. If you installed an earlier version from
+GitHub Packages, remove the `@corpus-relica:registry=…` line from your
+`.npmrc`; `npm config get @corpus-relica:registry` should then answer
+`undefined`.
 
-### Changed: PortalClient acts as the token it was created with
+The published packages hold the built code only, with a README each. The
+frontend package no longer lists `react` as an optional peer dependency; it
+never used it.
 
-`new PortalClient({ baseUrl, apiToken })` now sends `apiToken` on a call
-that passes no token of its own; a token passed to a call still wins. The
-first argument of each call is typed `string | undefined` for this:
-`client.search(undefined, 'pump')`. Created without an `apiToken`, a client
-behaves as before: a call with no token throws `AuthenticationError` before
-anything is sent. In a server that acts for several people, don't store the
-server's own token in a shared client; create it without one, or one client
-per person. `RelicaBackendSDK` still refuses any call without a person's
-token. `validateToken` checks only the token it is given.
+### PortalClient uses the token it was created with
+
+`new PortalClient({ baseUrl, apiToken })` now sends `apiToken` with any
+call that isn't given a token of its own, so a script can do:
+
+```typescript
+const client = new PortalClient({ baseUrl, apiToken: 'srt_…' });
+const { hits } = await client.search(undefined, 'pump');
+```
+
+A token passed to a call still takes precedence. A client created without
+`apiToken` behaves as before: a call without a token throws
+`AuthenticationError` and sends nothing. In a server acting for several
+people, don't give a shared client the server's own token: create it
+without one, or create one client per person. `RelicaBackendSDK` is
+unchanged and still refuses any call without a person's token;
+`validateToken` checks only the token passed to it.
+
+### Documentation
+
+- A new README: setting up Relica, installing, a first search, a server
+  for signed-in people, and the browser package.
+- `examples/hello-world`: search and read a model with `PortalClient`.
+- `docs/APP_BACKEND.md`: what your backend provides for
+  `@corpus-relica/sdk-frontend`.
 
 ## 7.0.0 — 2026-12-11
 
