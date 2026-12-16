@@ -113,7 +113,9 @@ describeIntegration('Physical Object Accessor Integration Tests', () => {
     });
 
     tableUid = persistResult.created[0]?.lh_object_uid;
-    testEntityUids.push(tableUid);
+    // The table, its aspects and their values: deleting the table alone
+    // would leave the aspects and values behind
+    testEntityUids.push(...new Set(persistResult.created.map((f) => f.lh_object_uid)));
 
     console.log('Created table with dimensions:', { table: tableUid });
   }, 30000);
