@@ -47,6 +47,11 @@ for pkg in packages/protocol packages/backend packages/frontend; do
 done
 echo ""
 
+# The README states the version
+sed -i "s/^\*\*Version:\*\* \`[^\`]*\`/**Version:** \`$VERSION\`/" README.md
+echo "  ✓ README.md"
+echo ""
+
 # Update internal protocol dependency references
 echo "📝 Updating internal dependencies..."
 for pkg in packages/backend packages/frontend; do

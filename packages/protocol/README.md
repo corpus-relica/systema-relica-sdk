@@ -143,7 +143,7 @@ const spec = {
     value: {
       _via: HAS_ON_SCALE_AS_VALUE,
       _field: 'rh_object_name',
-      _type: [1726, METER_UID]
+      _type: ['1726', METER_UID]
     }
   }
 };
@@ -252,19 +252,18 @@ callers of `portal.modelPull` (internal domain helpers) can type bespoke
 multi-hop pulls. Relation constants are still the vocabulary for describing
 those pulls when they're needed.
 
-## Type Safety
+## UIDs Are Text
 
-All relation constants use TypeScript's `as const` assertion for readonly type safety:
+Every relation and kind constant is text, as every UID is from 7.0.0:
 
 ```typescript
-export const IS_CLASSIFIED_AS = 1225 as const;
-// Type: 1225 (literal type, not just 'number')
+export const IS_CLASSIFIED_AS = '1225' as const;
+// Type: '1225' (a literal type, not just string)
 ```
 
-This enables:
-- Compile-time validation of relation UIDs
-- IDE autocomplete for available relations
-- Prevention of accidental UID modification
+Compare UIDs with `===` and order them with `compareUids`; never turn one
+into a number (a number's own UID is `#` and its written value, such as
+`'#34E-1'` for 3.4).
 
 ## Gellish Methodology
 
@@ -282,4 +281,4 @@ Refer to individual constant documentation for detailed usage guidance.
 
 ## License
 
-MIT
+Apache License 2.0

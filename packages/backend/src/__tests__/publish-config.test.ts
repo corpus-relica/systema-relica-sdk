@@ -2,8 +2,9 @@
  * What `npm publish` would send for the three packages: npmjs with public
  * access, one version for all three, the internal dependency on that
  * version, and a tarball of the built code without tests, with the
- * repository's LICENSE and NOTICE. The release steps are in
- * docs/RELEASING.md. Needs no Portal.
+ * repository's LICENSE and NOTICE and its own README. The repository's
+ * README states the same version (scripts/bump-version.sh sets it). The
+ * release steps are in docs/RELEASING.md. Needs no Portal.
  */
 
 import { readFileSync } from 'fs';
@@ -60,8 +61,14 @@ describe('the published packages', () => {
     expect(build.exclude).toEqual(expect.arrayContaining(['src/**/__tests__/**', 'src/**/__mocks__/**']));
   });
 
-  it.each(PACKAGES)("%s carries the repository's LICENSE and NOTICE", (pkg) => {
+  it.each(PACKAGES)("%s carries the repository's LICENSE and NOTICE, and a README", (pkg) => {
     expect(read(`packages/${pkg}/LICENSE`)).toBe(read('LICENSE'));
     expect(read(`packages/${pkg}/NOTICE`)).toBe(read('NOTICE'));
+    expect(read(`packages/${pkg}/README.md`)).toContain(`# @corpus-relica/sdk-${pkg}`);
+  });
+
+  it("the README states the packages' version", () => {
+    const stated = read('README.md').match(/\*\*Version:\*\* `([^`]+)`/);
+    expect(stated?.[1]).toBe(version);
   });
 });
