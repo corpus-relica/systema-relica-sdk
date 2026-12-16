@@ -99,7 +99,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @returns Array of Physical Object kind entities
    *
    * @example
-   * const kinds = await sdk.physicalObjects.getKinds();
+   * const kinds = await sdk.physicalObjectOps.getKinds();
    * console.log(kinds); // [{ uid: '123', name: "Pump", ... }, ...]
    */
   async getKinds(): Promise<any[]> {
@@ -175,7 +175,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @throws Error if kind not found or not a Physical Object subtype
    *
    * @example
-   * const pumpKind = await sdk.physicalObjects.getKind('123');
+   * const pumpKind = await sdk.physicalObjectOps.getKind('123');
    * console.log(pumpKind.name); // "Pump"
    */
   async getKind(kindUid: Uid): Promise<EntityData> {
@@ -222,11 +222,11 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Get all pumps
-   * const pumps = await sdk.physicalObjects.getByKind(PUMP_KIND_UID);
+   * const pumps = await sdk.physicalObjectOps.getByKind(PUMP_KIND_UID);
    *
    * // With pagination
-   * const firstPage = await sdk.physicalObjects.getByKind(PUMP_KIND_UID, { limit: 10 });
-   * const secondPage = await sdk.physicalObjects.getByKind(PUMP_KIND_UID, { limit: '10', offset: 10 });
+   * const firstPage = await sdk.physicalObjectOps.getByKind(PUMP_KIND_UID, { limit: 10 });
+   * const secondPage = await sdk.physicalObjectOps.getByKind(PUMP_KIND_UID, { limit: '10', offset: 10 });
    */
   async getByKind(
     kindUid: Uid,
@@ -254,7 +254,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *   platform refuses it with a 422 (systema-relica#1268)
    *
    * @example
-   * const newPump = await sdk.physicalObjects.create({
+   * const newPump = await sdk.physicalObjectOps.create({
    *   kindUid: PUMP_KIND_UID,
    *   name: "Pump #5",
    *   description: "Centrifugal pump for coolant system"
@@ -471,7 +471,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Make screw part of wheel
-   * const result = await sdk.physicalObjects.makePartOf(screwUid, wheelUid);
+   * const result = await sdk.physicalObjectOps.makePartOf(screwUid, wheelUid);
    * console.log(result.factUid); // UID of the created fact
    */
   async makePartOf(
@@ -506,7 +506,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Add screw to wheel (same effect as makePartOf(screwUid, wheelUid))
-   * const result = await sdk.physicalObjects.addPart(wheelUid, screwUid);
+   * const result = await sdk.physicalObjectOps.addPart(wheelUid, screwUid);
    */
   async addPart(
     wholeUid: Uid,
@@ -542,7 +542,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @returns Object with isPartOf boolean
    *
    * @example
-   * const result = await sdk.physicalObjects.isPartOf(screwUid, wheelUid);
+   * const result = await sdk.physicalObjectOps.isPartOf(screwUid, wheelUid);
    * if (result.isPartOf) {
    *   console.log('Screw is part of wheel');
    * }
@@ -572,13 +572,13 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Get direct parts
-   * const parts = await sdk.physicalObjects.getParts(wheelUid);
+   * const parts = await sdk.physicalObjectOps.getParts(wheelUid);
    *
    * // Get all parts 2 levels deep
-   * const allParts = await sdk.physicalObjects.getParts(carUid, { depth: 2 });
+   * const allParts = await sdk.physicalObjectOps.getParts(carUid, { depth: 2 });
    *
    * // Filter by kind
-   * const screws = await sdk.physicalObjects.getParts(wheelUid, { kindUid: SCREW_KIND_UID });
+   * const screws = await sdk.physicalObjectOps.getParts(wheelUid, { kindUid: SCREW_KIND_UID });
    */
   async getParts(
     wholeUid: Uid,
@@ -615,10 +615,10 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Get direct containers
-   * const wholes = await sdk.physicalObjects.getWholes(screwUid);
+   * const wholes = await sdk.physicalObjectOps.getWholes(screwUid);
    *
    * // Get full containment chain
-   * const allWholes = await sdk.physicalObjects.getWholes(screwUid, { depth: 3 });
+   * const allWholes = await sdk.physicalObjectOps.getWholes(screwUid, { depth: 3 });
    */
   async getWholes(
     partUid: Uid,
@@ -649,7 +649,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Put tool into drawer
-   * const result = await sdk.physicalObjects.putIn(drawerUid, toolUid);
+   * const result = await sdk.physicalObjectOps.putIn(drawerUid, toolUid);
    * console.log(result.factUid); // UID of the created fact
    */
   async putIn(
@@ -684,7 +684,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Put tool into drawer (same effect as putIn(drawerUid, toolUid))
-   * const result = await sdk.physicalObjects.putInto(toolUid, drawerUid);
+   * const result = await sdk.physicalObjectOps.putInto(toolUid, drawerUid);
    */
   async putInto(
     itemUid: Uid,
@@ -720,7 +720,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @returns Object with contains boolean
    *
    * @example
-   * const result = await sdk.physicalObjects.contains(drawerUid, toolUid);
+   * const result = await sdk.physicalObjectOps.contains(drawerUid, toolUid);
    * if (result.contains) {
    *   console.log('Drawer contains tool');
    * }
@@ -750,13 +750,13 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Get direct contents
-   * const contents = await sdk.physicalObjects.getContents(drawerUid);
+   * const contents = await sdk.physicalObjectOps.getContents(drawerUid);
    *
    * // Get all contents 2 levels deep
-   * const allContents = await sdk.physicalObjects.getContents(cabinetUid, { depth: 2 });
+   * const allContents = await sdk.physicalObjectOps.getContents(cabinetUid, { depth: 2 });
    *
    * // Filter by kind
-   * const tools = await sdk.physicalObjects.getContents(drawerUid, { kindUid: TOOL_KIND_UID });
+   * const tools = await sdk.physicalObjectOps.getContents(drawerUid, { kindUid: TOOL_KIND_UID });
    */
   async getContents(
     containerUid: Uid,
@@ -793,10 +793,10 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Get direct containers
-   * const containers = await sdk.physicalObjects.getContainers(toolUid);
+   * const containers = await sdk.physicalObjectOps.getContainers(toolUid);
    *
    * // Get full containment chain
-   * const allContainers = await sdk.physicalObjects.getContainers(toolUid, { depth: 3 });
+   * const allContainers = await sdk.physicalObjectOps.getContainers(toolUid, { depth: 3 });
    */
   async getContainers(
     itemUid: Uid,
@@ -826,7 +826,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @returns Object containing the created fact UID
    *
    * @example
-   * const result = await sdk.physicalObjects.locate(deskUid, officeUid);
+   * const result = await sdk.physicalObjectOps.locate(deskUid, officeUid);
    * console.log(result.factUid); // UID of the created fact
    */
   async locate(
@@ -900,7 +900,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @returns Whether the object is located in the locator
    *
    * @example
-   * const result = await sdk.physicalObjects.isLocatedIn(deskUid, officeUid);
+   * const result = await sdk.physicalObjectOps.isLocatedIn(deskUid, officeUid);
    * if (result.located) {
    *   console.log('Desk is located in office');
    * }
@@ -926,7 +926,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @returns Location entity or null
    *
    * @example
-   * const location = await sdk.physicalObjects.getLocation(deskUid);
+   * const location = await sdk.physicalObjectOps.getLocation(deskUid);
    * console.log(location?.name?.value);
    */
   async getLocation(objectUid: Uid): Promise<EntityData | null> {
@@ -948,8 +948,8 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @returns Array of located entities
    *
    * @example
-   * const contents = await sdk.physicalObjects.getLocatedIn(officeUid);
-   * const desks = await sdk.physicalObjects.getLocatedIn(officeUid, { kindUid: DESK_KIND_UID });
+   * const contents = await sdk.physicalObjectOps.getLocatedIn(officeUid);
+   * const desks = await sdk.physicalObjectOps.getLocatedIn(officeUid, { kindUid: DESK_KIND_UID });
    */
   async getLocatedIn(
     locatorUid: Uid,
@@ -999,7 +999,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    *
    * @example
    * // Add width aspect with value and unit
-   * const result = await sdk.physicalObjects.addAspect(tableUid, '550464', {
+   * const result = await sdk.physicalObjectOps.addAspect(tableUid, '550464', {
    *   value: 120,
    *   unit: '920245', // cm
    * });
@@ -1052,8 +1052,8 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @returns Array of aspect entities with values
    *
    * @example
-   * const aspects = await sdk.physicalObjects.getAspects(tableUid);
-   * const widthAspects = await sdk.physicalObjects.getAspects(tableUid, { kindUid: '550464' });
+   * const aspects = await sdk.physicalObjectOps.getAspects(tableUid);
+   * const widthAspects = await sdk.physicalObjectOps.getAspects(tableUid, { kindUid: '550464' });
    */
   async getAspects(
     objectUid: Uid,
@@ -1080,7 +1080,7 @@ export class PhysicalObjectOperations extends DomainOperations {
    * @returns Object with hasAspect boolean
    *
    * @example
-   * const result = await sdk.physicalObjects.hasAspect(tableUid, widthUid);
+   * const result = await sdk.physicalObjectOps.hasAspect(tableUid, widthUid);
    * if (result.hasAspect) {
    *   console.log('Table has width aspect');
    * }

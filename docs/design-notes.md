@@ -160,3 +160,12 @@ this kind goes here, or into a test.
   a write stale. `__tests__/cache-adapter.test.ts` pins a real scoped key;
   keep it doing so, since the unit tests' cache doubles match with
   `includes()` and wouldn't notice.
+- **A backend method and `docs/SEMANTIC_API.md`.** Adding, removing or
+  renaming a public method of a domain area (or of `IBackendSDK`), or
+  changing the first sentence of its doc comment, changes the doc's method
+  tables: run `yarn docs:api` (`scripts/api-doc.cjs`), which
+  `__tests__/api-doc.test.ts` checks. That first sentence is the method's
+  line in the table, so it says what the method does. A new area on
+  `IBackendSDK` also needs its own section in the doc, with an
+  `<!-- api:name --><!-- /api:name -->` pair where its table goes; the
+  test names an area that has none.

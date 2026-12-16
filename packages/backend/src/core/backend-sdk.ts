@@ -155,9 +155,13 @@ export interface BackendAuthLogoutResult {
 }
 
 export interface BackendAuthFacade {
+  /** Sign a person in with their Relica username and password; answers their access and refresh tokens. */
   login(input: BackendAuthLoginInput): Promise<BackendAuthResult>;
+  /** Trade a refresh token for a new access token. */
   refresh(input: BackendAuthRefreshInput): Promise<BackendAuthResult>;
+  /** End the session of the access token given. */
   logout(input: BackendAuthLogoutInput): Promise<BackendAuthLogoutResult>;
+  /** Move the person to another of their environments; answers a token scoped to it. */
   switchEnvironment(input: BackendAuthSwitchEnvironmentInput): Promise<BackendAuthResult>;
 }
 
@@ -443,11 +447,17 @@ export interface IBackendSDK {
   get(uid: Uid): Promise<EntityData>;
   pull(uid: Uid, spec: EntitySpec): Promise<EntityData>;
   getByKind(query: EntityQuery): Promise<EntityData[]>;
+  /** Same as `get`, for a physical object. */
   getPhysicalObject(uid: Uid): Promise<EntityData>;
+  /** Same as `get`, for an occurrence. */
   getOccurrence(uid: Uid): Promise<EntityData>;
+  /** Same as `get`, for an aspect. */
   getAspect(uid: Uid): Promise<EntityData>;
+  /** Same as `get`, for a role. */
   getRole(uid: Uid): Promise<EntityData>;
+  /** Same as `get`, for a relation. */
   getRelation(uid: Uid): Promise<EntityData>;
+  /** Same as `get`, for a state. */
   getState(uid: Uid): Promise<EntityData>;
   getUOMs(options?: { refresh?: boolean }): Promise<UnitOfMeasure[]>;
   search(query: string, options?: SearchOptions): Promise<SearchResult>;
@@ -457,6 +467,7 @@ export interface IBackendSDK {
   getEnvironmentId(): string;
 
   // Entity lifecycle
+  /** Create an individual of a kind from plain data (an occurrence kind goes through `occurrences.createEvent`). */
   create(kindUid: Uid, data: any): Promise<EntityData>;
   /** @deprecated Use sdk.occurrences.createEvent() instead */
   createEvent(data: {
@@ -487,6 +498,7 @@ export interface IBackendSDK {
   deleteFact(factUid: Uid): Promise<void>;
   submitFactBatch(facts: Fact[]): Promise<FactBatchResult>;
   invalidateCache(entityUid: Uid): Promise<void>;
+  /** Empty the SDK's entity cache. */
   clearCache(): Promise<void>;
 
   // State & aspect operations

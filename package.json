@@ -22,6 +22,7 @@
     "build:all": "yarn build:protocol && yarn build:backend && yarn build:frontend",
     "clean": "rm -rf packages/*/dist && rm -rf dist/*.tgz",
     "pack:all": "yarn pack:protocol && yarn pack:backend && yarn pack:frontend",
+    "docs:api": "node scripts/api-doc.cjs",
     "pack:protocol": "mkdir -p dist && cd packages/protocol && npm pack --pack-destination ../../dist",
     "pack:backend": "mkdir -p dist && cd packages/backend && npm pack --pack-destination ../../dist",
     "pack:frontend": "mkdir -p dist && cd packages/frontend && npm pack --pack-destination ../../dist",

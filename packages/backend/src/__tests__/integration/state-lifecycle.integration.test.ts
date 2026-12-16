@@ -36,7 +36,7 @@ import type { Uid } from '@corpus-relica/sdk-protocol';
 
 /**
  * Create a State subtype via the archivist's `createKind` method runtime
- * (same shape as `sdk.physicalObjects.createKind`). State doesn't have an
+ * (same shape as `sdk.physicalObjectOps.createKind`). State doesn't have an
  * SDK-level convenience yet, so the test drives `invokeMethod` directly.
  */
 async function createStateKind(

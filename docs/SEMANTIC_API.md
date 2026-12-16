@@ -1,1539 +1,444 @@
-# Semantic API - SDK Implementation Guide
+# The backend SDK's operations
 
-This document defines the SDK API surface for semantic knowledge modeling based on Gellish Formal English methodology. The SDK provides domain-aware facades over Portal's fact operations.
+What `RelicaBackendSDK` can do, area by area: what each area means in
+Relica's model, and every method it has. Relica stores knowledge as facts
+in [Gellish](https://www.gellish.net) English (*thing* > *relation* >
+*thing*), and each area writes and reads a few kinds of fact for you.
 
----
+The method tables are generated from the SDK's own code and doc comments
+(`yarn docs:api`), and a test fails when they fall out of date, so every
+method listed exists. Its arguments, options and return types are in the
+TypeScript types and doc comments your editor shows. The prose around the
+tables is written by hand.
 
-## Architecture
+Methods the SDK doesn't have yet are collected in
+[systema-relica-public#69](https://github.com/corpus-relica/systema-relica-public/issues/69).
 
-```
-Consumer App
-    ↓
-SDK (domain facades: Physical Object, Aspect, State, Occurrence)
-    ↓
-┌─────────────────────────────────────────────────────────────┐
-│                    Portal (port 2204)                       │
-│   • WebSocket Gateway (primary communication)               │
-│   • REST Controllers (secondary)                            │
-│   • JWT Authentication                                      │
-└─────────────────────────────────────────────────────────────┘
-    │
-    ├──→ Archivist (port 3000) - Fact storage (PostgreSQL)
-    ├──→ Clarity (port 3001) - Semantic object mapping
-    └──→ Other services (Aperture, NOUS, Prism, Shutter)
-```
+## How the operations work
 
-The SDK owns semantic knowledge ("what does it mean to connect two physical objects") and translates that into fact creation via Portal's WebSocket/REST operations.
-
----
-
-## 0) Portal Primitives - What Actually Exists
-
-All SDK operations reduce to **fact operations** via Portal. There are no generic "expression" primitives.
-
-### The Fact Model
-
-All knowledge in Systema Relica is stored as **facts** - semantic triples with rich metadata:
+Every call acts as one person. Make a scoped SDK per request from their
+login JWT, and call the areas on it:
 
 ```typescript
-interface Fact {
-  // === CORE TRIPLE (Required) ===
-  fact_uid: Uid;           // Unique identifier for this fact
-  lh_object_uid: Uid;      // Left-hand (subject) entity UID
-  rel_type_uid: Uid;       // Relation type (predicate) UID
-  rh_object_uid: Uid;      // Right-hand (object) entity UID
-
-  // === DENORMALIZED NAMES ===
-  lh_object_name?: string;    // Subject entity name
-  rel_type_name?: string;     // Relation name
-  rh_object_name?: string;    // Object entity name
-
-  // === CONTEXT & ROLES ===
-  lh_context_uid?: Uid;    // Context for left-hand entity
-  lh_role_uid?: Uid;       // Role the subject plays
-  rh_role_uid?: Uid;       // Role the object plays
-
-  // === DEFINITIONS ===
-  partial_definition?: string; // Short description
-  full_definition?: string;    // Complete definition
-
-  // === COLLECTION/DOMAIN ===
-  collection_uid?: Uid;     // Which collection this belongs to
-  collection_name?: string;
-
-  // === MEASUREMENT ===
-  uom_uid?: Uid;            // Unit of Measure UID
-  uom_name?: string;
-
-  // === METADATA ===
-  author?: string;             // Creator of the fact
-  approval_status?: string;    // 'proposed', 'accepted', etc.
-
-  // === TEMPORAL ===
-  effective_from?: string;     // When fact became effective
-  latest_update?: string;      // Last modification
-  validity_context_uid?: Uid;
-
-  // === LIFECYCLE ===
-  successor_uid?: Uid;      // If superseded, points to replacement
-}
+const scoped = sdk.withToken(personJwt);
+const pump = await scoped.physicalObjectOps.create({ kindUid: '130206', name: 'P-101' });
+await scoped.physicalObjectOps.addAspect(pump._uid, '550464', { value: '120', unitName: 'mm' });
 ```
 
-### Primary: WebSocket Operations
-
-```typescript
-// Connect to Portal WebSocket
-const socket = io('ws://portal:2204');
-
-// Create a fact
-socket.emit('facts/submit-fact', {
-  lh_object_uid: '123',
-  rel_type_uid: '1146',
-  rh_object_uid: '456',
-  partial_definition: 'Pump is a specialization of Equipment'
-});
-
-// Delete a fact by triple
-socket.emit('fact:unrelateByTriple', {
-  lh_object_uid: '123',
-  rel_type_uid: '1146',
-  rh_object_uid: '456'
-});
-
-// Query hierarchy
-socket.emit('fact:getSubtypesCone', { uid: '730044' });
-socket.emit('fact:getSpecializationHierarchy', { uid: entityUid });
-```
-
-### Secondary: REST Operations
-
-```typescript
-// Create fact
-POST /fact/relate
-{
-  lh_object_uid: Uid,
-  rel_type_uid: Uid,
-  rh_object_uid: Uid,
-  partial_definition?: string,
-  collection_uid?: Uid,
-  // ... other Fact fields
-}
-
-// Delete fact by triple
-POST /fact/unrelate
-{ lh_object_uid, rel_type_uid, rh_object_uid }
-
-// Batch create
-POST /fact/submit-batch
-{ facts: Fact[] }
-
-// Fetch shaped data (Pull)
-POST /model/pull
-{ rootUid: Uid, spec: PullSpec }
-
-// Transform object to facts (Push)
-POST /model/scaffold
-{ spec: PullSpec, payload: object }
-
-POST /model/persist
-{ facts: FactDraft[] }
-
-// Hierarchy queries
-GET /fact/subtypes-cone?uid=<id>
-GET /concept/specialization-hierarchy/:uid
-GET /fact/classified?uid=<id>&recursive=<bool>
-
-// Search
-GET /generalSearch/text?searchTerm=<term>&page=<n>&pageSize=<n>
-```
-
-### WebSocket Events (Subscribe for real-time updates)
-
-```typescript
-socket.on('fact:created', (fact) => { /* handle new fact */ });
-socket.on('fact:updated', (fact) => { /* handle update */ });
-socket.on('fact:deleted', (fact) => { /* handle deletion */ });
-```
-
----
-
-## Core Relation Type UIDs
-
-These are **real, implemented** UIDs in Systema Relica:
-
-```typescript
-// packages/protocol/src/relations/core.ts
-export const CORE_RELATIONS = {
-  // Hierarchy
-  IS_SPECIALIZATION_OF: '1146',    // Kind-to-Kind subtype
-  IS_CLASSIFIED_AS: '1225',        // Individual-to-Kind classification
-  ANYTHING: '730000',              // Root of all hierarchies
-
-  // Aspects
-  HAS_ASPECT: '1727',              // Individual possesses aspect
-  CONCEPTUAL_POSSESSION: '2069',   // Kind defines possible aspects
-  IS_ASPECT_OF: '2850',            // Aspect belongs to entity
-  IS_QUANTIFIED_AS: '2044',        // Numerical quantification
-
-  // Roles
-  REQUIRES_ROLE_1: '5944',         // First role in relation (Gellish 2020; 4731 on 2012)
-  REQUIRES_ROLE_2: '5945',         // Second role in relation (Gellish 2020; 4733 on 2012)
-  CAN_HAVE_ROLE_AS: '5343',        // Kind can by definition play a role (Gellish 2020; 4714 on 2012)
-
-  // Occurrences
-  IS_INVOLVED_IN: '4767',          // Participation in occurrence
-
-  // General
-  IS_RELATED_TO: '5052',           // General hierarchical relation
-  HAS_QUALIFICATION: '4703',       // Qualification relationship
-} as const;
-```
-
----
-
-## 1) Physical Object
-
-Physical objects are individual things with location in time and space - solid objects, persons, organizations, spaces, even fluids.
-
-### Relation Type Constants
-
-```typescript
-// packages/protocol/src/relations/physical-object.ts
-export const PHYSICAL_OBJECT_RELATIONS = {
-  // These need to be looked up or defined in your Gellish dictionary
-  CONNECTED_TO: /* lookup from dictionary */,
-  IS_PART_OF: /* lookup from dictionary */,
-  IS_CONTAINED_IN: /* lookup from dictionary */,
-  IS_LOCATED_IN: /* lookup from dictionary */,
-
-  // Core relations (known UIDs)
-  IS_CLASSIFIED_AS: '1225',
-  IS_SPECIALIZATION_OF: '1146',
-} as const;
-```
-
----
-
-### 1A) Kinds
-
-Users can create one level of subtypes below "physical object". These provide classification semantics.
-
-**Backend SDK**
-
-```typescript
-// Query
-const kinds = await sdk.physicalObjects.getKinds();
-const kind = await sdk.physicalObjects.getKind(kindUid);
-
-// Operation
-const kind = await sdk.physicalObjects.createKind({
-  name: "pump",
-  description?: "A device for moving fluids"
-});
-```
-
-**Portal Operation**
-
-```typescript
-// Via WebSocket
-socket.emit('facts/submit-batch', {
-  facts: [
-    {
-      lh_object_uid: <new-uid>,
-      rel_type_uid: '1146',  // IS_SPECIALIZATION_OF
-      rh_object_uid: PHYSICAL_OBJECT_KIND,
-      lh_object_name: "pump",
-      partial_definition: "A device for moving fluids"
-    }
-  ]
-});
-
-// Via REST
-POST /fact/submit-batch
-{
-  facts: [{
-    lh_object_uid: <new-uid>,
-    rel_type_uid: '1146',
-    rh_object_uid: PHYSICAL_OBJECT_KIND,
-    lh_object_name: "pump",
-    partial_definition: "A device for moving fluids"
-  }]
-}
-```
-
----
-
-### 1B) Instances
-
-**Backend SDK**
-
-```typescript
-// Query
-const object = await sdk.physicalObjects.get(uid);
-const objects = await sdk.physicalObjects.getByKind(kindUid, { limit?, cursor? });
-
-// Operation
-const object = await sdk.physicalObjects.create({
-  kindUid,
-  name?: "Pump P-101",
-  description?: "Main feed pump"
-});
-```
-
-**Frontend SDK (Behavior Methods)**
-
-Physical object instances inherit base entity behaviors. Classification-specific behaviors are registered against `PHYSICAL_OBJECT` in the behavior registry.
-
-```typescript
-const entity = useEntity(uid);
-// Base behaviors available on all physical objects
-entity.name        // reactive property
-entity.description // reactive property
-entity.taxonomy    // array of kind UIDs
-```
-
-**Portal Operation**
-
-```typescript
-// WebSocket
-socket.emit('facts/submit-fact', {
-  lh_object_uid: <new-uid>,
-  rel_type_uid: '1225',  // IS_CLASSIFIED_AS
-  rh_object_uid: kindUid,
-  lh_object_name: "Pump P-101",
-  partial_definition: "Main feed pump"
-});
-
-// REST
-POST /fact/relate
-{
-  lh_object_uid: <new-uid>,
-  rel_type_uid: '1225',
-  rh_object_uid: <kindUid>,
-  lh_object_name: "Pump P-101",
-  partial_definition: "Main feed pump"
-}
-```
-
----
-
-### 1C) Connection
-
-Connections are symmetric relationships between physical objects. When A is connected to B, B is connected to A.
-
-**Backend SDK**
-
-```typescript
-// Queries
-const isConnected = await sdk.physicalObjects.areConnected(aUid, bUid);
-// Returns: { connected: boolean, factUids?: Uid[] }
-
-const connections = await sdk.physicalObjects.getConnections(uid, {
-  depth?: 1,        // 1 = direct only, n = traverse n hops
-  kindUid?: uid,    // filter connected objects by kind
-});
-// Returns: PhysicalObjectData[]
-
-const mutual = await sdk.physicalObjects.getMutualConnections(aUid, bUid);
-// Returns: PhysicalObjectData[] (intersection of connection networks)
-
-// Operations
-await sdk.physicalObjects.connect(aUid, bUid, {
-  effectiveFrom?: ISO8601  // optional temporal context
-});
-
-await sdk.physicalObjects.connectNew(aUid, {
-  kindUid,
-  name?: "New connected object"
-});
-// Creates new object AND connects in single transaction
-
-await sdk.physicalObjects.disconnect(aUid, bUid);
-```
-
-**Frontend SDK (Behavior Methods)**
-
-```typescript
-const pump = useEntity(pumpUid);
-
-// Commands (optimistic update + backend sync)
-await pump.connect(motorUid);
-await pump.connectNew({ kindUid: MOTOR_KIND, name: "Motor M-101" });
-await pump.disconnect(motorUid);
-
-// Reactive queries via hooks
-const connections = useConnections(pumpUid, { depth: 2 });
-```
-
-**Portal Operation**
-
-Query - using Pull spec for traversal:
-```typescript
-POST /model/pull
-{
-  rootUid: <uid>,
-  spec: {
-    name: { _field: 'lh_object_name' },
-    connections: {
-      _via: CONNECTED_TO_UID,
-      _array: true,
-      name: { _field: 'rh_object_name' }
-    }
-  }
-}
-```
-
-Create connection:
-```typescript
-// WebSocket
-socket.emit('facts/submit-fact', {
-  lh_object_uid: aUid,
-  rel_type_uid: CONNECTED_TO_UID,
-  rh_object_uid: bUid,
-  effective_from: "2024-01-15"
-});
-
-// REST
-POST /fact/relate
-{
-  lh_object_uid: <aUid>,
-  rel_type_uid: CONNECTED_TO_UID,
-  rh_object_uid: <bUid>,
-  effective_from: "2024-01-15"
-}
-```
-
-Delete connection:
-```typescript
-// WebSocket
-socket.emit('fact:unrelateByTriple', {
-  lh_object_uid: aUid,
-  rel_type_uid: CONNECTED_TO_UID,
-  rh_object_uid: bUid
-});
-
-// REST
-POST /fact/unrelate
-{
-  lh_object_uid: <aUid>,
-  rel_type_uid: CONNECTED_TO_UID,
-  rh_object_uid: <bUid>
-}
-```
-
----
-
-### 1D) Composition (Part-Whole)
-
-Composition is asymmetric: parts belong to wholes. A part can belong to multiple wholes (shared components).
-
-**Backend SDK**
-
-```typescript
-// Queries
-const isPartOf = await sdk.physicalObjects.isPartOf(partUid, wholeUid);
-// Returns: { isPartOf: boolean, factUids?: Uid[] }
-
-const parts = await sdk.physicalObjects.getParts(wholeUid, {
-  depth?: 1,        // 1 = direct parts, n = recursive to n levels, -1 = full tree
-  kindUid?: uid,    // filter parts by kind
-});
-// Returns: PhysicalObjectData[] (flat list with parentUid for tree reconstruction)
-
-const wholes = await sdk.physicalObjects.getWholes(partUid, {
-  depth?: 1,
-});
-// Returns: PhysicalObjectData[]
-
-const sharedWholes = await sdk.physicalObjects.getSharedWholes(aUid, bUid);
-// Returns: PhysicalObjectData[] (wholes that contain both a and b as parts)
-
-// Operations
-await sdk.physicalObjects.makePartOf(partUid, wholeUid);
-
-await sdk.physicalObjects.makePartOfNew(partUid, {
-  kindUid,
-  name?: "New assembly"
-});
-// Creates new whole AND adds part in single transaction
-
-await sdk.physicalObjects.addPart(wholeUid, partUid);
-// Semantic inverse of makePartOf, same underlying fact
-
-await sdk.physicalObjects.addNewPart(wholeUid, {
-  kindUid,
-  name?: "New component"
-});
-
-await sdk.physicalObjects.removePart(wholeUid, partUid);
-```
-
-**Frontend SDK (Behavior Methods)**
-
-```typescript
-const impeller = useEntity(impellerUid);
-const pump = useEntity(pumpUid);
-
-// From part's perspective
-await impeller.makePartOf(pumpUid);
-await impeller.removeFromWhole(pumpUid);
-
-// From whole's perspective
-await pump.addPart(impellerUid);
-await pump.addNewPart({ kindUid: SEAL_KIND, name: "Seal S-1" });
-await pump.removePart(impellerUid);
-
-// Reactive queries
-const parts = useParts(pumpUid, { depth: -1 });  // full tree
-const wholes = useWholes(impellerUid);
-```
-
-**Portal Operation**
-
-Query - recursive parts via related-subtypes-cone:
-```typescript
-// WebSocket
-socket.emit('fact:getRelatedSubtypesCone', {
-  lh_object_uid: wholeUid,
-  rel_type_uid: IS_PART_OF_UID
-});
-
-// REST
-GET /fact/related-subtypes-cone?lh_object_uid=<wholeUid>&rel_type_uid=<IS_PART_OF_UID>
-```
-
-Create composition:
-```typescript
-socket.emit('facts/submit-fact', {
-  lh_object_uid: partUid,
-  rel_type_uid: IS_PART_OF_UID,
-  rh_object_uid: wholeUid
-});
-```
-
----
-
-### 1E) Containment
-
-Containment is spatial enclosure. Unlike composition, containment is typically exclusive - an object is usually in one container at a time (though the model doesn't enforce this).
-
-**Backend SDK**
-
-```typescript
-// Queries
-const contains = await sdk.physicalObjects.contains(containerUid, itemUid);
-// Returns: { contains: boolean, factUids?: Uid[] }
-
-const contents = await sdk.physicalObjects.getContents(containerUid, {
-  depth?: 1,
-  kindUid?: uid,
-});
-// Returns: PhysicalObjectData[]
-
-const containers = await sdk.physicalObjects.getContainers(itemUid, {
-  depth?: 1,
-});
-// Returns: PhysicalObjectData[]
-
-const coLocated = await sdk.physicalObjects.getCoLocated(containerUid, aUid, bUid);
-// Returns: boolean (are a and b in the same container?)
-
-// Operations
-await sdk.physicalObjects.putIn(containerUid, itemUid);
-
-await sdk.physicalObjects.putInNew(containerUid, {
-  kindUid,
-  name?: "New item"
-});
-
-await sdk.physicalObjects.putInto(itemUid, containerUid);
-// Semantic inverse of putIn
-
-await sdk.physicalObjects.takeOut(containerUid, itemUid);
-```
-
-**Frontend SDK (Behavior Methods)**
-
-```typescript
-const room = useEntity(roomUid);
-const equipment = useEntity(equipmentUid);
-
-// From container's perspective
-await room.putIn(equipmentUid);
-await room.putInNew({ kindUid: DESK_KIND, name: "Desk D-1" });
-await room.takeOut(equipmentUid);
-
-// From item's perspective
-await equipment.putInto(roomUid);
-await equipment.removeFrom(roomUid);
-
-// Reactive queries
-const contents = useContents(roomUid, { depth: 2 });
-const containers = useContainers(equipmentUid);
-```
-
-**Portal Operation**
-
-Same pattern as composition with `IS_CONTAINED_IN` relation type UID.
-
----
-
-### 1F) Relative Location
-
-Location establishes a spatial reference relationship. An object is located "in" or "at" another object that serves as a reference frame. Unlike containment, this is purely referential - it doesn't imply physical enclosure.
-
-**Backend SDK**
-
-```typescript
-// Queries
-const isLocatedIn = await sdk.physicalObjects.isLocatedIn(objectUid, locatorUid);
-// Returns: { located: boolean, factUids?: Uid[] }
-
-const location = await sdk.physicalObjects.getLocation(objectUid);
-// Returns: PhysicalObjectData | null (the locator)
-
-const locatedHere = await sdk.physicalObjects.getLocatedIn(locatorUid, {
-  depth?: 1,
-  kindUid?: uid,
-});
-// Returns: PhysicalObjectData[] (things using this as location reference)
-
-// Operations
-await sdk.physicalObjects.locate(objectUid, locatorUid);
-
-await sdk.physicalObjects.locateInNew(objectUid, {
-  kindUid,
-  name?: "New location"
-});
-
-await sdk.physicalObjects.unlocate(objectUid);
-// Removes location reference
-```
-
-**Frontend SDK (Behavior Methods)**
-
-```typescript
-const equipment = useEntity(equipmentUid);
-
-await equipment.locate(buildingUid);
-await equipment.locateInNew({ kindUid: ZONE_KIND, name: "Zone A" });
-await equipment.unlocate();
-
-// Reactive
-const location = useLocation(equipmentUid);
-const locatedHere = useLocatedIn(buildingUid);
-```
-
-**Portal Operation**
-
-Same pattern with `IS_LOCATED_IN` relation type UID.
-
----
-
-## 2) Aspect
-
-Aspects are individual things possessed by physical objects or states. The fundamental split is **properties** (quantified on a scale) versus **qualities** (qualified by a qualitative value).
-
-### Relation Type Constants
-
-```typescript
-// packages/protocol/src/relations/aspect.ts
-export const ASPECT_RELATIONS = {
-  HAS_ASPECT: '1727',              // Individual possesses aspect
-  CONCEPTUAL_POSSESSION: '2069',   // Kind defines possible aspects
-  IS_ASPECT_OF: '2850',            // Aspect belongs to entity
-  IS_QUANTIFIED_AS: '2044',        // Numerical quantification
-  // These may need lookup from dictionary:
-  IS_QUALIFIED_AS: /* lookup */,
-  ON_SCALE: /* lookup */,
-} as const;
-```
-
----
-
-### 2A) Kinds
-
-Users create subtypes of property or quality. These are the kinds of aspects things can have.
-
-**Backend SDK**
-
-```typescript
-// Queries
-const aspectKinds = await sdk.aspects.getKinds();
-const propertyKinds = await sdk.aspects.getPropertyKinds();
-const qualityKinds = await sdk.aspects.getQualityKinds();
-const kind = await sdk.aspects.getKind(kindUid);
-
-// Operations
-const propertyKind = await sdk.aspects.createPropertyKind({
-  name: "diameter",
-  description?: "The width of a circular cross-section"
-});
-
-const qualityKind = await sdk.aspects.createQualityKind({
-  name: "color",
-  description?: "The visual appearance based on light reflection"
-});
-```
-
-**Portal Operation**
-
-```typescript
-socket.emit('facts/submit-fact', {
-  lh_object_uid: <new-uid>,
-  rel_type_uid: '1146',  // IS_SPECIALIZATION_OF
-  rh_object_uid: PROPERTY_KIND,  // or QUALITY_KIND
-  lh_object_name: "diameter",
-  partial_definition: "The width of a circular cross-section"
-});
-```
-
----
-
-### 2B) Qualitative Values
-
-For qualities, users create the set of allowed values.
-
-**Backend SDK**
-
-```typescript
-// Query
-const values = await sdk.aspects.getQualitativeValues(qualityKindUid);
-
-// Operation
-const value = await sdk.aspects.createQualitativeValue(qualityKindUid, {
-  name: "red",
-  description?: "A color in the long-wavelength range"
-});
-```
-
-**Portal Operation**
-
-```typescript
-socket.emit('facts/submit-fact', {
-  lh_object_uid: <new-uid>,
-  rel_type_uid: IS_QUALITATIVE_VALUE_OF,
-  rh_object_uid: qualityKindUid,
-  lh_object_name: "red",
-  partial_definition: "A color in the long-wavelength range"
-});
-```
-
----
-
-### 2C) Scales (Units of Measure)
-
-Base scales are provided (mm, m, kg, degC, etc.). Users can extend if needed.
-
-**Backend SDK**
-
-```typescript
-// Queries
-const scales = await sdk.scales.getAll();
-const scale = await sdk.scales.get(scaleUid);
-
-// Operation
-const scale = await sdk.scales.create({
-  name: "parts per million",
-  symbol?: "ppm",
-  description?: "Concentration measurement"
-});
-```
-
----
-
-### 2D) Instances
-
-Aspects are possessed by physical objects or by states (temporal parts). When possessed by a state, the aspect is only valid during that state's period.
-
-**Backend SDK**
-
-```typescript
-// Queries
-const aspect = await sdk.aspects.get(aspectUid);
-// Returns: { uid, kind, possessor, value, scale?, ... }
-
-const possessor = await sdk.aspects.getPossessor(aspectUid);
-// Returns: PhysicalObjectData | StateData
-
-// Get aspects of a physical object
-const aspects = await sdk.physicalObjects.getAspects(objectUid, {
-  includeStates?: false,    // include aspects from states
-  at?: ISO8601,             // point-in-time resolution
-  kindUid?: uid,            // filter by aspect kind
-});
-
-const properties = await sdk.physicalObjects.getProperties(objectUid);
-const qualities = await sdk.physicalObjects.getQualities(objectUid);
-
-// Get aspects of a state
-const stateAspects = await sdk.states.getAspects(stateUid);
-
-// Operations - on physical objects
-await sdk.physicalObjects.addProperty(objectUid, {
-  propertyKindUid,
-  value: 100,
-  scaleUid,
-});
-
-await sdk.physicalObjects.addQuality(objectUid, {
-  qualityKindUid,
-  qualitativeValueUid,
-});
-
-// Operations - on states
-await sdk.states.addProperty(stateUid, {
-  propertyKindUid,
-  value: 100,
-  scaleUid,
-});
-
-await sdk.states.addQuality(stateUid, {
-  qualityKindUid,
-  qualitativeValueUid,
-});
-
-// Modify aspect
-await sdk.aspects.setValue(aspectUid, {
-  value?: number,
-  qualitativeValueUid?: uid,
-});
-
-// Remove aspect
-await sdk.aspects.remove(aspectUid);
-```
-
-**Frontend SDK (Behavior Methods)**
-
-```typescript
-const pump = useEntity(pumpUid);
-
-// Add aspects
-await pump.addProperty({
-  propertyKindUid: DIAMETER_KIND,
-  value: 100,
-  scaleUid: MILLIMETER_SCALE
-});
-
-await pump.addQuality({
-  qualityKindUid: COLOR_KIND,
-  qualitativeValueUid: RED_VALUE
-});
-
-// Reactive queries
-const aspects = useAspects(pumpUid);
-const properties = useProperties(pumpUid);
-const qualities = useQualities(pumpUid);
-
-// Point-in-time resolution
-const historicalAspects = useAspects(pumpUid, { at: "2024-01-15T00:00:00Z" });
-```
-
-**Portal Operation - Aspect Possession Pattern**
-
-Creating a property requires multiple facts:
-
-```typescript
-// Batch submit via REST
-POST /fact/submit-batch
-{
-  facts: [
-    // 1. Object possesses the aspect instance
-    {
-      lh_object_uid: objectUid,
-      rel_type_uid: '1727',  // HAS_ASPECT
-      rh_object_uid: <new-aspect-uid>
-    },
-    // 2. Aspect instance is classified as the property kind
-    {
-      lh_object_uid: <new-aspect-uid>,
-      rel_type_uid: '1225',  // IS_CLASSIFIED_AS
-      rh_object_uid: propertyKindUid
-    },
-    // 3. Aspect is quantified with value and UOM
-    {
-      lh_object_uid: <new-aspect-uid>,
-      rel_type_uid: '2044',  // IS_QUANTIFIED_AS
-      rh_object_uid: '100',  // or use rh_object_name for the value
-      uom_uid: MILLIMETER_UID,
-      uom_name: "mm"
-    }
-  ]
-}
-```
-
----
-
-## 3) Role
-
-In Gellish Formal English, every relation type defines required roles by definition. When you assert "impeller I-1 is a part of pump P-1", the roles (part, whole) are implicit in the relation type.
-
-**MVP Approach**: Roles remain implicit. The fixed set of supported relation types (composition, connection, containment, location, involvement in occurrences) have known role structures handled internally by the SDK.
-
-### Role-Related UIDs (for reference)
-
-```typescript
-export const ROLE_RELATIONS = {
-  REQUIRES_ROLE_1: '5944',         // First role in relation (Gellish 2020; 4731 on 2012)
-  REQUIRES_ROLE_2: '5945',         // Second role in relation (Gellish 2020; 4733 on 2012)
-  CAN_HAVE_ROLE_AS: '5343',        // Kind can by definition play a role (Gellish 2020; 4714 on 2012)
-} as const;
-```
-
-**Post-MVP**: Explicit role modeling becomes relevant for:
-- User-defined relation types where the system must dynamically understand role requirements
-- Complex constraints on what kinds of things can play which roles in which contexts
-
-```typescript
-// Future API sketch (not MVP)
-const roleRequirements = await sdk.relationTypes.getRoles(relTypeUid);
-// Returns: [{ roleKind, requiredKinds[], cardinality }]
-
-await sdk.relationTypes.create({
-  name: "is mentor of",
-  roles: [
-    { name: "mentor", requiredKinds: [PERSON_KIND], cardinality: "one" },
-    { name: "mentee", requiredKinds: [PERSON_KIND], cardinality: "many" }
-  ]
-});
-```
-
----
-
-## 4) Fact
-
-In Gellish, every assertion is a fact - an individual relation instance with its own UID and contextual metadata. The domain endpoints (physical object, aspect, etc.) are the primary interface for creating facts. The Fact API provides cross-cutting inspection and lifecycle management.
-
-Each fact carries contextual metadata: author, timestamp, approval_status, validity period.
-
-**Note**: The `intention` field (statement/question/denial) exists in the schema but is rarely used. Use `approval_status` for workflow states.
-
-### Approval Status Values
-
-```typescript
-export const APPROVAL_STATUS = {
-  PROPOSED: 'proposed',
-  ACCEPTED: 'accepted',
-  REJECTED: 'rejected',
-  DELETED: 'deleted',
-} as const;
-```
-
----
-
-### 4A) Queries
-
-**Backend SDK**
-
-```typescript
-// Get full fact
-const fact = await sdk.facts.get(factUid);
-// Returns full Fact object with all metadata
-
-// Query by relation type
-const compositionFacts = await sdk.facts.getByRelationType(IS_PART_OF, {
-  limit?, cursor?
-});
-
-// Query by entity involvement
-const facts = await sdk.facts.getInvolving(entityUid, {
-  relationType?: uid,
-  role?: "subject" | "object" | "any",
-  limit?, cursor?
-});
-
-// Get all facts about an entity
-const allFacts = await sdk.facts.getAllRelated(entityUid);
-```
-
-**Frontend SDK**
-
-```typescript
-// Reactive fact inspection
-const facts = useFacts({ involves: entityUid });
-```
-
-**Portal Operation**
-
-```typescript
-// WebSocket
-socket.emit('fact:get', { uid: factUid });
-socket.emit('fact:getAllRelated', { uid: entityUid });
-
-// REST
-GET /model/:uid  // Returns semantic model with facts
-```
-
----
-
-### 4B) Lifecycle Operations
-
-**Backend SDK**
-
-```typescript
-// Change approval status
-await sdk.facts.setStatus(factUid, 'accepted');
-await sdk.facts.setStatus(factUid, 'deleted');
-
-// Set validity period
-await sdk.facts.setValidity(factUid, {
-  effectiveFrom?: ISO8601,
-  latestUpdate?: ISO8601,
-});
-
-// Replace fact (marks old with successor_uid, creates new)
-const newFact = await sdk.facts.replace(factUid, {
-  // new fact values - same structure as original
-  rh_object_uid?: newValue,
-});
-```
-
-**Portal Operation**
-
-Update fact:
-```typescript
-// WebSocket
-socket.emit('fact:update', {
-  fact_uid: factUid,
-  approval_status: 'accepted'
-});
-
-// REST
-POST /fact/relate  // with existing fact_uid to update
-```
-
----
-
-## 5) State
-
-States are situations that last for some time. A physical object "in a state" creates a temporal part - the aspects and relations of that temporal part are only valid during the state's period. Static states persist unchanged; dynamic states (occurrences) involve change and are covered in section 6.
-
-### Relation Type Constants
-
-```typescript
-// packages/protocol/src/relations/state.ts
-// These need to be looked up from the Gellish dictionary
-export const STATE_RELATIONS = {
-  IS_IN_STATE: /* lookup */,
-  HAS_PERIOD: /* lookup */,
-  IS_CHANGED_INTO: /* lookup */,
-  FOLLOWS: /* lookup */,
-  PRECEDES: /* lookup */,
-} as const;
-```
-
----
-
-### 5A) Kinds
-
-Users can create one level of subtypes below "state" to classify the states objects can be in.
-
-**Backend SDK**
-
-```typescript
-// Queries
-const stateKinds = await sdk.states.getKinds();
-const stateKind = await sdk.states.getKind(kindUid);
-
-// Operation
-const stateKind = await sdk.states.createKind({
-  name: "operational",
-  description?: "The object is functioning normally"
-});
-```
-
----
-
-### 5B) Instances
-
-**Backend SDK**
-
-```typescript
-// Queries
-const state = await sdk.states.get(stateUid);
-// Returns: {
-//   uid, kind, subject (physical object),
-//   period: { start?, end? },
-//   aspects: AspectData[],
-//   predecessor?, successor?
-// }
-
-// States of a physical object
-const states = await sdk.physicalObjects.getStates(objectUid, {
-  kindUid?: uid,          // filter by state kind
-  at?: ISO8601,           // active at this point
-  during?: { start, end }, // overlapping this period
-});
-
-// Current state
-const currentState = await sdk.physicalObjects.getCurrentState(objectUid, {
-  kindUid?: uid,
-});
-
-// State sequence
-const successor = await sdk.states.getSuccessor(stateUid);
-const predecessor = await sdk.states.getPredecessor(stateUid);
-
-// Find states
-const states = await sdk.states.find({
-  kindUid?: uid,
-  subjectUid?: uid,
-  during?: { start, end },
-});
-
-// Operations
-const state = await sdk.physicalObjects.enterState(objectUid, {
-  stateKindUid,
-  startsAt?: ISO8601,
-  description?: string,
-});
-
-await sdk.states.end(stateUid, {
-  endsAt?: ISO8601,  // defaults to now
-});
-
-// Transition: end one state, begin another, link them
-const newState = await sdk.states.transition(fromStateUid, {
-  toStateKindUid,
-  at?: ISO8601,
-});
-
-// Add aspects to state (see section 2D)
-await sdk.states.addProperty(stateUid, { ... });
-await sdk.states.addQuality(stateUid, { ... });
-```
-
-**Frontend SDK (Behavior Methods)**
-
-```typescript
-const pump = useEntity(pumpUid);
-
-// Enter states
-await pump.enterState({
-  stateKindUid: OPERATIONAL_STATE,
-  startsAt: "2024-01-15T08:00:00Z"
-});
-
-// Reactive queries
-const states = useStates(pumpUid);
-const currentState = useCurrentState(pumpUid);
-
-// State entity methods
-const state = useEntity(stateUid);
-await state.end();
-await state.transitionTo(MAINTENANCE_STATE);
-await state.addProperty({ ... });
-```
-
-**Portal Operation**
-
-Enter state (batch of facts):
-```typescript
-POST /fact/submit-batch
-{
-  facts: [
-    {
-      lh_object_uid: objectUid,
-      rel_type_uid: IS_IN_STATE,
-      rh_object_uid: <new-state-uid>,
-      effective_from: "2024-01-15"
-    },
-    {
-      lh_object_uid: <new-state-uid>,
-      rel_type_uid: '1225',  // IS_CLASSIFIED_AS
-      rh_object_uid: stateKindUid
-    }
-  ]
-}
-```
-
----
-
-## 6) Occurrence
-
-Occurrences are dynamic states - situations where change happens. Activities, processes, events. They have duration, participants, and crucially they cause states to begin and end.
-
-Occurrences are subtypes of states, so everything valid for states applies. The occurrence API adds participant/involvement semantics and causality.
-
-### Relation Type Constants
-
-```typescript
-// packages/protocol/src/relations/occurrence.ts
-export const OCCURRENCE_RELATIONS = {
-  IS_INVOLVED_IN: '4767',          // Participation in occurrence (known UID)
-  // These need lookup from dictionary:
-  PLAYS_ROLE_IN: /* lookup */,
-  CAUSES_BEGIN_OF: /* lookup */,
-  CAUSES_END_OF: /* lookup */,
-  IS_TRIGGERED_BY: /* lookup */,
-  FOLLOWS_AFTER: /* lookup */,
-} as const;
-```
-
----
-
-### 6A) Kinds
-
-Users can create one level of subtypes below "occurrence" to classify what kinds of things can happen.
-
-**Backend SDK**
-
-```typescript
-// Queries
-const occurrenceKinds = await sdk.occurrences.getKinds();
-const kind = await sdk.occurrences.getKind(kindUid);
-
-// Operation
-const kind = await sdk.occurrences.createKind({
-  name: "meeting",
-  description?: "A gathering of people for discussion"
-});
-```
-
----
-
-### 6B) Instances
-
-**Backend SDK**
-
-```typescript
-// Queries
-const occurrence = await sdk.occurrences.get(occUid);
-// Returns: {
-//   uid, kind,
-//   period: { start?, end? },
-//   participants: PhysicalObjectData[],
-//   effects: { begun: StateData[], ended: StateData[] },
-//   triggers: OccurrenceData[],
-//   sequence: { predecessor?, successor? }
-// }
-
-// Find occurrences
-const occurrences = await sdk.occurrences.find({
-  kindUid?: uid,
-  participantUid?: uid,
-  during?: { start, end },
-});
-
-// Participants
-const participants = await sdk.occurrences.getParticipants(occUid);
-
-// Causal effects
-const effects = await sdk.occurrences.getEffects(occUid);
-// Returns: { begun: StateData[], ended: StateData[] }
-
-// Triggers/causes
-const triggers = await sdk.occurrences.getTriggers(occUid);
-
-// Sequence queries
-const isAfter = await sdk.occurrences.isAfter(aUid, bUid);
-// Returns: { after: boolean, gap?: { value, scale } }
-
-const timeline = await sdk.occurrences.getTimeline(occUid);
-// Returns: { start, end, participants, sequence, effects }
-
-// Operations
-const occurrence = await sdk.occurrences.create({
-  occurrenceKindUid,
-  startTime?: ISO8601,
-  endTime?: ISO8601,
-  participants?: UID[],
-});
-
-await sdk.occurrences.addParticipant(occUid, playerUid);
-
-await sdk.occurrences.removeParticipant(occUid, playerUid);
-
-// Sequence
-await sdk.occurrences.setSequence(aUid, bUid, {
-  relationship: "after",  // a comes after b
-  gap?: { value: 30, scaleUid: MINUTE_SCALE },  // negative = overlap
-});
-
-// Causality
-await sdk.occurrences.setTrigger(occUid, triggerOccUid);
-
-await sdk.occurrences.causesBeginState(occUid, {
-  stateUid?: uid,                    // existing state
-  newState?: { subjectUid, stateKindUid },  // or create new
-  at?: ISO8601,
-});
-
-await sdk.occurrences.causesEndState(occUid, {
-  stateUid,
-  at?: ISO8601,
-});
-```
-
-**Frontend SDK (Behavior Methods)**
-
-```typescript
-const meeting = useEntity(meetingUid);
-
-// Participant management
-await meeting.addParticipant(personUid);
-await meeting.removeParticipant(personUid);
-
-// Causality
-await meeting.causesBeginState({
-  newState: { subjectUid: projectUid, stateKindUid: ACTIVE_STATE }
-});
-
-// Reactive queries
-const participants = useParticipants(meetingUid);
-const timeline = useTimeline(meetingUid);
-
-// Physical object perspective
-const person = useEntity(personUid);
-const involvements = useInvolvements(personUid);  // occurrences they're in
-```
-
-**Portal Operation**
-
-Create occurrence with participants:
-```typescript
-POST /fact/submit-batch
-{
-  facts: [
-    {
-      lh_object_uid: <new-occ-uid>,
-      rel_type_uid: '1225',  // IS_CLASSIFIED_AS
-      rh_object_uid: occurrenceKindUid,
-      effective_from: "2024-01-15T09:00:00",
-      latest_update: "2024-01-15T10:00:00"
-    },
-    {
-      lh_object_uid: participant1Uid,
-      rel_type_uid: '4767',  // IS_INVOLVED_IN
-      rh_object_uid: <new-occ-uid>
-    },
-    {
-      lh_object_uid: participant2Uid,
-      rel_type_uid: '4767',  // IS_INVOLVED_IN
-      rh_object_uid: <new-occ-uid>
-    }
-  ]
-}
-```
-
----
-
-## 7) Time
-
-MVP time is simple: Use ISO 8601 strings and the fact's temporal fields.
-
-### Temporal Fields in Facts
-
-```typescript
-interface TemporalFields {
-  effective_from?: string;     // ISO 8601 - when fact became effective
-  latest_update?: string;      // ISO 8601 - last modification
-  validity_context_uid?: Uid;   // Context where fact is valid
-}
-```
-
-**Backend SDK**
-
-```typescript
-// Queries
-const point = await sdk.time.resolve("2025-12-15T12:34:56Z");
-// Returns existing point entity or creates canonical one
-
-// Most temporal queries work through fact fields
-const states = await sdk.physicalObjects.getStates(objectUid, {
-  at: "2024-01-15T00:00:00Z"  // SDK filters by effective_from/latest_update
-});
-```
-
-**Frontend SDK**
-
-```typescript
-// Temporal queries use ISO strings; SDK resolves internally
-const aspects = useAspects(pumpUid, { at: "2024-01-15T00:00:00Z" });
-const states = useStates(pumpUid, { during: { start: "2024-01-01", end: "2024-12-31" } });
-```
-
----
-
-## Summary: MVP Knowledge Layer
-
-The MVP supports one level of user-defined subtypes for:
-
-| Base Kind | User Creates | Examples |
-|-----------|--------------|----------|
-| Physical Object | Subtypes | person, pump, room, document |
-| State | Subtypes | operational, under-maintenance, occupied |
-| Occurrence | Subtypes | meeting, repair, inspection |
-| Property (aspect) | Subtypes | diameter, temperature, mass |
-| Quality (aspect) | Subtypes + Values | color -> red, blue; shape -> cylindrical |
-| Scale | Extensions | user-defined units if base set insufficient |
-
-Relation types and roles remain fixed. The semantic richness comes from classifying individuals against user-defined kinds.
-
----
-
-## Portal Capabilities Used
-
-| Capability | Portal Operation | Notes |
-|------------|------------------|-------|
-| Create fact | `POST /fact/relate` or WS `facts/submit-fact` | Single fact creation |
-| Batch create | `POST /fact/submit-batch` | Multiple facts in transaction |
-| Delete fact | `POST /fact/unrelate` or WS `fact:unrelateByTriple` | By triple |
-| Fetch shaped data | `POST /model/pull` | Pull specification |
-| Transform to facts | `POST /model/scaffold` + `POST /model/persist` | Push system |
-| Hierarchy queries | `GET /fact/subtypes-cone` | Recursive subtypes |
-| Classification | `GET /fact/classified` | Instances of a kind |
-| Search | `GET /generalSearch/text` | Full-text search |
-
----
-
-## SDK Implementation Patterns
-
-### Backend: Domain Namespace Pattern
-
-```typescript
-// packages/backend/src/core/backend-sdk.ts
-export class RelicaBackendSDK {
-  readonly physicalObjects: PhysicalObjectOperations;
-  readonly aspects: AspectOperations;
-  readonly states: StateOperations;
-  readonly occurrences: OccurrenceOperations;
-  readonly facts: FactOperations;
-  readonly scales: ScaleOperations;
-
-  constructor(private portal: PortalClient) {
-    this.physicalObjects = new PhysicalObjectOperations(portal);
-    this.aspects = new AspectOperations(portal);
-    // ...
-  }
-}
-```
-
-### Portal Client (WebSocket + REST)
-
-```typescript
-// packages/backend/src/portal/client.ts
-export class PortalClient {
-  private socket: Socket;
-  private baseUrl: string;
-
-  // WebSocket operations (primary)
-  async emit<T>(action: string, data: any): Promise<T> {
-    return new Promise((resolve, reject) => {
-      this.socket.emit(action, data, (response) => {
-        if (response.error) reject(response.error);
-        else resolve(response.data);
-      });
-    });
-  }
-
-  // REST operations (secondary)
-  async post<T>(path: string, data: any): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return response.json();
-  }
-
-  // Fact operations
-  async createFact(fact: Partial<Fact>): Promise<Fact> {
-    return this.emit('facts/submit-fact', fact);
-  }
-
-  async deleteFact(triple: { lh_object_uid: Uid; rel_type_uid: Uid; rh_object_uid: Uid }): Promise<void> {
-    return this.emit('fact:unrelateByTriple', triple);
-  }
-
-  async pull(rootUid: Uid, spec: PullSpec): Promise<any> {
-    return this.post('/model/pull', { rootUid, spec });
-  }
-}
-```
-
-### Frontend: Behavior Registry Pattern
-
-```typescript
-// packages/frontend/src/behaviors/index.ts
-import { PHYSICAL_OBJECT, STATE, OCCURRENCE } from '@corpus-relica/sdk-protocol';
-
-behaviorRegistry.register(PHYSICAL_OBJECT, physicalObjectBehaviors);
-behaviorRegistry.register(STATE, stateBehaviors);
-behaviorRegistry.register(OCCURRENCE, occurrenceBehaviors);
-// Occurrence inherits state behaviors through taxonomy
-```
-
-### Example: SDK Method Implementation
-
-```typescript
-// packages/backend/src/domains/physical-object.ts
-export class PhysicalObjectOperations {
-  constructor(private portal: PortalClient) {}
-
-  async connect(aUid: Uid, bUid: Uid, options?: { effectiveFrom?: string }): Promise<{ factUid: Uid }> {
-    // SDK knows the semantic meaning: construct the correct fact
-    const fact = await this.portal.createFact({
-      lh_object_uid: aUid,
-      rel_type_uid: PHYSICAL_OBJECT_RELATIONS.CONNECTED_TO,
-      rh_object_uid: bUid,
-      effective_from: options?.effectiveFrom,
-    });
-
-    return { factUid: fact.fact_uid };
-  }
-
-  async disconnect(aUid: Uid, bUid: Uid): Promise<void> {
-    await this.portal.deleteFact({
-      lh_object_uid: aUid,
-      rel_type_uid: PHYSICAL_OBJECT_RELATIONS.CONNECTED_TO,
-      rh_object_uid: bUid,
-    });
-  }
-}
-```
-
-### Command/Event Flow
-
-```
-Frontend                    Backend                     Portal
-   |                           |                           |
-   |-- command(CONNECT) ------>|                           |
-   |                           |-- WS: facts/submit-fact ->|
-   |                           |<-- fact:created ----------|
-   |<-- event(UPDATED) --------|                           |
-   |                           |                           |
-```
-
----
-
-## Appendix: Key WebSocket Actions Reference
-
-### Fact Actions
-
-```typescript
-// Create/Submit
-'facts/submit-fact'      // Create validated fact
-'facts/submit-batch'     // Create batch of facts
-'fact:update'            // Update existing fact
-
-// Delete
-'fact:unrelateByTriple'  // Delete by subject-predicate-object
-
-// Query
-'fact:get'               // Get fact by UID
-'fact:getAllRelated'     // Get all facts involving entity
-'fact:getSubtypes'       // Direct child kinds
-'fact:getSubtypesCone'   // All descendants
-'fact:getSpecializationHierarchy'  // Ancestors
-'fact:getClassified'     // Instances of a kind
-'fact:getRelatedSubtypesCone'      // Traverse relation + hierarchy
-```
-
-### Events (Subscribe for real-time)
-
-```typescript
-'fact:created'           // Fact was created
-'fact:updated'           // Fact was updated
-'fact:deleted'           // Fact was deleted
-```
+- **Reads** answer only what that person's collections let them see.
+- **Writes** go into their default collection, through the platform's own
+  methods on the thing (`addPart`, `enterState` …). Each call writes all or
+  nothing, and the platform checks it the way it checks anything else
+  written: wrong kinds of things, missing supertypes and duplicates are
+  refused.
+- **A refusal throws `MethodInvokeError`.** `statusCode` 422 means the
+  platform refused what the call would write (`refusals` has its reasons,
+  `duplicates` the facts that already exist), 403 that the person may not
+  do it.
+- **UIDs are text** (`'130206'`), and a number is its written text
+  (`'120'`, `'3.40'`): see the README.
+- **To look before writing,** dry-run a script of calls with
+  `methods.dryRunScript`, then commit what you reviewed with
+  `methods.commitScript`.
+
+## Things in general (`sdk`, `scoped`)
+
+Reading any thing by UID, by kind, by a pull spec, or by name; the
+session's scope; and the older generic writes (`create`, `relateEntities`,
+`submitFactBatch` …), which the areas below have mostly replaced. `get`
+and `getByKind` keep an entity cache that `invalidateCache` and
+`clearCache` empty. `create`, `delete` and `execute` publish an event
+through the SDK's pub/sub adapter, which `subscribe` and `subscribeToKind`
+deliver: the bridge to browsers described in
+[APP_BACKEND.md](APP_BACKEND.md). The area methods below publish nothing.
+
+<!-- api:core -->
+| Method | What it does |
+|---|---|
+| `addAspectToEntity(entityUid, aspectUid)` | Link aspect to entity via 1727 relation |
+| `clearCache()` | Empty the SDK's entity cache. |
+| `create(kindUid, data)` | Create an individual of a kind from plain data (an occurrence kind goes through `occurrences.createEvent`). |
+| `createAspect(aspectKindUid, data)` | Create aspect entity using scaffold/persist pattern (OSM) |
+| `createEvent(data)` | Deprecated: Use sdk.occurrences.createEvent() instead. |
+| `createState(name)` | Create empty state entity (kind 790123) |
+| `delete(uid)` | Delete entity |
+| `deleteFact(factUid)` | Delete one fact by its fact UID |
+| `execute(command, context?)` | Execute domain command |
+| `executeBatch(commands, context?)` | Execute batch of commands |
+| `get(uid)` | Get entity data (with caching) |
+| `getAspect(uid)` | Same as `get`, for an aspect. |
+| `getByKind(query)` | Query entities by kind |
+| `getDefaultCollectionId()` | Returns the current session's default collection ID. |
+| `getEnvironmentId()` | Returns the current session's environment ID when present. |
+| `getOccurrence(uid)` | Same as `get`, for an occurrence. |
+| `getPhysicalObject(uid)` | Same as `get`, for a physical object. |
+| `getRelation(uid)` | Same as `get`, for a relation. |
+| `getRole(uid)` | Same as `get`, for a role. |
+| `getSessionContext()` | Returns the current SDK session context. |
+| `getState(uid)` | Same as `get`, for a state. |
+| `getUOMs(options?)` | Get all units of measure from the database |
+| `getVisibleCollections()` | Returns the current session's visible collection IDs. |
+| `instantiateKind(kindUid, name, description?)` | Instantiate an entity as a classification of a kind |
+| `invalidateCache(entityUid)` | Invalidate cache for a specific entity |
+| `pull(uid, spec)` | Pull entity data by caller-provided spec. |
+| `relateEntities(lhUid, relTypeUid, rhUid, metadata?)` | Create relation between two entities with optional temporal metadata |
+| `search(query, options?)` | Search things by any of their names, typos included, and by meaning (systema-relica#959, #965). |
+| `specializeKind(parentKindUid, name, description?)` | Create a new kind as a specialization of a parent kind |
+| `submitFactBatch(facts)` | Submit batch of facts atomically |
+| `subscribe(entityUid, callback)` | Subscribe to entity updates |
+| `subscribeToKind(kindUid, callback)` | Subscribe to all entities of a kind |
+| `succeedState(oldStateUid, newStateUid)` | Create state succession via 1199 relation |
+| `unrelateEntities(lhUid, relTypeUid, rhUid)` | Remove a relationship between two entities |
+| `withToken(token, options?)` | Create a request-scoped SDK wrapper with its own token |
+<!-- /api:core -->
+
+## Signing in (`auth`)
+
+A person's login, the refresh of their token, and moving them to another
+environment. Each answers a token for `withToken`.
+
+<!-- api:auth -->
+| Method | What it does |
+|---|---|
+| `login(input)` | Sign a person in with their Relica username and password; answers their access and refresh tokens. |
+| `logout(input)` | End the session of the access token given. |
+| `refresh(input)` | Trade a refresh token for a new access token. |
+| `switchEnvironment(input)` | Move the person to another of their environments; answers a token scoped to it. |
+<!-- /api:auth -->
+
+## Physical objects (`physicalObjectOps`)
+
+Things that occupy space: pumps, rooms, people, documents on paper. The
+area covers four ways physical objects relate, each a different fact:
+
+- **Parts** (`makePartOf`, `addPart`, `getParts` …): *part* > is a part of
+  > *whole* (1190), an assembly relation.
+- **Containment** (`putIn`, `takeOut`, `getContents` …): *item* > is
+  contained by > *container* (4692): inside it, not part of it.
+- **Location** (`locate`, `getLocation`, `getLocatedIn` …): *thing* > is
+  located in > *place* (5138). In Gellish 2020 only a material can be the
+  place (a building is one); the platform refuses a plain physical object
+  as a place.
+- **Connections** (`connect`, `getConnections` …): two things are joined
+  through a **connection assembly** (a joint, a doorway, a flange pair):
+  *assembly* > connects > *thing* (1487), one fact per thing it joins.
+  `getConnected` answers what an assembly joins, `getConnections` the
+  assemblies on a thing.
+
+Aspects (`addAspect`, `getAspects` …) and states (`enterState`,
+`getCurrentStates` …) on physical objects work as described in the next
+two sections.
+
+<!-- api:physicalObjectOps -->
+| Method | What it does |
+|---|---|
+| `addAspect(objectUid, aspectKindUid, data)` | Add an aspect to a physical object |
+| `addPart(wholeUid, partUid)` | Add a part to a whole (convenience wrapper for makePartOf) |
+| `connect(assemblyUid, targetUid)` | Connect a connection assembly to a physical object |
+| `contains(containerUid, itemUid)` | Check if a container contains a specific item |
+| `create(data)` | Create a new Physical Object instance |
+| `createKind(data)` | Create a new physical object kind: `new > 1146 > supertype`, through `createKind` on PHYSICAL_OBJECT (730044). |
+| `createWithNewKind(input)` | Create an individual physical object of a new kind, all or nothing. |
+| `disconnect(aUid, bUid)` | Disconnect two physical objects |
+| `enterState(poUid, stateKindUid)` | Enter a new state of a given kind |
+| `enterStateAt(poUid, stateKindUid, beginAtMs)` | Enter a new state of a given kind, anchored to a begin time |
+| `get(uid)` | Get a single Physical Object instance by UID (alias for getPhysicalObject) |
+| `getAspects(objectUid, options?)` | Get all aspects of a physical object |
+| `getAspectsStructured(objectUid)` | Get aspects of a physical object in a structured format |
+| `getByKind(kindUid, options?)` | Get all Physical Object instances classified by a specific kind |
+| `getConnected(assemblyUid, options?)` | Get what a connection assembly connects (`assembly > 1487 > *`) |
+| `getConnections(uid, options?)` | Get the connection assemblies connected to a physical object (`* > 1487 > self`) |
+| `getContainers(itemUid, options?)` | Get all containers that contain an item |
+| `getContents(containerUid, options?)` | Get all contents of a container entity |
+| `getCurrentStates(poUid)` | The states this physical object is in now: its 5448 states that no occurrence has ended (no 4672 cause of end). |
+| `getKind(kindUid)` | Get a single Physical Object kind by UID |
+| `getKinds()` | Get all Physical Object kinds (subtypes of PHYSICAL_OBJECT) |
+| `getLocatedIn(locatorUid, options?)` | Get entities located in a locator |
+| `getLocation(objectUid)` | Get the first location for an object |
+| `getParts(wholeUid, options?)` | Get all parts of a whole entity |
+| `getPhysicalObject(uid)` | Get a physical object instance |
+| `getStates(poUid)` | Get states this object is or has been in (forward 5448 `is in state`). |
+| `getWholes(partUid, options?)` | Get all wholes (containers) that contain a part |
+| `hasAspect(objectUid, aspectUid)` | Check if a physical object has a specific aspect |
+| `isLocatedIn(objectUid, locatorUid)` | Check if an object is located in a specific locator |
+| `isPartOf(partUid, wholeUid)` | Check if one entity is a part of another |
+| `locate(objectUid, locatorUid)` | Relate an object to a locator (object → locator) |
+| `makePartOf(partUid, wholeUid)` | Make one entity a part of another (part → whole) |
+| `putIn(containerUid, itemUid)` | Put an item into a container (item → container) |
+| `putInto(itemUid, containerUid)` | Put an item into a container (convenience wrapper) |
+| `removeAspect(objectUid, aspectUid)` | Remove an aspect from a physical object |
+| `removeFromLocation(objectUid, locationUid)` | Remove a specific location relation from a physical object |
+| `removePart(wholeUid, partUid)` | Remove a part from a whole |
+| `searchKinds(term, options?)` | Search physical object kinds by name |
+| `takeOut(containerUid, itemUid)` | Take an item out of a container |
+| `unlocate(objectUid)` | Remove all location relations for an object |
+<!-- /api:physicalObjectOps -->
+
+## Aspects (`aspects`)
+
+An aspect is a property of one thing: *thing* > has as aspect > *aspect*
+(1727), the aspect classified as its kind (width, colour …). Its value is
+either a **quality**, *aspect* > is qualified as > *value* (5020, teal for a
+colour), or a **quantity**, *aspect* > has on scale as value > *number*
+(5025) with a unit. `addAspect` on physical objects and states takes
+either: `qualification` for a quality, `value` (the number as text) and a
+unit for a quantity. In Gellish 2020 only a characteristic (width, mass,
+temperature …) takes a number; an aspect kind directly under "aspect"
+takes a quality.
+
+This area reads and makes the aspect **kinds**: a kind's qualities
+(`getQualificationsForKind`), and whether it is qualified or quantified.
+
+<!-- api:aspects -->
+| Method | What it does |
+|---|---|
+| `createKind(data)` | Create a new aspect kind: `new > 1146 > supertype`, through `createKind` on ASPECT (790229). |
+| `findKindByQualification(qualificationName, options?)` | Find aspect kinds that have a matching qualification (reverse lookup) |
+| `getKind(kindUid)` | Get a single aspect kind by UID |
+| `getKinds()` | Get all subtypes (kinds) of ASPECT |
+| `getQualificationsForKind(aspectKindUid)` | Get all valid qualifications for an aspect kind |
+| `isQualifiedAspect(aspectKindUid)` | Check if an aspect kind uses qualifications vs quantification |
+| `searchKinds(term, options?)` | Search aspect kinds by name |
+<!-- /api:aspects -->
+
+## States (`states`)
+
+A state is a situation a physical object is in for a while: *object* > is
+in state > *state* (5448), the state classified as its kind (running, out
+of order …). A state's place in time is its period (4872); a change from
+one state into the next is *state* > is changed into > *next state* (1199),
+with the occurrence that caused it. Enter states on the object
+(`physicalObjectOps.enterState`, `enterStateAt`); move, end and re-time
+them here. The current states are those no occurrence has ended.
+
+<!-- api:states -->
+| Method | What it does |
+|---|---|
+| `addAspect(stateUid, aspectKindUid, data)` | Add an aspect to a state |
+| `createKind(data)` | Create a new state kind: `new > 1146 > supertype`, through `createKind` on STATE (790123). |
+| `exitState(stateUid, options?)` | Exit this state |
+| `getAspects(stateUid, options?)` | Get all aspects of a state |
+| `getCauses(uid)` | Get causes of this state or occurrence (forward 1922). |
+| `getDeadline(stateUid)` | A state's (or occurrence's) intended deadline: its 4871 period (never the 4872 actual extent), the period's 1281 due point, and that point's |
+| `getKinds()` | Get all subtypes (kinds) of STATE. |
+| `getStateOccupant(stateUid)` | Get the physical object occupying this state (reverse 5448). |
+| `getTransitionPredecessors(stateUid)` | Get states that transitioned into this one (reverse 1199). |
+| `getTransitionSuccessors(stateUid)` | Get states this one transitioned into (forward 1199 `is changed into`). |
+| `reanchorBegin(stateUid, atMs)` | Move a state's (or occurrence's) begin to `atMs`: its period's beginning point is replaced. |
+| `reanchorEnd(stateUid, atMs)` | Move a state's (or occurrence's) end to `atMs`: its period's end point is replaced. |
+| `reanchorPoint(stateUid, atMs)` | Move a point-anchored state or occurrence (4800) to `atMs`. |
+| `relateCause(effectUid, causeUid)` | Link a state or occurrence to its cause via the generic `has as cause` (1922) relation. |
+| `removeAspect(stateUid, aspectUid)` | Remove an aspect from a state |
+| `searchKinds(term, options?)` | Search state kinds by name. |
+| `transitionState(fromStateUid, toStateUid, viaOccurrenceUid, atMs?)` | Transition from one state to another (existing) state |
+| `transitionStateAt(fromStateUid, poUid, toStateKindUid, viaOccurrenceUid, atMs?)` | Transition from this state to a new state of a given kind (composed) |
+| `unrelateCause(effectUid, causeUid)` | Remove that a state or occurrence was caused by `causeUid` |
+<!-- /api:states -->
+
+## Occurrences (`occurrences`)
+
+Something that happens: a meeting, a repair, a delivery. An occurrence has
+**involvements**, *occurrence* > has as participant (5644) or another
+involvement relation > *thing*; a place in **time**, as a period (4872,
+with a begin and an end point), a single point (4800), or a calendar date
+(5198, where the date's UID is the date itself, `'20261013'`); an
+**order**, `occursBefore` / `occursAfter`; and **causes**: an occurrence
+can begin or end a state (`causeBeginOf`, `causeEndOf`) or trigger another
+occurrence.
+
+<!-- api:occurrences -->
+| Method | What it does |
+|---|---|
+| `addInvolvement(occurrenceUid, objectUid, involvementRelUid)` | Add a generic involvement relation between an occurrence and an object. |
+| `addParticipant(occurrenceUid, participantUid)` | Add a participant to an occurrence — thin wrapper over `addInvolvement` using `INVOLVEMENT_AS_PARTICIPANT` (5644). |
+| `causeBeginOf(occurrenceUid, stateUid)` | Record that this occurrence caused the beginning of a state. |
+| `causeEndOf(occurrenceUid, stateUid)` | Record that this occurrence caused the end of a state. |
+| `closePeriod(periodUid, endMs)` | End an open period at `endMs`. |
+| `createEvent(data)` | Deprecated: Prefer the atomic primitives: `createOccurrence` → `setOccurrencePeriod` (or `setOccurrencePoint`) → `addInvolvement` per participant. This wrapper is NOT … |
+| `createKind(data)` | Create a new occurrence kind: `new > 1146 > supertype`, through `createKind` on OCCURRENCE (193671). |
+| `createOccurrence(name, kindUid?)` | Create a new occurrence classified under a kind (atomic). |
+| `findOrCreateDate(year, month, day)` | The UID of a calendar date, classifying it as a date (550571) the first time. |
+| `getByKind(kindUid, options?)` | Get all Occurrence instances classified by a specific kind |
+| `getEffects(occurrenceUid)` | Get what this occurrence caused (`self > 1922 > *`) |
+| `getEvent(uid)` | Get an event — thin alias for getOccurrence's resolution-layer fetch. |
+| `getInvolvements(occurrenceUid, involvementRelUid)` | Get physical objects involved in this occurrence via a parameterized involvement relation (forward). |
+| `getKind(kindUid)` | Get a single Occurrence kind by UID |
+| `getKinds()` | Get all subtypes (kinds) of OCCURRENCE. |
+| `getOccurrence(uid)` | Get an occurrence instance |
+| `getOccurrencesFor(objectUid, involvementRelUid)` | Get occurrences this object is involved in via a parameterized involvement relation (reverse — pair-method to `getInvolvements`). |
+| `getParticipants(occurrenceUid)` | Get all participants of an occurrence. |
+| `getPeriod(uid)` | Get the period entity and its endpoints + scale values for this occurrence (multi-hop via 4872 → 1384/1281 → 5025). |
+| `getPoint(uid)` | Get the point-in-time entity and its scale value for this occurrence (multi-hop via 4800 → 5025). |
+| `getPredecessorOccurrences(uid)` | Get the occurrences that come before this one: `* > =1388 > self`. |
+| `getSuccessorOccurrences(uid)` | Get the occurrences that come after this one: `self > =1388 > *`. |
+| `isTriggeredBy(occurrenceUid, triggerUid)` | Record that a creation or termination is triggered by another. |
+| `isTriggeringOf(triggerUid, targetUid)` | Record that a creation or termination triggers another occurrence. |
+| `occursAfter(occurrenceUid, predecessorUid)` | Record that this occurrence comes after another. |
+| `occursBefore(occurrenceUid, successorUid)` | Record that this occurrence comes before another. |
+| `openPeriod(beginMs)` | Create a period in time (2064) that begins at `beginMs` and has no end yet. |
+| `removeCauseBeginOf(occurrenceUid, stateUid)` | Remove that this occurrence caused the beginning of a state |
+| `removeCauseEndOf(occurrenceUid, stateUid)` | Remove that this occurrence caused the end of a state |
+| `removeInvolvement(occurrenceUid, objectUid, involvementRelUid)` | Remove an involvement relation between an occurrence and an object. |
+| `removeParticipant(occurrenceUid, participantUid)` | Remove a participant from an occurrence. |
+| `searchKinds(term, options?)` | Search occurrence kinds by name. |
+| `setDate(occurrenceUid, year, month, day)` | Date an occurrence to a calendar day: `occurrence > 5198 > date`, the date found or created first (`findOrCreateDate`). |
+| `setOccurrenceBegin(uid, atMs)` | Set the begin time of an occurrence (or state) |
+| `setOccurrenceEnd(uid, atMs)` | Set the end time of an occurrence (or state) |
+| `setOccurrencePeriod(occurrenceUid, beginMs, endMs)` | Anchor an occurrence to a time period (archivist #701). |
+| `setOccurrencePoint(occurrenceUid, atMs)` | Anchor an occurrence to a point in time (archivist #701, direct 4800 shape). |
+<!-- /api:occurrences -->
+
+## Information (`information`)
+
+A piece of information (a note, a report, a specification) is a value of
+an information kind, with its text as its definition. It is **about**
+things (*subject* > is described in > *information*, 5046) and
+**presented on** carriers, physical objects such as a file or a printed
+copy (*carrier* > is a presenter of > *information*, 4996). `record`
+writes all three at once.
+
+<!-- api:information -->
+| Method | What it does |
+|---|---|
+| `createKind(data)` | Create a new Information kind (subtype of INFORMATION). |
+| `describe(informationUid, subjectUid, options?)` | Say that a piece of information is about a subject: `subject > 5046 > info` through the piece's `describes`, which writes nothing when the fact exists. |
+| `getAbout(subjectUid, options?)` | The pieces of information about a thing: everything that is `subject > 1273-cone > info` where info is a piece of information, each with the relation as stored. |
+| `getKinds()` | Get all subtypes (kinds) of INFORMATION. |
+| `getPiece(uid)` | Read a piece of information: its name, text, kinds, subjects (each with its relation) and carriers. |
+| `presentOn(informationUid, carrierUid)` | Present a piece of information on a carrier, an individual physical object: `carrier > 4996 > info`. |
+| `record(input)` | Record a piece of information about some things: a value of `kindUid` with `text` as its definition, what it is about, and what presents it, all or nothing. |
+| `searchIndividuals(term)` | Search individual information entities by name. |
+| `searchKinds(term, options?)` | Search information kinds by name. |
+<!-- /api:information -->
+
+## Goals (`goals`)
+
+A goal is a wanted state: a state of some kind that nothing is in yet,
+the thing it is about, and its intention qualified active, fulfilled or
+abandoned.
+
+<!-- api:goals -->
+| Method | What it does |
+|---|---|
+| `abandon(goalUid)` | Mark a goal abandoned. |
+| `fulfill(goalUid)` | Mark a goal fulfilled. |
+| `getGoal(uid)` | Read a goal: its name, description, state kind, intention, status and the things it is about. |
+| `getGoalsAbout(subjectUid, options?)` | The goals about a thing (`subject > =intended being in state > goal`), each with its status. |
+| `reactivate(goalUid)` | Mark a goal active again. |
+| `set(input)` | Set a goal: a new state of a state kind that nothing is in, its intention qualified active, and optionally a new state kind and the thing it is about, all or nothing. |
+<!-- /api:goals -->
+
+## Roles (`roles`)
+
+A role is what a thing plays in a relation (driver, owner, part). This
+area makes and finds role kinds, and answers which kinds may play a role.
+
+<!-- api:roles -->
+| Method | What it does |
+|---|---|
+| `createKind(data)` | Create a new role kind: `new > 1146 > supertype`, through `createKind` on ROLE (160170). |
+| `getKinds()` | Get all subtypes (kinds) of ROLE. |
+| `getPossiblePlayers(roleUid, options?)` | The kinds that can play a role (a 5343 grant, read by its phrase), each once, as `{ uid, name, category, roleUid }`. |
+| `searchKinds(term, options?)` | Search role kinds by name. |
+<!-- /api:roles -->
+
+## Relations (`relations`)
+
+The relation kinds themselves (is part of, is located in …): find them and
+make new ones.
+
+<!-- api:relations -->
+| Method | What it does |
+|---|---|
+| `createKind(data)` | Create a new relation kind: `new > 1146 > supertype`, through `createKind` on RELATION (2850). |
+| `getKinds()` | Get all subtypes (kinds) of RELATION. |
+| `searchKinds(term, options?)` | Search relation kinds by name. |
+<!-- /api:relations -->
+
+## Names and definitions (`definitions`)
+
+Changing what a thing is called or what it is: rename it, give it another
+name (a synonym, an abbreviation, a code, in a language), move a kind
+under another supertype, or classify an individual as another kind. A
+move or a reclassification adds the new fact before it removes the old
+one, and is refused if it would cut anything off from "anything", the
+root. The Gellish library itself can't be changed this way.
+
+<!-- api:definitions -->
+| Method | What it does |
+|---|---|
+| `addAlias(uid, phrase, relationUid, languageUid?)` | Add another name: a synonym, abbreviation, code … by its relation. |
+| `changeSupertype(kindUid, fromUid, toUid, definition?)` | Make `toUid` a supertype of a kind in place of `fromUid`. |
+| `getSubtypes(kindUid)` | A kind's direct subtypes (`* > 1146 > kind`). |
+| `reclassify(individualUid, fromKindUid, newKindUid)` | Classify an individual as `newKindUid` instead of `fromKindUid`. |
+| `rename(uid, name)` | Give a kind or an individual a new name. |
+<!-- /api:definitions -->
+
+## Any relation (`facts`)
+
+Relating two things by any relation the platform accepts, when no area
+has a method for it. Specialization, classification, qualification and
+naming have their own methods and are refused here.
+
+<!-- api:facts -->
+| Method | What it does |
+|---|---|
+| `relateTo(uid, relationUid, targetUid)` | Relate a thing to another by any relation: `uid > relationUid > targetUid`. |
+<!-- /api:facts -->
+
+## Units (`scales`)
+
+The units of measure, for quantities.
+
+<!-- api:scales -->
+| Method | What it does |
+|---|---|
+| `getUOMs()` | Get all units of measure from the database |
+| `searchUOMs(term, options?)` | Search units of measure by name |
+<!-- /api:scales -->
+
+## Collections (`collections`)
+
+Where facts live. A person writes to their default collection and to the
+collections they own; `list` marks which those are. `empty` and `drop`
+refuse when something elsewhere still uses what the collection defines.
+
+<!-- api:collections -->
+| Method | What it does |
+|---|---|
+| `create(name, description?)` | Create a collection the caller owns. |
+| `drop(collectionUid, options?)` | Delete a collection the caller owns, and its facts. |
+| `empty(collectionUid, options?)` | Delete every fact in a collection the caller owns, keeping the collection. |
+| `list()` | The collections the caller can see, each marked `isOwned`, `isDefault`, `isPublic` and `writable`. |
+| `listWritableByMethods()` | The collections a method may write into: the default and the owned ones. |
+| `references(collectionUid)` | Facts in other collections (among those the caller can see) that use things defined only in this one: what an empty or a drop would leave dangling. |
+<!-- /api:collections -->
+
+## Method runtime (`methods`)
+
+The platform's methods directly: what a thing offers, a dry run of one
+call or of a script of calls (later calls see what earlier ones made, and
+nothing is written), and the commit of a reviewed script, all or nothing.
+A commit is refused if anything changed since its dry run.
+
+<!-- api:methods -->
+| Method | What it does |
+|---|---|
+| `commitScript(steps, key, options?)` | Commit a script, all or nothing: the same steps that were dry-run, with the `key` that dry run answered. |
+| `dryRun(entityUid, methodName, params?, options?)` | What a method would create and delete, its return values, and Submit's verdict (`validation`, report only), without writing anything. |
+| `dryRunScript(steps, options?)` | Dry-run a script: its steps run in order as one run and nothing is written. |
+| `listMethods(entityUid, options?)` | The methods an entity offers, inherited ones included, with their params and declared returns. |
+<!-- /api:methods -->
+
+## Modelling payloads (`modelling`)
+
+The payloads of Relica's modelling forms (a new kind with its definition,
+its aspects and values): preview the facts one would write, then submit
+it with the preview's key.
+
+<!-- api:modelling -->
+| Method | What it does |
+|---|---|
+| `preview(model)` | The facts a payload would write, nothing written: `facts`, the payload's own `validation`, Submit's `factCheck`, and the `key` to submit it with. |
+| `submit(model, previewKey?)` | Preview, check and write a payload in one batch, where its `meta.collection.uid` says. |
+<!-- /api:modelling -->
