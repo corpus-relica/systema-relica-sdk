@@ -1,0 +1,14 @@
+{
+  "name": "relica-sdk-hello-world",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Search a Relica instance and read one model with @corpus-relica/sdk-backend",
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "@corpus-relica/sdk-backend": "^7.0.0"
+  },
+  "license": "Apache-2.0"
+}
