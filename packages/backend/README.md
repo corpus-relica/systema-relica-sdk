@@ -27,6 +27,8 @@ const { data } = await client.getModel(hits[0].uid, undefined);
 
 Every UID is text (`"730044"`, or `"#34E-1"` for the number 3.4). The
 SDK's README covers the rest: installing Relica, a server with signed-in
-people, and what the frontend package needs from your backend.
+people, and what the frontend package needs from your backend. Every
+operation of `RelicaBackendSDK`, area by area, is in
+[docs/SEMANTIC_API.md](https://github.com/corpus-relica/systema-relica-sdk/blob/main/docs/SEMANTIC_API.md).
 
 Licensed under the Apache License 2.0.

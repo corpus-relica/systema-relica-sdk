@@ -4,13 +4,14 @@
  * for contributors are in docs/design-notes.md. Also keeps npm's lockfile
  * out (the repo is Yarn-only), paths on the maintainer's machine out, and
  * GitHub Packages out of everything but the maintainer docs (the packages
- * are on npmjs). Needs no Portal; skipped outside a git checkout (a
+ * are on npmjs), and every relative link in a tracked Markdown file points
+ * at a file or folder that exists. Needs no Portal; skipped outside a git checkout (a
  * published package has no git index).
  */
 
 import { execFileSync } from 'child_process';
-import { readFileSync } from 'fs';
-import { join, resolve } from 'path';
+import { existsSync, readFileSync } from 'fs';
+import { dirname, join, resolve } from 'path';
 
 const ROOT = resolve(__dirname, '../../../..');
 
@@ -40,6 +41,22 @@ describeInCheckout('tracked files', () => {
 
   it(`don't include ${NOTES_FILE}.md`, () => {
     expect(tracked.filter((file) => file.toUpperCase().includes(NOTES_FILE))).toEqual([]);
+  });
+
+  it('link only to files and folders that exist (relative links in Markdown)', () => {
+    const broken: string[] = [];
+    const link = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+    for (const file of tracked.filter((f) => f.endsWith('.md'))) {
+      const text = readFileSync(join(ROOT, file), 'utf8').replace(/```[\s\S]*?```/g, '');
+      for (const match of text.matchAll(link)) {
+        const target = match[1].split('#')[0];
+        if (!target || /^[a-z][a-z0-9+.-]*:/i.test(match[1])) continue;
+        if (!existsSync(resolve(ROOT, dirname(file), decodeURIComponent(target)))) {
+          broken.push(`${file}: ${match[1]}`);
+        }
+      }
+    }
+    expect(broken).toEqual([]);
   });
 
   it("don't include an npm lockfile (the repo is Yarn-only)", () => {

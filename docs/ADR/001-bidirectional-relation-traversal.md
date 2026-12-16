@@ -418,10 +418,8 @@ If we later discover this pattern doesn't work:
 
 ## References
 
-- [Issue #59: Add quintessential type-specific get methods](https://github.com/corpus-relica/systema-relica-sdk/issues/59)
-- [PR #60: Implement quintessential type methods](https://github.com/corpus-relica/systema-relica-sdk/pull/60)
-- [PHYSICAL_OBJECT_SPEC with connections and connectedTo](../backend/src/specs/physical-object-spec.ts)
-- [STATE_SPEC with succession](../backend/src/specs/state-spec.ts)
+- Issue #59, "Add quintessential type-specific get methods", and PR #60, "Implement quintessential type methods", in the SDK's private tracker (before the public release)
+- `PHYSICAL_OBJECT_SPEC` with connections and connectedTo, and `STATE_SPEC` with succession, in `packages/backend/src/specs/` (removed with the other hard-coded pull specs in a40a57d)
 - [Gellish Methodology](https://gellish.net/) - Semantic foundation for relation types
 - [Neo4j Direction Traversal](https://neo4j.com/docs/cypher-manual/current/clauses/match/#match-relationship-types) - Similar pattern in other graph systems
 

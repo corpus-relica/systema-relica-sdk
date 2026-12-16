@@ -6,6 +6,14 @@ Thanks for your interest. Systema Relica SDK is part of [Systema Relica](https:/
 
 Open a [GitHub issue](https://github.com/corpus-relica/systema-relica-sdk/issues) for bugs, questions, confusing docs, or ideas. For anything larger than a small fix, open an issue before writing code.
 
+Until the public release (2026-12-16) the SDK used a private issue tracker.
+Issue and pull request numbers in commits from before that date, and in the
+code, docs and CHANGELOG entries that describe work from before it, refer to
+that tracker, not to this repository's issues. `systema-relica#N` refers to
+the platform's private tracker, which it used until 2026-12-07; newer
+references name `systema-relica-public#N`. `git blame` shows when a line was
+written.
+
 ## Pull requests and the CLA
 
 Systema Relica SDK is licensed under the [Apache License 2.0](LICENSE). To keep licensing consistent across the Systema Relica projects, **pull requests require a signed Contributor License Agreement** with Ad Specmentis Foundation. You keep the copyright to your work.

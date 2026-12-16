@@ -473,9 +473,8 @@ beforeAll(async () => {
 
 ## Related Documentation
 
-- [Portal API Documentation](../../../../../../../portal/API.md)
+- [The backend SDK's operations](../../../../../docs/SEMANTIC_API.md)
 - [Test Fixtures](../fixtures/README.md) - For unit test mocks
-- [Backend SDK Architecture](../../../../../docs/ARCHITECTURE.md)
 
 ---
 

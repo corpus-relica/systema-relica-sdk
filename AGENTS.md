@@ -45,5 +45,5 @@
 
 ## Pull Specs & Architecture References
 - Pull specs use `_field` for intrinsic fields and `_via` for relations; add `_array: true` for one-to-many and `_reverse: true` to traverse backwards.
-  - Example: `{ name: { _field: 'lh_object_name' }, vehicles: { _via: 1726, _reverse: true, _array: true, name: { _field: 'lh_object_name' } } }`
-- Architectural details live in `docs/ARCHITECTURE.md` and `docs/SEMANTIC_API.md`; see `docs/SEMANTIC_API_EPIC.md` for active domain work.
+  - Example: `{ name: { _field: 'lh_object_name' }, vehicles: { _via: '1726', _reverse: true, _array: true, name: { _field: 'lh_object_name' } } }`
+- How the packages fit is in README.md ("How the pieces fit"); every backend operation, with what it means, in `docs/SEMANTIC_API.md` (regenerate its tables with `yarn docs:api` after changing a method).

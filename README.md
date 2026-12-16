@@ -15,6 +15,28 @@ library).
 | [`@corpus-relica/sdk-frontend`](packages/frontend) | The browser: rich entities with domain methods, kept live over a socket. Talks to *your* backend, not to Relica |
 | [`@corpus-relica/sdk-protocol`](packages/protocol) | The types and constants the other two share; installed with them |
 
+## How the pieces fit
+
+```
+browser                        your server                     Relica
+RelicaFrontendSDK ── HTTP + ──▶ your routes, RelicaBackendSDK ── HTTP ──▶ Portal
+                     socket.io  (one per request, the person's
+                                login JWT)
+scripts, tools: PortalClient ─────────────────────── HTTP ──────▶ Portal
+```
+
+- **The backend SDK** runs on a server you control and is the only part
+  that talks to Relica. Every call acts as one person, with their login
+  JWT, so Relica decides what they may read and write.
+- **The frontend SDK** runs in the browser and talks only to your server,
+  never to Relica. It holds entities as objects with methods for their
+  category, updates them optimistically, and listens for changes. Your
+  server provides the routes and socket events it calls,
+  [docs/APP_BACKEND.md](docs/APP_BACKEND.md).
+- **`PortalClient`**, part of the backend package, is the thin client
+  underneath: on its own, it suits a script or tool with an API token.
+- **The protocol package** holds the types and Relica UIDs both sides use.
+
 ## Before you start: a Relica to talk to
 
 The SDK needs a running Relica. To run one on your own machine, follow
@@ -95,7 +117,8 @@ const { hits } = await scoped.search('pump');
 
 `sdk.auth` also has `refresh`, `switchEnvironment` and `logout`. The domain
 operations (`scoped.physicalObjectOps`, `scoped.occurrences`,
-`scoped.states`, `scoped.aspects`, `scoped.methods`, …) are described in
+`scoped.states`, `scoped.aspects`, `scoped.methods`, …), what each means in
+Relica's model and every method they have, are in
 [docs/SEMANTIC_API.md](docs/SEMANTIC_API.md). Use your own cache and
 pub/sub adapters (Redis, say) when you run more than one server process.
 
@@ -142,12 +165,11 @@ See CHANGELOG.md, 7.0.0, for moving from 6.x.
 ## Documentation
 
 - [examples/hello-world](examples/hello-world): search and read a model with `PortalClient`
+- [docs/SEMANTIC_API.md](docs/SEMANTIC_API.md): the backend SDK's operations, area by area, and every method
 - [docs/APP_BACKEND.md](docs/APP_BACKEND.md): what your backend provides for the frontend SDK
-- [docs/SEMANTIC_API.md](docs/SEMANTIC_API.md): Portal primitives and the domain operations
 - [docs/design-notes.md](docs/design-notes.md): rules for changing the SDK
 - [docs/RELEASING.md](docs/RELEASING.md): releasing (maintainers)
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the design as first written (2025); parts are out of date
 
 ## Development
 
@@ -160,6 +182,14 @@ yarn test
 ## Contributing
 
 Issues and discussion are welcome. Pull requests require a CLA — see [CONTRIBUTING.md](CONTRIBUTING.md). Before changing the code, read [docs/design-notes.md](docs/design-notes.md).
+
+Until the public release (2026-12-16) the SDK used a private issue tracker.
+Issue and pull request numbers in commits from before that date, and in the
+code, docs and CHANGELOG entries that describe work from before it, refer to
+that tracker, not to this repository's issues. `systema-relica#N` refers to
+the platform's private tracker, which it used until 2026-12-07; newer
+references name `systema-relica-public#N`. `git blame` shows when a line was
+written.
 
 ## License
 

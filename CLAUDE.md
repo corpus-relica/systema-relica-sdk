@@ -134,7 +134,7 @@ Handles data persistence, caching, authorization, and real-time pub/sub:
 - **PubSub Adapters**: Interface for real-time event broadcasting
 - **Command Translation**: Converts domain commands to Portal API operations
 
-**Integration**: Designed for NestJS via dependency injection (see ARCHITECTURE.md examples).
+**Integration**: one scoped SDK per request (`withToken`), from any Node server; what each area does is in `docs/SEMANTIC_API.md`.
 
 ### Frontend Package (`@corpus-relica/sdk-frontend`)
 
@@ -694,8 +694,7 @@ This keeps CLAUDE.md stable while epic-specific details live in their own docume
 - **docs/APP_BACKEND.md**: what an app's backend must provide for the frontend SDK
 - **docs/RELEASING.md**: releasing to npmjs, and the local Verdaccio loop
 - **docs/design-notes.md**: rules for changing the SDK
-- **docs/SEMANTIC_API.md**: Portal primitives and domain operations
-- **docs/ARCHITECTURE.md**: the dual-SDK design as first written (2025); parts are out of date
+- **docs/SEMANTIC_API.md**: the backend SDK's operations, area by area; its method tables are generated (`yarn docs:api`) and `api-doc.test.ts` fails when they are out of date
 
 ## Key Architectural Decisions
 

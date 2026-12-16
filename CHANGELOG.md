@@ -2,6 +2,22 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## Unreleased
+
+### Documentation
+
+- `docs/SEMANTIC_API.md` describes the backend SDK as it is: each area
+  (physical objects, aspects, states, occurrences, information, goals …),
+  what it means in Relica's model, and a table of every method, generated
+  from the code. The earlier version described a planned API, much of which
+  doesn't exist; the methods it promised are collected in
+  systema-relica-public#69.
+- The README explains how the three packages fit together. The 2025 design
+  and migration documents are gone.
+- `sdk.auth`'s four methods have doc comments, and the examples in
+  `physicalObjectOps`' doc comments call `sdk.physicalObjectOps`, not
+  `sdk.physicalObjects`, which doesn't exist.
+
 ## 7.1.0 — 2026-12-16
 
 ### Install from npmjs
