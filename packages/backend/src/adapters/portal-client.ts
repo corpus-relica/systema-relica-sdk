@@ -146,6 +146,18 @@ export function unwrapPortalBody<T>(body: unknown, status?: number): PortalRespo
 
 export interface PortalClientConfig {
   baseUrl: string;
+  /**
+   * The token the client acts as: an API token (`srt_…`, made on
+   * Viewfinder's Settings page) or a login JWT. A call sends it when it is
+   * passed no token of its own; a token passed to a call always wins.
+   *
+   * Created without one, every call must bring a token, and a call that
+   * needs one and has none throws `AuthenticationError` before anything is
+   * sent. So in a server that acts for several people, don't store the
+   * server's own token here: create the client without a token (a call
+   * that lost its person's token then fails instead of running as the
+   * server), or create one client per person.
+   */
   apiToken?: string;
   debug?: boolean;
   environmentId?: string;
@@ -178,11 +190,11 @@ export class PortalClient {
     requireUserToken = false,
     requestContext?: PortalRequestContext
   ): Record<string, string> {
-    if (requireUserToken && !userToken) {
+    const token = userToken || this.config.apiToken;
+    if (requireUserToken && !token) {
       throw new AuthenticationError();
     }
 
-    const token = userToken || this.config.apiToken;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
@@ -279,7 +291,7 @@ export class PortalClient {
    * Maps to GET /fact/classified?uid={uid}&recursive=true
    */
   async classified(
-    userToken: string,
+    userToken: string | undefined,
     kindUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
@@ -298,7 +310,7 @@ export class PortalClient {
    * Maps to POST /model/pull
    */
   async modelPull(
-    userToken: string,
+    userToken: string | undefined,
     rootUid: Uid,
     spec?: any,
     requestContext?: PortalRequestContext
@@ -318,7 +330,7 @@ export class PortalClient {
    * Maps to POST /model/scaffold
    */
   async modelScaffold(
-    userToken: string,
+    userToken: string | undefined,
     spec: any,
     data: any,
     requestContext?: PortalRequestContext
@@ -343,7 +355,7 @@ export class PortalClient {
    * supertype or classification answers `success: false` with the reason.
    */
   async deleteFact(
-    userToken: string,
+    userToken: string | undefined,
     factUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<{ fact_uid: Uid }>> {
@@ -355,7 +367,7 @@ export class PortalClient {
    * Maps to POST /model/persist
    */
   async modelPersist(
-    userToken: string,
+    userToken: string | undefined,
     facts: any[],
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
@@ -374,7 +386,7 @@ export class PortalClient {
    * Maps to POST /entities/delete
    */
   async deleteEntities(
-    userToken: string,
+    userToken: string | undefined,
     uids: Uid[],
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
@@ -393,7 +405,7 @@ export class PortalClient {
    * Maps to POST /fact/relate
    */
   async relate(
-    userToken: string,
+    userToken: string | undefined,
     lhUid: Uid,
     relTypeUid: Uid,
     rhUid: Uid,
@@ -420,7 +432,7 @@ export class PortalClient {
    * Maps to POST /fact/unrelate
    */
   async unrelate(
-    userToken: string,
+    userToken: string | undefined,
     lhUid: Uid,
     relTypeUid: Uid,
     rhUid: Uid,
@@ -447,7 +459,7 @@ export class PortalClient {
    * Maps to POST /fact/submit-batch
    */
   async submitBatch(
-    userToken: string,
+    userToken: string | undefined,
     facts: Fact[],
     requestContext?: PortalRequestContext
   ): Promise<FactBatchResult> {
@@ -477,7 +489,7 @@ export class PortalClient {
    * Maps to GET /fact/subtypes?uid={uid}
    */
   async subtypes(
-    userToken: string,
+    userToken: string | undefined,
     kindUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<{ success: boolean; subtypes: any[] }>> {
@@ -552,7 +564,15 @@ export class PortalClient {
     return this.login({ username, password });
   }
 
+  /**
+   * Checks `token` itself, never the configured `apiToken`.
+   *
+   * @throws AuthenticationError when no token is given
+   */
   async validateToken(token: string): Promise<PortalResponse<any>> {
+    if (!token) {
+      throw new AuthenticationError();
+    }
     return this.makeRequest(
       'POST',
       '/auth/websocket',
@@ -583,7 +603,7 @@ export class PortalClient {
 
   async getModel(
     uid: Uid,
-    userToken: string,
+    userToken: string | undefined,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest('GET', `/model/${pathUid(uid)}`, undefined, userToken, true, requestContext);
@@ -591,7 +611,7 @@ export class PortalClient {
 
   async getKindModel(
     uid: Uid,
-    userToken: string,
+    userToken: string | undefined,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest('GET', `/model/kind/${pathUid(uid)}`, undefined, userToken, true, requestContext);
@@ -599,7 +619,7 @@ export class PortalClient {
 
   async getIndividualModel(
     uid: Uid,
-    userToken: string,
+    userToken: string | undefined,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
@@ -614,7 +634,7 @@ export class PortalClient {
 
   async getClassifiedModels(
     kindUid: Uid,
-    userToken: string,
+    userToken: string | undefined,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
@@ -630,7 +650,7 @@ export class PortalClient {
   async getRelatedOnUidSubtypeCone(
     subjectUid: Uid,
     relationUid: Uid,
-    userToken: string,
+    userToken: string | undefined,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest(
@@ -645,7 +665,7 @@ export class PortalClient {
 
   async submitFacts(
     facts: any[],
-    userToken: string,
+    userToken: string | undefined,
     requestContext?: PortalRequestContext
   ): Promise<PortalResponse<any>> {
     return this.makeRequest('POST', '/fact/submit-batch', { facts }, userToken, true, requestContext);
@@ -661,7 +681,7 @@ export class PortalClient {
    * @throws PortalRequestError when Portal refuses the payload
    */
   async previewModel(
-    userToken: string,
+    userToken: string | undefined,
     model: ModellingPayload,
     requestContext?: PortalRequestContext
   ): Promise<ModelPreview> {
@@ -686,7 +706,7 @@ export class PortalClient {
    *   previewKey (400), or a session with no username (401)
    */
   async submitModel(
-    userToken: string,
+    userToken: string | undefined,
     model: ModellingPayload,
     previewKey?: string,
     requestContext?: PortalRequestContext
@@ -729,7 +749,7 @@ export class PortalClient {
    * @param options - Optional query options including pagination and filtering
    */
   async queryExecute(
-    userToken: string,
+    userToken: string | undefined,
     query: string,
     options?: {
       page?: number;
@@ -770,7 +790,7 @@ export class PortalClient {
    * @throws MethodInvokeError for any other failure, with Portal's `statusCode`
    */
   async invokeMethod(
-    userToken: string,
+    userToken: string | undefined,
     entityUid: Uid,
     methodName: string,
     params?: Record<string, unknown>,
@@ -829,7 +849,7 @@ export class PortalClient {
    * Maps to GET /retrieveEntity/collections
    */
   async listCollections(
-    userToken: string,
+    userToken: string | undefined,
     requestContext?: PortalRequestContext
   ): Promise<CollectionInfo[]> {
     const response = await this.makeRequest<CollectionInfo[]>(
@@ -843,7 +863,7 @@ export class PortalClient {
    * Maps to POST /api/collections
    */
   async createCollection(
-    userToken: string,
+    userToken: string | undefined,
     name: string,
     description?: string,
     requestContext?: PortalRequestContext
@@ -864,7 +884,7 @@ export class PortalClient {
    * Maps to GET /api/collections/:uid/references
    */
   async collectionReferences(
-    userToken: string,
+    userToken: string | undefined,
     collectionUid: Uid,
     requestContext?: PortalRequestContext
   ): Promise<CollectionReferences> {
@@ -882,7 +902,7 @@ export class PortalClient {
    * unless `confirmReferences` (systema-relica#1314).
    */
   async emptyCollection(
-    userToken: string,
+    userToken: string | undefined,
     collectionUid: Uid,
     options?: CollectionRemoveOptions,
     requestContext?: PortalRequestContext
@@ -906,7 +926,7 @@ export class PortalClient {
    * unless `confirmReferences`.
    */
   async dropCollection(
-    userToken: string,
+    userToken: string | undefined,
     collectionUid: Uid,
     options?: CollectionRemoveOptions,
     requestContext?: PortalRequestContext
@@ -933,7 +953,7 @@ export class PortalClient {
    *   isn't one of the caller's)
    */
   async search(
-    userToken: string,
+    userToken: string | undefined,
     query: string,
     options?: SearchOptions,
     requestContext?: PortalRequestContext
@@ -963,7 +983,7 @@ export class PortalClient {
    * @throws PortalRequestError when Portal can't list them (422)
    */
   async listMethods(
-    userToken: string,
+    userToken: string | undefined,
     entityUid: Uid,
     options?: { forIndividuals?: boolean },
     requestContext?: PortalRequestContext
@@ -997,7 +1017,7 @@ export class PortalClient {
    *   not write there (403)
    */
   async dryRun(
-    userToken: string,
+    userToken: string | undefined,
     entityUid: Uid,
     methodName: string,
     params?: Record<string, unknown>,
@@ -1036,7 +1056,7 @@ export class PortalClient {
    *   caller may not write there (403), or it's refused before running (422)
    */
   async dryRunScript(
-    userToken: string,
+    userToken: string | undefined,
     steps: ScriptStep[],
     requestContext?: PortalRequestContext,
     options?: MethodInvokeOptions
@@ -1076,7 +1096,7 @@ export class PortalClient {
    *   may not write to (403), Archivist unreachable (422)
    */
   async commitScript(
-    userToken: string,
+    userToken: string | undefined,
     steps: ScriptStep[],
     key: string,
     requestContext?: PortalRequestContext,
@@ -1120,7 +1140,7 @@ export class PortalClient {
   async proxyRequest<T>(
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     endpoint: string,
-    userToken: string,
+    userToken: string | undefined,
     data?: any
   ): Promise<PortalResponse<T>> {
     return this.makeRequest<T>(method, endpoint, data, userToken, true);

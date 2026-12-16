@@ -384,17 +384,16 @@ describe('Auth Context', () => {
       expect(() => sdk.withToken(token)).toThrow('environmentId');
     });
 
-    it('should throw AuthenticationError for direct PortalClient data call without user token', async () => {
-      const portalWithApiToken = new PortalClient({
+    it('should throw AuthenticationError for direct PortalClient data call without any token', async () => {
+      const portalWithoutToken = new PortalClient({
         baseUrl: 'http://localhost:9999',
-        apiToken: 'service-token',
       });
 
       await expect(
-        portalWithApiToken.modelPull(undefined as any, '123', undefined)
+        portalWithoutToken.modelPull(undefined, '123', undefined)
       ).rejects.toThrow(AuthenticationError);
       await expect(
-        portalWithApiToken.modelPull(undefined as any, '123', undefined)
+        portalWithoutToken.modelPull(undefined, '123', undefined)
       ).rejects.toThrow('User authentication required for data access');
     });
 

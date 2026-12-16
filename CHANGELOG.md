@@ -2,6 +2,28 @@
 
 All notable changes to the Systema Relica SDK packages.
 
+## Unreleased
+
+### Published on npmjs (systema-relica-public#9)
+
+The three packages are published to npmjs, publicly: `npm install
+@corpus-relica/sdk-backend` needs no GitHub token and no `.npmrc`. Each
+tarball now holds only the built code (no compiled tests), with LICENSE and
+NOTICE. The frontend no longer declares an optional `react` peer: nothing
+in it uses react.
+
+### Changed: PortalClient acts as the token it was created with
+
+`new PortalClient({ baseUrl, apiToken })` now sends `apiToken` on a call
+that passes no token of its own; a token passed to a call still wins. The
+first argument of each call is typed `string | undefined` for this:
+`client.search(undefined, 'pump')`. Created without an `apiToken`, a client
+behaves as before: a call with no token throws `AuthenticationError` before
+anything is sent. In a server that acts for several people, don't store the
+server's own token in a shared client; create it without one, or one client
+per person. `RelicaBackendSDK` still refuses any call without a person's
+token. `validateToken` checks only the token it is given.
+
 ## 7.0.0 — 2026-12-11
 
 ### Changed: UIDs are text (systema-relica-public#36)
