@@ -55,48 +55,13 @@ yarn clean
 yarn clean && yarn build:all
 ```
 
-### Publishing to GitHub Packages
+### Releasing
 
-Packages are published to GitHub Packages registry (`@corpus-relica` scope).
-
-```bash
-# Publish protocol first (has no deps)
-cd packages/protocol && npm publish && cd ../..
-
-# Then backend and frontend (order doesn't matter)
-cd packages/backend && npm publish && cd ../..
-cd packages/frontend && npm publish && cd ../..
-```
-
-**Important**: Update version numbers using `npm version patch|minor|major` before publishing.
-
-### Local Development with Verdaccio
-
-**Verdaccio** is a lightweight private npm registry for local development and integration testing.
-
-```bash
-# Start Verdaccio (runs on http://localhost:4873 by default)
-verdaccio
-
-# In SDK repo - bump to dev version, then build and publish locally
-./scripts/bump-version.sh 1.3.0-dev.1
-yarn publish:local    # ./scripts/publish-local.sh [registry-url]
-
-# In consuming project - install from local registry
-npm install @corpus-relica/sdk-backend@1.3.0-dev.1 --@corpus-relica:registry=http://localhost:4873
-npm install @corpus-relica/sdk-frontend@1.3.0-dev.1 --@corpus-relica:registry=http://localhost:4873
-```
-
-Don't hand-run `npm publish --registry http://localhost:4873`: the
-`~/.npmrc` scope mapping sends it to GitHub. `publish-local.sh` works around
-that (it points each package's `publishConfig.registry` at Verdaccio and passes
-the scope flag) and restores the package.json files afterwards.
-Installing needs the scope flag for the same reason.
-
-**Dev Version Strategy:**
-- Use `-dev.x` suffix for local iterative development (e.g., `1.3.0-dev.1`, `1.3.0-dev.2`)
-- Increment `.x` for each local iteration as you work out integration issues
-- When ready for production release, remove `-dev.x` suffix and publish to GitHub Packages
+The packages are published to npmjs, publicly, all three together at one
+version: `docs/RELEASING.md` has the steps, from `./scripts/bump-version.sh`
+to `yarn publish:npm`, and the local Verdaccio loop (`yarn publish:local`)
+for trying a development version in a project that uses the SDK. Publish
+only through `scripts/publish.sh` (see `docs/design-notes.md`, "Releasing").
 
 ## Commit Conventions
 
@@ -669,36 +634,14 @@ interface UnitOfMeasure {
 
 ### Updating Versions
 
-**IMPORTANT**: All three packages must always be kept at the same version number to avoid dependency mismatches.
+All three packages always carry the same version, and backend and frontend
+depend on the protocol of that version (`publish-config.test.ts` checks
+both). Set it with `./scripts/bump-version.sh X.Y.Z`, never by hand or with
+`npm version --workspaces`.
 
-```bash
-# Bump all packages to the same version (from root)
-npm version 1.x.x --workspaces --no-git-tag-version
-
-# Update internal dependencies in backend and frontend
-# Edit packages/backend/package.json:
-#   "@corpus-relica/sdk-protocol": "^1.x.x"
-# Edit packages/frontend/package.json:
-#   "@corpus-relica/sdk-protocol": "^1.x.x"
-
-# Update lockfile and rebuild
-yarn install
-yarn build:all
-
-# Publish all packages
-cd packages/protocol && npm publish && cd ../..
-cd packages/backend && npm publish && cd ../..
-cd packages/frontend && npm publish && cd ../..
-```
-
-**Why keep versions in sync?**
-- Prevents nested node_modules with mismatched versions
-- Simpler to track what's published together
-- Avoids type incompatibilities between packages
-- Follows monorepo best practices
-
-**Example of what goes wrong:**
-If backend@1.1.1 depends on protocol@^1.0.0 instead of @^1.1.1, yarn may install an older protocol version nested in backend's node_modules, causing type errors in consuming projects.
+**Why keep versions in sync?** If backend@1.1.1 depended on protocol@^1.0.0
+instead of ^1.1.1, a consuming project could get an older protocol nested in
+backend's node_modules, and type errors with it.
 
 ## Versioning Strategy
 
@@ -731,9 +674,8 @@ v1.7.0 - Start next domain
 
 ### Pre-release Versions
 
-For local development iteration with Verdaccio:
-- Use `-dev.x` suffix: `1.5.0-dev.1`, `1.5.0-dev.2`
-- Remove suffix when publishing to GitHub Packages
+`-dev.N` versions (`1.5.0-dev.1`, `1.5.0-dev.2`) are for the local
+Verdaccio loop only; never publish one to npmjs (`docs/RELEASING.md`).
 
 ### Epic Planning
 
@@ -744,29 +686,16 @@ For multi-issue epics, create a dedicated planning document (e.g., `docs/EPIC_NA
 
 This keeps CLAUDE.md stable while epic-specific details live in their own documents.
 
-### Local Development Against Consuming Project
-
-Use Verdaccio for iterative local development:
-
-```bash
-# Make changes to SDK, then bump dev version and republish
-./scripts/bump-version.sh 1.3.0-dev.2
-yarn publish:local
-
-# In consuming project, update to new dev version
-npm install @corpus-relica/sdk-backend@1.3.0-dev.2 --@corpus-relica:registry=http://localhost:4873
-npm install @corpus-relica/sdk-frontend@1.3.0-dev.2 --@corpus-relica:registry=http://localhost:4873
-```
-
 ## Documentation Files
 
-- **README.md**: Overview and installation instructions
-- **QUICKSTART.md**: GitHub Packages authentication setup
-- **COMMANDS.md**: Publishing and development command reference
-- **PUBLISHING.md**: Detailed GitHub Packages publishing guide
-- **docs/ARCHITECTURE.md**: Comprehensive dual-SDK architecture specification
-- **docs/MIGRATION_GUIDE.md**: Migration from single to dual SDK
-- **docs/STATUS.md**: Implementation status and known issues
+- **README.md**: overview, installation and first use
+- **examples/hello-world**: a Node script that searches and reads a model with `PortalClient`
+- **docs/APP_BACKEND.md**: what an app's backend must provide for the frontend SDK
+- **docs/RELEASING.md**: releasing to npmjs, and the local Verdaccio loop
+- **docs/design-notes.md**: rules for changing the SDK
+- **docs/SEMANTIC_API.md**: Portal primitives and domain operations
+- **docs/ARCHITECTURE.md**: the dual-SDK design as first written (2025); parts are out of date
+- **docs/MIGRATION_GUIDE.md**: migrating from the single SDK (historical)
 
 ## Key Architectural Decisions
 
@@ -828,11 +757,11 @@ The target must be the caller's default collection or one they **own**.
 Visible or public isn't enough, and anything else is a 403 (#183). Domain
 operations pass the JWT default collection this way automatically.
 
-### Frontend Integration (React)
-- Wrap app in `RelicaSDKProvider`
-- Use `useEntity(uid)` and `useEntities(kindUid)` hooks
-- Entity methods automatically execute commands
-- Real-time updates handled transparently
+### Frontend Integration
+- `new RelicaFrontendSDK(appBackendUrl, { token })` with a person's login JWT; it talks to the app's own backend, never to Relica (routes and socket events: `docs/APP_BACKEND.md`)
+- The package has no React provider or hooks; wrap it in your own context if you use React
+- Entity methods execute commands through the app backend's `POST /entities/commands`
+- Real-time updates arrive over the app backend's socket.io connection
 
 ## Portal API Context
 

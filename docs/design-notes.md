@@ -128,18 +128,20 @@ this kind goes here, or into a test.
   `package-lock.json` at the root; `.gitignore` ignores it, and the
   public-files test fails if one is ever tracked. Refresh `yarn.lock` with
   `yarn install`, never `npm install`.
-- **Run `yarn clean` before `yarn build:all` for a release.** `tsc` doesn't
-  delete the output of a deleted source file, and each package publishes its
-  whole `dist`, so a stale file would ship.
-- **Publishing to a local Verdaccio needs `yarn publish:local`
-  (`scripts/publish-local.sh`).** A `~/.npmrc` scope mapping
-  `@corpus-relica:registry=https://npm.pkg.github.com` outranks both
+- **Build from clean for a release** (`yarn clean && yarn build:all`; the
+  publish script does it). `tsc` doesn't delete the output of a deleted
+  source file, and each package publishes its whole `dist`, so a stale file
+  would ship.
+- **Publish only through `scripts/publish.sh`** (`yarn publish:npm`, or
+  `yarn publish:local` for a local Verdaccio). A `~/.npmrc` scope mapping
+  such as `@corpus-relica:registry=https://npm.pkg.github.com` outranks both
   `npm publish --registry <url>` and `publishConfig.registry`, so a plain
-  "local" publish goes to GitHub (and shows as a 409 over an existing
-  version). The script points each package's `publishConfig.registry` at
-  Verdaccio, passes `--@corpus-relica:registry=<url>` too, and puts the
+  publish can go to the wrong registry (a 409 over an existing version is
+  the sign). The script points each package's `publishConfig.registry` at
+  the target, passes `--@corpus-relica:registry=<url>` too, and puts the
   package.json files back afterwards, also on failure. Installing from
-  Verdaccio needs the same scope flag.
+  Verdaccio needs the same scope flag. The whole release is in
+  `docs/RELEASING.md`.
 
 ## Change these together
 

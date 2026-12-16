@@ -1,17 +1,22 @@
 #!/bin/bash
 set -e
 
-# Usage: ./scripts/publish-local.sh [registry-url]
-# Builds all packages and publishes them to a local Verdaccio registry.
-# Default registry: http://localhost:4873 (or $VERDACCIO_URL)
+# Usage: ./scripts/publish.sh <registry-url>
+#   yarn publish:local   publishes to a local Verdaccio (http://localhost:4873,
+#                        or $VERDACCIO_URL)
+#   yarn publish:npm     publishes the release to https://registry.npmjs.org/
+# Builds all three packages from clean and publishes them, protocol first.
+# Steps and checks before a release: docs/RELEASING.md.
 #
-# The ~/.npmrc scope mapping @corpus-relica:registry=https://npm.pkg.github.com
-# outranks both `npm publish --registry` and publishConfig.registry, so a plain
-# "local" publish goes to GitHub. This script points each package's
-# publishConfig.registry at Verdaccio AND passes the scope flag, then puts the
-# package.json files back (also on failure). See docs/design-notes.md, "Releasing".
+# A ~/.npmrc scope mapping such as @corpus-relica:registry=<another registry>
+# outranks both `npm publish --registry` and publishConfig.registry, so a
+# plain publish can go to the wrong registry. This script points each
+# package's publishConfig.registry at the target AND passes the scope flag,
+# then puts the package.json files back (also on failure). See
+# docs/design-notes.md, "Releasing".
 
-REGISTRY=${1:-${VERDACCIO_URL:-http://localhost:4873}}
+REGISTRY=${1:?Usage: ./scripts/publish.sh <registry-url>}
+REGISTRY=${REGISTRY%/}
 PACKAGES="protocol backend frontend"
 
 cd "$(dirname "$0")/.."
@@ -19,7 +24,7 @@ cd "$(dirname "$0")/.."
 if ! curl -sf -o /dev/null "$REGISTRY/-/ping"; then
   echo "❌ Error: No registry answering at $REGISTRY"
   echo ""
-  echo "Start Verdaccio first: yarn local-registry (or verdaccio)"
+  echo "For Verdaccio, start it first: yarn local-registry"
   exit 1
 fi
 
@@ -34,9 +39,10 @@ VERSION=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' packages/protocol/package.
 echo "📦 Publishing @corpus-relica SDK $VERSION to $REGISTRY"
 echo ""
 
-echo "🔨 Building..."
+echo "🔨 Building from clean..."
+yarn clean >/dev/null
 yarn build:all >/dev/null
-echo "  ✓ build:all"
+echo "  ✓ clean, build:all"
 echo ""
 
 # Keep the original package.json files and put them back however we exit
@@ -67,7 +73,12 @@ echo ""
 
 echo "🔎 Verifying..."
 for pkg in $PACKAGES; do
-  LATEST=$(npm view "@corpus-relica/sdk-$pkg" version --registry "$REGISTRY" "--@corpus-relica:registry=$REGISTRY")
+  # A public registry can take a moment to answer the new version
+  for try in 1 2 3 4 5 6; do
+    LATEST=$(npm view "@corpus-relica/sdk-$pkg" version --registry "$REGISTRY" "--@corpus-relica:registry=$REGISTRY" 2>/dev/null || true)
+    [ "$LATEST" = "$VERSION" ] && break
+    sleep 5
+  done
   if [ "$LATEST" != "$VERSION" ]; then
     echo "❌ Error: $REGISTRY answers @corpus-relica/sdk-$pkg@$LATEST, not $VERSION"
     exit 1
