@@ -40,9 +40,10 @@ scripts, tools: PortalClient ─────────────────
 ## Before you start: a Relica to talk to
 
 The SDK needs a running Relica. To run one on your own machine, follow
-[Relica's self-hosting guide](https://github.com/corpus-relica/systema-relica/blob/main/docs/dev/appliance.md):
-it answers on `http://localhost:8204`. Then sign in, open **Settings**, and
-make an API token (`srt_…`) for scripts.
+[Relica's getting-started page](https://github.com/corpus-relica/systema-relica/blob/main/docs/getting-started.md):
+it starts Relica's appliance, which answers on `http://localhost:8204`, runs
+its setup wizard and shows where in **Settings** to make an API token
+(`srt_…`) for scripts.
 
 To use Relica from Claude instead of from code, see
 [relica-mcp](https://github.com/corpus-relica/relica-mcp), Relica's MCP
